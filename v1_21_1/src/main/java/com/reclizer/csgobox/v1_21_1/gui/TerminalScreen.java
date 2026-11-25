@@ -333,7 +333,10 @@ public class TerminalScreen extends Screen {
             }
             return true;
         }
-        if (this.mouseX >= closeX && this.mouseX <= closeX + closeW && this.mouseY >= closeY && this.mouseY <= closeY + closeH) {
+        // Same 8x8 rect (+1px halo) as the hover highlight — the old 6x6 test
+        // dropped clicks on the highlighted edge pixels.
+        if (this.mouseX >= closeX - 1 && this.mouseX <= closeX + closeW + 1
+                && this.mouseY >= closeY - 1 && this.mouseY <= closeY + closeH + 1) {
             onClose();
             return true;
         }
@@ -395,6 +398,10 @@ public class TerminalScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == 256) { // GLFW_KEY_ESCAPE
+            if (actionBar.isOpen()) {
+                actionBar.close(); // the cap dropdown closes first, not the screen
+                return true;
+            }
             if (confirmDialog.isOpen()) {
                 if (confirmDialog.isWaiting()) {
                     return true; // buy request in flight — never cancel mid-trade

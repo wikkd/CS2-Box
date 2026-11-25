@@ -11,10 +11,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,13 +31,16 @@ public final class TerminalChatRegion {
     public static final ResourceLocation TEX_ROUND_RECT = new ResourceLocation("csgobox:textures/gui/terminal/terminal_round_rect.png");
     public static final ResourceLocation TEX_DOT = new ResourceLocation("csgobox:textures/gui/terminal/terminal_dot.png");
     public static final ResourceLocation TEX_DOT_TILE = new ResourceLocation("csgobox:textures/gui/terminal/terminal_dot_tile.png");
-    public static final ResourceLocation TEX_WEAPON = new ResourceLocation("csgobox:textures/gui/terminal/weapon");
     /** Hard-edged white circle (32x32) — perfect pill corners (terminal_circle.png). */
     public static final ResourceLocation TEX_CIRCLE = new ResourceLocation("csgobox:textures/gui/terminal/terminal_circle.png");
 
     // HTML prototype px -> gui px (canvas 1356 -> gui 427, k = 427/1356).
     private static final int AVATAR_SIZE = 11;
     private static final int GAP = 2;
+    /** Vertical gap between chat entries (TERMINAL-LAYOUT-SPEC §4: .msg
+     *  margin-bottom 13px canvas ≈ 4 gui) — the old shared 2px read as
+     *  bubbles/cards sticking together (2026-11-25 L4 spacing feedback). */
+    private static final int ENTRY_GAP = 4;
     private static final int CARD_W = 82;
     private static final int CARD_THUMB_W = 30;
     private static final int ROW_H = 6; // offer-info line-height 1.55 @12px (TERMINAL-LAYOUT-SPEC §3)
@@ -56,6 +59,14 @@ public final class TerminalChatRegion {
     private static final int BUBBLE_PAD_Y = 3;
     /** Bubble font scale: 13px / 8px glyph base (TERMINAL-LAYOUT-SPEC §1). */
     private static final float BUBBLE_SCALE = 0.51F;
+    /** Bubble wrap cap: at most three lines (the HTML bubble grows with content). */
+    private static final int BUBBLE_MAX_LINES = 3;
+    /** System-message wrap cap (HTML .sys-reject stays compact). */
+    private static final int SYS_MAX_LINES = 2;
+    /** Letter-spacing slack subtracted from the system-message wrap budget:
+     *  drawSpacedText adds 0.16px per gap on top of the measured glyph width. */
+    private static final int SYS_WRAP_SLACK = 16;
+    private static final String ELLIPSIS = "…";
 
     /** Wheel scroll state: offset in px, clamped to [0, maxScroll] by each render. */
     private int scrollOffset;
@@ -85,9 +96,16 @@ public final class TerminalChatRegion {
         List<Object> entries = model.history();
         int start = Math.max(0, entries.size() - MAX_ENTRIES);
         int viewportH = y1 - bodyTop - 1;
+        int availW = x1 - x0 - 5;
+        // One height pass per frame (the old code measured every entry twice,
+        // once with a 3px narrower width than the draw pass — heights must
+        // match the width the entry is actually drawn at).
+        int count = entries.size() - start;
+        int[] heights = new int[count];
         int totalH = 0;
-        for (int i = start; i < entries.size(); i++) {
-            totalH += entryHeight(pose, entries.get(i), x1 - x0 - 8) + GAP;
+        for (int i = 0; i < count; i++) {
+            heights[i] = entryHeight(pose, entries.get(start + i), availW);
+            totalH += heights[i] + ENTRY_GAP;
         }
         maxScroll = Math.max(0, totalH - viewportH);
         if (!userScrolled || scrollOffset >= maxScroll - 2) {
@@ -96,34 +114,51 @@ public final class TerminalChatRegion {
         } else {
             scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
         }
+        // Entries clip to the panel body: a card straddling the bottom (or
+        // top strip) edge must not leak out — its 2D item icon draws at
+        // z=2/z=100 and passes the depth test against the later-drawn z=0
+        // action bar (2026-11-25 scroll report: a scrolled-out card's gem
+        // covered the round counter and the accept capsule). Every icon path
+        // flushes its batch in-place (endBatch), so the active scissor clips
+        // the icon; the loop's fills/text stay queued and their z=0 spill is
+        // covered by the later-drawn same-z panels. The flush BEFORE the
+        // scissor emits the queued title text — it sits above the clip rect
+        // and would be cut away by the first in-loop flush otherwise.
+        AnimRenderOps.flush(pose);
+        AnimRenderOps.scissor(pose, x0, bodyTop, x1 - x0, y1 - bodyTop);
         int top = bodyTop + 1 - scrollOffset;
-        for (int i = start; i < entries.size(); i++) {
-            Object e = entries.get(i);
-            int h = entryHeight(pose, e, x1 - x0 - 8);
+        for (int i = 0; i < count; i++) {
+            int h = heights[i];
             if (top + h < bodyTop + 1) { // fully scrolled out above: skip
-                top += h + GAP;
+                top += h + ENTRY_GAP;
                 continue;
             }
             if (top >= y1 - 1) {
                 break;
             }
-            drawEntry(pose, x0 + 3, top, x1 - x0 - 5, h, nowMs, model, e);
-            top += h + GAP;
+            drawEntry(pose, x0 + 3, top, availW, h, nowMs, model, entries.get(start + i));
+            top += h + ENTRY_GAP;
         }
+        // Emit whatever the loop left queued while the clip is still active —
+        // a straddling entry's z=0 fills would otherwise flush unclipped after
+        // the disable and paint over the title strip on the top edge (the
+        // bottom edge is covered by the later-drawn action bar anyway).
+        AnimRenderOps.flush(pose);
+        AnimRenderOps.scissorDisable(pose);
     }
 
     /** Vertical extent of one chat entry (bubble / offer card). */
     private int entryHeight(PoseStack pose, Object e, int availW) {
-        Font font = Minecraft.getInstance().font;
         if (e instanceof NegotiationModel.LineEntry le) {
-            return hFor(le, Math.min(availW - AVATAR_SIZE - GAP, 95));
+            return hFor(le, bubbleWidth(availW));
         }
         if (e instanceof NegotiationModel.OfferEntry) {
             return CARD_H;
         }
         if (e instanceof NegotiationModel.SystemEntry se) {
-            String text = sysText(se);
-            return Math.round(font.width(text) * 0.43F / (availW - 6)) * LINE_H + 4;
+            Font font = Minecraft.getInstance().font;
+            List<String> lines = wrapPlain(font, sysText(se), sysWrapBudget(availW), SYS_MAX_LINES);
+            return lines.size() * LINE_H + 4;
         }
         return 6;
     }
@@ -131,7 +166,7 @@ public final class TerminalChatRegion {
     private void drawEntry(PoseStack pose, int x, int y, int availW, int h,
                            long nowMs, NegotiationModel model, Object e) {
         if (e instanceof NegotiationModel.LineEntry le) {
-            drawLine(pose, x, y, availW, nowMs, model, le);
+            drawLine(pose, x, y, availW, h, nowMs, model, le);
         } else if (e instanceof NegotiationModel.OfferEntry oe) {
             drawOfferCard(pose, x, y, availW, nowMs, oe);
         } else if (e instanceof NegotiationModel.SystemEntry se) {
@@ -139,8 +174,8 @@ public final class TerminalChatRegion {
         }
     }
 
-    /** Dealer bubble: avatar + rounded bubble + text (or typing dots). */
-    private void drawLine(PoseStack pose, int x, int y, int availW,
+    /** Dealer bubble: avatar + rounded bubble + wrapped text (or typing dots). */
+    private void drawLine(PoseStack pose, int x, int y, int availW, int h,
                           long nowMs, NegotiationModel model, NegotiationModel.LineEntry le) {
         // avatar
         AnimRenderOps.blitTextured(pose, TEX_AVATAR, x, y, AVATAR_SIZE, AVATAR_SIZE, 64, 64);
@@ -150,11 +185,11 @@ public final class TerminalChatRegion {
         AnimRenderOps.fill(pose, x + AVATAR_SIZE, y, x + AVATAR_SIZE + 1, y + AVATAR_SIZE, 0xFF000000);
 
         int bx = x + AVATAR_SIZE + GAP;
-        int bw = Math.min(availW - AVATAR_SIZE - GAP, 95);
+        int bw = bubbleWidth(availW);
         boolean typing = model.status() == NegotiationModel.Status.TYPING
                 && le.round() == model.round();
         // bubble
-        drawRounded(pose, bx, y, bw, hFor(le, bw), TerminalPalette.BUBBLE, 0xFF39444C);
+        drawRounded(pose, bx, y, bw, h, TerminalPalette.BUBBLE, 0xFF39444C);
         if (typing) {
             // 3 typing dots (region 5), animated in the bubble
             for (int i = 0; i < 3; i++) {
@@ -166,20 +201,83 @@ public final class TerminalChatRegion {
             }
         } else {
             Font font = Minecraft.getInstance().font;
-            String text = new TranslatableComponent(le.textKey()).getString();
-            // Clamp to the bubble interior (max-width 82% + padding, P3).
-            RenderFontTool.drawStringClamped(pose, font, text,
-                    bx + BUBBLE_PAD_X, y + BUBBLE_PAD_Y, 0, 0, BUBBLE_SCALE,
-                    bw - 2 * BUBBLE_PAD_X, TerminalPalette.TEXT);
+            // Real line wrap (design line-height 1.55, max 3 lines) — the old
+            // single-line clamp left the reserved second row empty.
+            List<String> lines = wrapLines(le, bw);
+            for (int i = 0; i < lines.size(); i++) {
+                RenderFontTool.drawStringClamped(pose, font, lines.get(i),
+                        bx + BUBBLE_PAD_X, y + BUBBLE_PAD_Y + i * LINE_H, 0, 0,
+                        BUBBLE_SCALE, bw - 2 * BUBBLE_PAD_X, TerminalPalette.TEXT);
+            }
         }
     }
 
+    /** Row width available to the bubble: past the avatar + gap, capped at
+     *  the design max-width 82% of the entry row (TERMINAL-LAYOUT-SPEC §4) —
+     *  the old flat 95px cap left wide chat panels half empty. */
+    private static int bubbleWidth(int availW) {
+        return Math.min(availW - AVATAR_SIZE - GAP, Math.round(availW * 0.82F));
+    }
+
+    /** Bubble height from the real wrapped line count (max 3 lines). */
     private int hFor(NegotiationModel.LineEntry le, int bw) {
+        return Math.max(AVATAR_SIZE, wrapLines(le, bw).size() * LINE_H + 2 * BUBBLE_PAD_Y);
+    }
+
+    /** The dealer line wrapped to the bubble interior. */
+    private List<String> wrapLines(NegotiationModel.LineEntry le, int bw) {
         Font font = Minecraft.getInstance().font;
         String text = new TranslatableComponent(le.textKey()).getString();
-        int textW = Math.round(font.width(text) * BUBBLE_SCALE);
-        int lines = textW > bw - 2 * BUBBLE_PAD_X ? 2 : 1;
-        return Math.max(AVATAR_SIZE, lines * LINE_H + 2 * BUBBLE_PAD_Y);
+        return wrapPlain(font, text, bw - 2 * BUBBLE_PAD_X, BUBBLE_MAX_LINES);
+    }
+
+    /** Wrap budget (unscaled glyph units) for a centred system message: the
+     *  row minus 6px gutters, converted from the 0.43 scale and tightened by
+     *  {@link #SYS_WRAP_SLACK} so the per-gap letter-spacing still fits. */
+    private static int sysWrapBudget(int availW) {
+        return Math.max(8, Math.round((availW - 6) / 0.43F) - SYS_WRAP_SLACK);
+    }
+
+    /** Greedy per-character wrap of a plain string, at most maxLines lines;
+     *  overflow ellipsizes the last line inside the budget. Char-level breaks
+     *  match how the MC splitter handles CJK dealer lines. Measure is
+     *  font.width (unscaled glyph units) — callers pass an already-scaled
+     *  pixel budget divided by the target font scale. */
+    private static List<String> wrapPlain(Font font, String text, int maxPixelWidth, int maxLines) {
+        List<String> lines = new ArrayList<>(maxLines);
+        int pos = 0;
+        final int n = text.length();
+        while (pos < n) {
+            String rest = text.substring(pos);
+            if (font.width(rest) <= maxPixelWidth) {
+                lines.add(rest);
+                return lines;
+            }
+            int lo = 1, hi = rest.length(), fit = 1;
+            while (lo <= hi) {
+                int mid = (lo + hi) >>> 1;
+                if (font.width(rest.substring(0, mid)) <= maxPixelWidth) {
+                    fit = mid;
+                    lo = mid + 1;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+            if (lines.size() == maxLines - 1) {
+                // last allowed line: shrink by one glyph at a time until the
+                // ellipsis also fits (fit >= 1 by construction)
+                String head = rest.substring(0, fit);
+                while (fit > 1 && font.width(head + ELLIPSIS) > maxPixelWidth) {
+                    fit--;
+                    head = rest.substring(0, fit);
+                }
+                lines.add(head + ELLIPSIS);
+                return lines;
+            }
+            lines.add(rest.substring(0, fit));
+            pos += fit;
+        }
+        return lines;
     }
 
     /** Offer card: dark rounded card + rarity stripe + weapon thumb + 4 rows. */
@@ -202,8 +300,13 @@ public final class TerminalChatRegion {
         AnimRenderOps.fill(pose, x + 1, y + 1, x + 4, y + CARD_H - 1, rarity);
         net.minecraft.world.entity.player.Player p = net.minecraft.client.Minecraft.getInstance().player;
         // renderItem2D anchors at the icon's top-left: back out half the
-        // scaled icon so the visual centre lands on the thumb centre
-        float thumbScale = (CARD_THUMB_W - 2) / 16F;
+        // scaled icon so the visual centre lands on the thumb centre.
+        // Icons are square, so the scale must fit the thumb cell's SHORTER
+        // side (30x26 -> 26px), not its width: the old width-derived 28px
+        // icon overhung the 26px-tall cell and painted over the card's 1px
+        // border ring top and bottom (full-bleed sprites like
+        // alexscaves:dreadbow, 2026-11-25 report on terminal 2D item size).
+        float thumbScale = Math.min(CARD_THUMB_W - 2, CARD_H - 2) / 16F;
         AnimRenderOps.renderItem2D(p, pose, TerminalOfferItems.itemFor(offer),
                 x + 4 + CARD_THUMB_W / 2F - 8F * thumbScale,
                 y + 1 + (CARD_H - 2) / 2F - 8F * thumbScale,
@@ -257,15 +360,19 @@ public final class TerminalChatRegion {
         return String.valueOf(TerminalOfferItems.priceFor(offer));
     }
 
-    /** System bubble: centred dim text (failed => red). */
+    /** System bubble: centred dim text wrapped to at most two rows
+     *  (failed => red). Line widths include the 0.16px letter-spacing. */
     private void drawSystem(PoseStack pose, int x, int y, int availW,
                             NegotiationModel.SystemEntry se) {
         Font font = Minecraft.getInstance().font;
-        String text = sysText(se);
         int color = se.failed() ? TerminalPalette.SYS_FAILED : TerminalPalette.SYS_MUTED;
-        int textW = Math.round(font.width(text) * 0.43F) + Math.round(0.16F * (text.length() - 1));
-        RenderFontTool.drawSpacedText(pose, font, text,
-                x + (availW - textW) / 2F, y + 1, 0.16F, 0.43F, color);
+        List<String> lines = wrapPlain(font, sysText(se), sysWrapBudget(availW), SYS_MAX_LINES);
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            int textW = Math.round(font.width(line) * 0.43F) + Math.round(0.16F * (line.length() - 1));
+            RenderFontTool.drawSpacedText(pose, font, line,
+                    x + (availW - textW) / 2F, y + 1 + i * LINE_H, 0.16F, 0.43F, color);
+        }
     }
 
     /** Server-supplied args win; otherwise the local player name fills the single %s. */

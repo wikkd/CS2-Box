@@ -32,7 +32,6 @@ public final class TerminalOfferRegion {
     public static final Identifier TEX_CIRCLE_GLOW = Identifier.parse("csgobox:textures/gui/terminal/terminal_circle_glow.png");
     public static final Identifier TEX_AVATAR_WM = Identifier.parse("csgobox:textures/gui/terminal/terminal_avatar_wm.png");
     public static final Identifier TEX_SCAN_BAND = Identifier.parse("csgobox:textures/gui/terminal/terminal_scan_band.png");
-    public static final Identifier TEX_WEAPON = Identifier.parse("csgobox:textures/gui/terminal/weapon");
 
     /**
      * HTML initial tilt: lean long items (pickaxe/sword) forward so the
@@ -52,6 +51,8 @@ public final class TerminalOfferRegion {
     // hit-test rects (updated each render)
     private int inspectX, inspectY, inspectW, inspectH;
     private int itemCx, itemCy;
+    /** Halo (watermark circle) radius — the drag hit region anchors on it. */
+    private int wmRadius;
 
     public void render(GuiGraphicsExtractor gg, int x0, int y0, int x1, int y1,
                        long nowMs, NegotiationModel model, Player player,
@@ -71,6 +72,7 @@ public final class TerminalOfferRegion {
 
         // ---- D: watermark circle + 3D item (centre) ----
         int wmSize = Math.min(x1 - x0 - 19, y1 - y0 - 28);
+        this.wmRadius = wmSize / 2;
         int wmX = cx - wmSize / 2;
         int wmY = cy - wmSize / 2;
         AnimRenderOps.blitTextured(gg, TEX_CIRCLE_GLOW, wmX, wmY, wmSize, wmSize, 128, 128);
@@ -114,16 +116,18 @@ public final class TerminalOfferRegion {
 
         // ---- C: inspect capsule (top-right) ----
         String inspectText = Component.translatable("gui.csgobox.inspect.open").getString();
-        int iw = Math.round(font.width(inspectText) * 0.47F) + Math.round(0.6F * (inspectText.length() - 1)) + 7;
+        int inspectTextW = Math.round(font.width(inspectText) * 0.47F) + Math.round(0.6F * (inspectText.length() - 1));
+        int iw = inspectTextW + 7;
         inspectX = x1 - iw - 4;
         inspectY = y0 + 4;
         inspectW = iw;
         inspectH = 7;
-        boolean hover = mx >= inspectX && mx <= inspectX + iw && my >= inspectY && my <= inspectY + 22;
+        // same rect as mouseDown — the old hover test ran 22px tall (3x the
+        // capsule) so the capsule highlighted on rows that could not be clicked
+        boolean hover = mx >= inspectX && mx <= inspectX + iw && my >= inspectY && my <= inspectY + inspectH;
         int bg = hover ? TerminalPalette.INSPECT_HOVER : TerminalPalette.INSPECT_BG;
         int fg = TerminalPalette.INSPECT_TEXT;
         TerminalChatRegion.drawPill(gg, inspectX, inspectY, iw, 7, bg, 0xFF000000);
-        int inspectTextW = Math.round(font.width(inspectText) * 0.47F) + Math.round(0.6F * (inspectText.length() - 1));
         RenderFontTool.drawSpacedText(gg, font, inspectText,
                 inspectX + (iw - inspectTextW) / 2F, inspectY + 2, 0.6F, 0.47F, fg);
 
@@ -266,33 +270,22 @@ public final class TerminalOfferRegion {
             }
             return true;
         }
-        if (currentOffer == null) {
+        if (currentOffer == null || itemCx == 0) {
             return false; // no 3D item to drag yet
         }
-        // drag the 3D item
-        int radius = Math.max(40, itemCx != 0 ? (inspectW + 80) : 60);
-        if (mx >= itemCx - radius && mx <= itemCx + radius
-                && my >= itemCy - radius && my <= itemCy + radius) {
+        // drag the 3D item — a circle around the halo. The old square with
+        // radius inspectW+80 ≈ 120px swallowed most of the right panel and
+        // started drags from clicks nowhere near the item.
+        int radius = Math.max(40, wmRadius + 8);
+        int dx = mx - itemCx;
+        int dy = my - itemCy;
+        if (dx * dx + dy * dy <= radius * radius) {
             dragging = true;
             dragLastX = mx;
             dragLastY = my;
             return true;
         }
         return false;
-    }
-
-    /**
-     * Right-click hit-test on the 3D offer item itself (same circular region
-     * as the drag detection, minus the capsule). Kept as a region capability —
-     * the terminal's right-click "检视" context menu was removed (2026-11-18).
-     */
-    public boolean hitItem(int mx, int my) {
-        if (currentOffer == null || itemCx == 0) {
-            return false;
-        }
-        int radius = Math.max(40, inspectW + 80);
-        return mx >= itemCx - radius && mx <= itemCx + radius
-                && my >= itemCy - radius && my <= itemCy + radius;
     }
 
     /** Drag accumulates raw deltas into the shared drag-feel state. */
@@ -317,9 +310,5 @@ public final class TerminalOfferRegion {
     public void mouseUp() {
         dragging = false;
         this.itemDrag.release();
-    }
-
-    public void reset() {
-        this.itemDrag.reset();
     }
 }

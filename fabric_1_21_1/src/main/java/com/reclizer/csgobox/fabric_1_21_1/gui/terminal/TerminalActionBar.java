@@ -255,7 +255,6 @@ public final class TerminalActionBar {
                 Component.translatable("csgobox.terminal.cap.unlimited").getString()) * 0.47F));
         return Math.max(25, widest + 10);
     }
-
     private void drawTooltip(GuiGraphics gg, int x, int y, Font font) {
         String tip = Component.translatable("csgobox.terminal.tip").getString();
         int w = Math.round(font.width(tip) * 0.43F) + 5;
@@ -293,6 +292,10 @@ public final class TerminalActionBar {
                 }
             }
             capOpen = false;
+            // Consume the click — falling through let the label hit-test below
+            // toggle the just-closed menu straight back open, so a click on
+            // the label (or anywhere) could never close it.
+            return true;
         }
         if (absX >= capX && absX <= capX + capW && absY >= capY && absY <= capY + capH) {
             capOpen = !capOpen;

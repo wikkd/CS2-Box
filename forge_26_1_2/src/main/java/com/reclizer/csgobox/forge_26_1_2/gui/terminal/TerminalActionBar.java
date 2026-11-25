@@ -292,6 +292,10 @@ public final class TerminalActionBar {
                 }
             }
             capOpen = false;
+            // Consume the click — falling through let the label hit-test below
+            // toggle the just-closed menu straight back open, so a click on
+            // the label (or anywhere) could never close it.
+            return true;
         }
         if (absX >= capX && absX <= capX + capW && absY >= capY && absY <= capY + capH) {
             capOpen = !capOpen;
