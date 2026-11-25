@@ -2,9 +2,13 @@ package com.reclizer.csgobox.forge_1_20_1.utils;
 
 import com.reclizer.csgobox.utils.Quat;
 import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.item.IAmmo;
+import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.client.resource.index.ClientAttachmentIndex;
+import com.tacz.guns.client.resource.index.ClientAmmoIndex;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.model.BakedModel;
@@ -30,10 +34,10 @@ import java.util.Optional;
  * Current chain, in matching order (mirrors the inline if-chain this
  * structure replaces, 2026-11-21):
  * <ol>
- *   <li>TACZ guns (optional dependency — the gate must precede every TACZ
- *       class touch, same discipline as AnimRenderOps itself: instance
- *       construction never loads TACZ classes, only gated method bodies
- *       do);</li>
+ *   <li>TACZ items — guns, ammo, attachments (optional dependency — the gate
+ *       must precede every TACZ class touch, same discipline as AnimRenderOps
+ *       itself: instance construction never loads TACZ classes, only gated
+ *       method bodies do);</li>
  *   <li>Superb Warfare vehicle summon crates (entity proxy, zero SBW
  *       class references);</li>
  *   <li>Superb Warfare guns (FIXED-context baked render, zero SBW class
@@ -76,7 +80,7 @@ final class ItemPreviewStrategies {
 
     /** The ordered strategy chain; first match wins. */
     static final List<ItemPreviewStrategy> ALL = List.of(
-            new TaczGunStrategy(),
+            new TaczItemStrategy(),
             new SbwVehicleStrategy(),
             new SbwGunStrategy(),
             new SbpShellStrategy(),
@@ -110,55 +114,109 @@ final class ItemPreviewStrategies {
                          float x, float y, float scale);
     }
 
-    /** TACZ guns: the vanilla renderer only draws their flat slot texture, so
-     *  the 3D pass renders the bedrock gun model directly. Every TACZ class
-     *  reference sits behind the matches() gate — without TACZ the strategy
-     *  matches nothing and no com.tacz class is ever resolved. */
-    private static final class TaczGunStrategy implements ItemPreviewStrategy {
+    /** TACZ items (guns, ammo, attachments — all three share the
+     *  {@code builtin/entity} BEWLR item model): the 3D pass renders the
+     *  bedrock model directly with walk-based fit — the generic BEWLR reroute
+     *  cannot serve it, because TACZ's renderers draw through the global
+     *  bufferSource and the FIXED probe sees nothing, so ammo boxes and
+     *  attachments drew at native model scale and overflowed the preview
+     *  square (2026-11-25 Daffa's Arsenal terminal report; guns were already
+     *  handled since 2026-11-20). The 2D pass keeps the flat slot icon via
+     *  TACZ's own GUI branch. Every TACZ class reference sits behind the
+     *  matches() gate — without TACZ the strategy matches nothing and no
+     *  com.tacz class is ever resolved. */
+    private static final class TaczItemStrategy implements ItemPreviewStrategy {
 
         @Override
         public boolean matches(ItemStack stack) {
             return ModList.get().isLoaded(AnimRenderOps.TACZ_MOD_ID)
-                    && stack.getItem() instanceof IGun;
+                    && (stack.getItem() instanceof IGun
+                        || stack.getItem() instanceof IAmmo
+                        || stack.getItem() instanceof IAttachment);
         }
 
         @Override
         public void render3D(GuiGraphics gg, ItemStack stack, LivingEntity player,
                              int cx, int cy, Quat rotation, float scale) {
-            Optional<GunDisplayInstance> display = TimelessAPI.getGunDisplay(stack);
-            // No loaded display -> nothing to draw (TACZ would fall back to the
-            // missing-texture slot icon, painting a magenta checkerboard).
-            if (display.isEmpty()) {
+            if (stack.getItem() instanceof IGun) {
+                Optional<GunDisplayInstance> display = TimelessAPI.getGunDisplay(stack);
+                // No loaded display -> nothing to draw (TACZ would fall back
+                // to the missing-texture slot icon, painting a magenta
+                // checkerboard).
+                if (display.isEmpty() || display.get().getGunModel() == null) {
+                    return;
+                }
+                AnimRenderOps.renderGunModel3D(gg, stack, cx, cy, rotation, scale,
+                        display.get().getGunModel(), display.get());
                 return;
             }
-            BedrockGunModel gunModel = display.get().getGunModel();
-            if (gunModel == null) {
+            if (stack.getItem() instanceof IAmmo) {
+                IAmmo api = IAmmo.getIAmmoOrNull(stack);
+                ResourceLocation ammoId = api == null ? null : api.getAmmoId(stack);
+                Optional<ClientAmmoIndex> index = ammoId == null
+                        ? Optional.empty() : TimelessAPI.getClientAmmoIndex(ammoId);
+                if (index.isEmpty() || index.get().getAmmoModel() == null) {
+                    return;
+                }
+                AnimRenderOps.renderBedrockModel3D(gg, stack, cx, cy, rotation, scale,
+                        index.get().getAmmoModel(), index.get().getModelTextureLocation(),
+                        false, index.get().getAmmoModel().getFixedOriginPath());
                 return;
             }
-            AnimRenderOps.renderGunModel3D(gg, stack, cx, cy, rotation, scale, gunModel, display.get());
+            IAttachment api = IAttachment.getIAttachmentOrNull(stack);
+            ResourceLocation attachmentId = api == null ? null : api.getAttachmentId(stack);
+            Optional<ClientAttachmentIndex> index = attachmentId == null
+                    ? Optional.empty() : TimelessAPI.getClientAttachmentIndex(attachmentId);
+            if (index.isEmpty() || index.get().getAttachmentModel() == null) {
+                return;
+            }
+            // No fixed origin path on attachment models: TACZ's own renderer
+            // keeps them in the raw mesh pose outside the GUI/slot contexts.
+            AnimRenderOps.renderBedrockModel3D(gg, stack, cx, cy, rotation, scale,
+                    index.get().getAttachmentModel(), index.get().getModelTexture(),
+                    false, null);
         }
 
         @Override
         public boolean render2D(LivingEntity entity, GuiGraphics gg, ItemStack stack,
                                 float x, float y, float scale) {
-            Optional<GunDisplayInstance> display = TimelessAPI.getGunDisplay(stack);
-            // Without a loaded display the custom renderer paints the
-            // missing-texture checkerboard across the card; suppress the draw
-            // so the card frame alone shows until the display is available.
-            if (display.isEmpty()) {
+            // Without a loaded display/index the custom renderer paints the
+            // missing-texture checkerboard across the card (guns) or nothing;
+            // suppress the draw so the card frame alone shows until the
+            // content is available.
+            if (!displayLoaded(stack)) {
                 return true;
             }
-            if (display.get().getGunModel() == null) {
-                return true;
-            }
-            // Loaded guns: degrade to the inventory-style flat slot icon
-            // (2026-11-20 preview-page report) — the fitted identity-rotation
-            // gun model reads as a tiny muzzle-up stick at cell scale, while
-            // the flat icon is exactly what vanilla inventories show and
-            // needs no per-gun rotation tuning. The real 3D model stays on
-            // the 3D drag preview, which renders it with a proper rotation.
+            // Degrade to the inventory-style flat slot icon (2026-11-20
+            // preview-page report) — the fitted identity-rotation model reads
+            // as a tiny stick at cell scale, while the flat icon is exactly
+            // what vanilla inventories show (TACZ's GUI branch draws the
+            // pack's slot texture for all three item kinds) and needs no
+            // per-model rotation tuning. The real 3D model stays on the 3D
+            // drag preview, which renders it with a proper rotation.
             AnimRenderOps.renderItem2DFlat(entity, gg, stack, x, y, scale);
             return true;
+        }
+
+        /** Whether TACZ has a loaded display for this stack, per item kind. */
+        private static boolean displayLoaded(ItemStack stack) {
+            if (stack.getItem() instanceof IGun) {
+                Optional<GunDisplayInstance> display = TimelessAPI.getGunDisplay(stack);
+                return display.isPresent() && display.get().getGunModel() != null;
+            }
+            if (stack.getItem() instanceof IAmmo) {
+                IAmmo api = IAmmo.getIAmmoOrNull(stack);
+                return api != null && api.getAmmoId(stack) != null
+                        && TimelessAPI.getClientAmmoIndex(api.getAmmoId(stack))
+                                .map(index -> index.getAmmoModel() != null).orElse(false);
+            }
+            if (stack.getItem() instanceof IAttachment) {
+                IAttachment api = IAttachment.getIAttachmentOrNull(stack);
+                return api != null && api.getAttachmentId(stack) != null
+                        && TimelessAPI.getClientAttachmentIndex(api.getAttachmentId(stack))
+                                .map(index -> index.getAttachmentModel() != null).orElse(false);
+            }
+            return false;
         }
     }
 

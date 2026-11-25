@@ -11,12 +11,15 @@ import com.reclizer.csgobox.api.preview.RestPose;
 import com.reclizer.csgobox.utils.Quat;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.bedrock.BedrockCube;
 import com.tacz.guns.client.model.bedrock.BedrockCubeBox;
 import com.tacz.guns.client.model.bedrock.BedrockCubePerFace;
+import com.tacz.guns.client.model.bedrock.BedrockModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.client.resource.pojo.model.BonesItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -173,13 +176,22 @@ public final class AnimRenderOps {
      *  thread and avoids one allocation per 3D item per frame. */
     private static final Quaternionf SCRATCH_QUAT = new Quaternionf();
     private static final RandomSource SCRATCH_RANDOM = RandomSource.create();
-    /** Cached model-space centre of each TACZ gun's default-pose bounding
-     *  box (block units). Gun displays are singletons per gun id and are
-     *  replaced on resource reload, so a WeakHashMap lets old models go. */
-    private static final Map<BedrockGunModel, Vector3f> GUN_MODEL_CENTERS = new WeakHashMap<>();
-    /** Cached largest-axis span (block units) of each TACZ gun model, keyed
-     *  and lifecycle-managed like {@link #GUN_MODEL_CENTERS}. */
-    private static final Map<BedrockGunModel, Float> GUN_MODEL_SPANS = new WeakHashMap<>();
+    /** Cached model-space centre of each TACZ bedrock model's default-pose
+     *  bounding box (block units). Displays are singletons per id and are
+     *  replaced on resource reload, so a WeakHashMap lets old models go.
+     *  Keyed on the bedrock base class: guns, ammo and attachment models
+     *  share the same walk since the 2026-11-25 preview extension. */
+    private static final Map<BedrockModel, Vector3f> GUN_MODEL_CENTERS = new WeakHashMap<>();
+    /** Cached largest-axis span (block units) of each TACZ bedrock model,
+     *  keyed and lifecycle-managed like {@link #GUN_MODEL_CENTERS}. */
+    private static final Map<BedrockModel, Float> GUN_MODEL_SPANS = new WeakHashMap<>();
+    /** Staging subtrees pruned from each model's bounds walk (2026-11-25):
+     *  bones parked far off the model by its authors, which TACZ's own
+     *  renders keep out of sight only by running their animation state
+     *  machine. Our preview draws the default pose, so these parts are
+     *  hidden around the render — otherwise the mg338 belt copy would float
+     *  mid-air beside the fitted gun. Lifecycle like the other maps. */
+    private static final Map<BedrockModel, List<BedrockPart>> GUN_MODEL_STAGING = new WeakHashMap<>();
     /** One-shot INFO per gun id (2026-11-22 fabric centre report): the
      *  computed envelope centre/span of the first preview of each gun, so a
      *  wrong-centre runtime report carries hard numbers to compare with the
@@ -391,9 +403,6 @@ public final class AnimRenderOps {
         // 1.20.1 has no menu backdrop blur API (added in 1.20.2) — no-op.
     }
 
-    /** 2D item icon with its top-left corner at (x, y), scaled (16px per
-     *  block unit). Drawn through the shared buffer source and submitted
-     *  immediately (endBatch) so an active scissor rect clips the icon. */
     /** 2D item icon centred at (x, y), scaled (16px per block unit).
      *  Custom-renderer models ({@code builtin/entity} — chest-like items
      *  drawn by a BEWLR) route to the FIXED-context 3D render instead of
@@ -2035,66 +2044,96 @@ public final class AnimRenderOps {
     static void renderGunModel3D(GuiGraphics gg, ItemStack item, int cx, int cy,
                                          Quat rotation, float scale,
                                          BedrockGunModel gunModel, GunDisplayInstance display) {
-        // The bedrock model is a singleton shared with TACZ's own renderers
-        // (hand, ground, TACZ UI): their animation state machine writes bone
-        // offsets/quaternions/scales in place and only resets them after each
-        // of its own renders. Measuring the envelope on such a residue caches
-        // a posed centre that then disagrees with every later frame (our
-        // renders run on the cleaned state and re-clean after drawing) — the
-        // gun visibly sits off-centre (2026-11-22 fabric report). Reset to
-        // the default pose first so the cached envelope always matches what
-        // this render — and every later one — draws.
+        // One-shot INFO per gun id (2026-11-22 fabric centre report): the
+        // computed envelope of the first preview of each gun, so a wrong
+        // centre/scale runtime report carries hard numbers to compare with
+        // the offline model walk. Measured on the cleaned pose — the clean
+        // must precede any measure, see renderBedrockModel3D.
         gunModel.cleanAnimationTransform();
-        // Auto-fit: gun models routinely span 2-3 blocks; shrink so the
-        // largest axis stays inside the preview square (normal guns keep
-        // their tuned look via the same PREVIEW_FILL rule as vanilla items).
-        float fitScale = fitScaleFor(gunModelSpan(gunModel), scale);
-        Vector3f logCenter = gunModelCenter(gunModel);
         IGun gunApi = IGun.getIGunOrNull(item);
         String gunId = gunApi != null && gunApi.getGunId(item) != null
                 ? gunApi.getGunId(item).toString() : "unknown";
         if (GUN_PREVIEW_LOGGED.add(gunId)) {
+            Vector3f logCenter = bedrockModelCenter(gunModel);
             LOGGER.info("[csgobox] tacz gun preview: gun={} center=({}, {}, {}) span={} fitScale={}",
                     gunId,
                     String.format("%.3f", logCenter.x), String.format("%.3f", logCenter.y),
                     String.format("%.3f", logCenter.z),
-                    String.format("%.3f", GUN_MODEL_SPANS.getOrDefault(gunModel, 0.0F)),
-                    String.format("%.3f", fitScale));
+                    String.format("%.3f", bedrockModelSpan(gunModel)),
+                    String.format("%.3f", fitScaleFor(bedrockModelSpan(gunModel), scale)));
         }
+        renderBedrockModel3D(gg, item, cx, cy, rotation, scale, gunModel,
+                display.getModelTexture(), display.enablesTransparency(),
+                gunModel.getFixedOriginPath());
+    }
+
+    /** Shared 3D preview body for every TACZ bedrock model — guns, ammo and
+     *  attachments (2026-11-25 Daffa's Arsenal terminal report: ammo and
+     *  attachment stacks are not {@code IGun}, so they fell to the generic
+     *  BEWLR reroute whose FIXED probe TACZ's global-bufferSource renderers
+     *  bypass, and drew at native model scale — the ammo box overflowed the
+     *  preview square several times over). Auto-fit and centring come from
+     *  {@link #bedrockBounds}, so off-model staging bones cannot inflate the
+     *  fit (mg338 parks its belt-link copy 24 blocks from the gun); {@code
+     *  fixedOriginPath} stacks the FIXED/item-frame positioning-node bone
+     *  rotations (gun and ammo models carry one, attachment models none).
+     *  Gun models keep their item-aware render overload (TACZ functional
+     *  renderers: shells, text shows); ammo/attachment models render their
+     *  static mesh through the base overload. */
+    static void renderBedrockModel3D(GuiGraphics gg, ItemStack item, int cx, int cy,
+                                     Quat rotation, float scale, BedrockModel model,
+                                     ResourceLocation texture, boolean translucent,
+                                     List<BedrockPart> fixedOriginPath) {
+        // The bedrock model is a singleton shared with TACZ's own renderers
+        // (hand, ground, TACZ UI): their animation state machine writes bone
+        // offsets/quaternions/scales in place and only resets them after each
+        // of its own renders. Measuring or drawing on such a residue caches a
+        // posed centre that then disagrees with every later frame (our
+        // renders run on the cleaned state and re-clean after drawing; 2026-
+        // 11-22 fabric report). Reset to the default pose first. Ammo models
+        // are never animated (plain BedrockModel), so only animated bases
+        // need the clean.
+        if (model instanceof BedrockAnimatedModel animated) {
+            animated.cleanAnimationTransform();
+        }
+        // Auto-fit: gun-pack models routinely span 2-3 blocks; shrink so the
+        // largest axis stays inside the preview square (normal items keep
+        // their tuned look via the same PREVIEW_FILL rule as vanilla items).
+        float fitScale = fitScaleFor(bedrockModelSpan(model), scale);
         PoseStack pose = gg.pose();
         pose.pushPose();
         pose.translate(cx + 8.0F * scale, cy + 8.0F * scale, 100.0F);
         pose.scale(1.0F, -1.0F, 1.0F);
         // Mirror-conjugated drag (negate the quat's x/z components) to pair
         // with the cancelling flip below: without it every drag would spin
-        // the gun inverted relative to every other preview item.
+        // the model inverted relative to every other preview item.
         SCRATCH_QUAT.set(-rotation.x(), rotation.y(), -rotation.z(), rotation.w()).normalize();
         pose.mulPose(SCRATCH_QUAT);
         // Cancel the GUI y-flip for the bedrock mesh. Vanilla-baked item quads
         // and entity models arrive pre-flipped for the GUI convention, but
-        // TACZ's bedrock gun content does not — the outer flip alone rendered
-        // the vertical mirror of TACZ's item-frame pose (grip up, 2026-11-21
+        // TACZ's bedrock content does not — the outer flip alone rendered the
+        // vertical mirror of TACZ's item-frame pose (grip up, 2026-11-21
         // report). With the flip pair the net image is exactly the walk's own
         // result: grip down, item-frame orientation.
         pose.scale(1.0F, -1.0F, 1.0F);
-        // TACZ lays the gun out per display context with a "positioning node"
-        // bone inside the bedrock model: GunItemRendererWrapper's
-        // applyPositioningNodeTransform walks that bone path (leaf -> root)
-        // stacking its rotations for the FIXED/item-frame perspective — that
-        // is what makes guns sit horizontal in item frames. Drawing the model
-        // directly skipped it, so the 3D preview showed the raw authored pose
-        // (muzzle up, 2026-11-20 report). Replicate the same rotation walk
-        // under the drag rotation; the walk's translations and the display's
-        // fixed scale are skipped — this preview re-centres on the envelope
-        // centre and rescales via fitScaleFor, so only the orientation
-        // matters (a translation never contributes rotation, and the uniform
-        // fixed scale is absorbed by the fit).
-        applyGunOriginPathRotation(pose, gunModel);
+        // TACZ lays the model out per display context with a "positioning
+        // node" bone path inside the bedrock model: its renderers walk that
+        // path (leaf -> root) stacking its rotations for the FIXED/item-frame
+        // perspective — that is what makes guns sit horizontal in item
+        // frames. Drawing the model directly skips it, so the preview would
+        // show the raw authored pose (muzzle up, 2026-11-20 report).
+        // Replicate the same rotation walk under the drag rotation; the
+        // walk's translations and the display's fixed scale are skipped —
+        // this preview re-centres on the envelope centre and rescales via
+        // fitScaleFor, so only the orientation matters (a translation never
+        // contributes rotation, and the uniform fixed scale is absorbed by
+        // the fit).
+        applyOriginPathRotation(pose, fixedOriginPath);
         pose.scale(16.0F * fitScale, 16.0F * fitScale, 16.0F * fitScale);
         // Rotate around the model's geometric centre, not the model origin:
-        // the gun's root node sits far from its geometry, so a pivot at the
-        // origin would swing the gun around a point outside the model.
-        Vector3f center = gunModelCenter(gunModel);
+        // the root node sits far from its geometry, so a pivot at the origin
+        // would swing the model around a point outside the model.
+        Vector3f center = bedrockModelCenter(model);
         pose.translate(-center.x, -center.y, -center.z);
         Lighting.setupForEntityInInventory();
         PoseStack modelViewStack = RenderSystem.getModelViewStack();
@@ -2102,17 +2141,43 @@ public final class AnimRenderOps {
         modelViewStack.mulPoseMatrix(pose.last().pose());
         RenderSystem.applyModelViewMatrix();
         REUSABLE_POSE_STACK.setIdentity();
-        RenderType renderType = display.enablesTransparency()
-                ? RenderType.entityTranslucent(display.getModelTexture())
-                : RenderType.entityCutout(display.getModelTexture());
+        // Hide the pruned staging parts around the draw (mg338's 24-block
+        // belt park would float mid-air beside the fitted gun): TACZ's own
+        // renders keep them off-camera only by running its animation state
+        // machine, which this preview does not. Render-thread flag save/
+        // restore, always restored in the finally.
+        List<BedrockPart> staging = bedrockStaging(model);
+        boolean[] savedVisibility = null;
+        if (!staging.isEmpty()) {
+            savedVisibility = new boolean[staging.size()];
+            for (int i = 0; i < staging.size(); i++) {
+                savedVisibility[i] = staging.get(i).visible;
+                staging.get(i).visible = false;
+            }
+        }
+        RenderType renderType = translucent
+                ? RenderType.entityTranslucent(texture)
+                : RenderType.entityCutout(texture);
         try {
-            gunModel.render(REUSABLE_POSE_STACK, item, ItemDisplayContext.GUI, renderType,
-                    0xF000F0, OverlayTexture.NO_OVERLAY);
-            gunModel.cleanAnimationTransform();
+            if (model instanceof BedrockGunModel gun) {
+                gun.render(REUSABLE_POSE_STACK, item, ItemDisplayContext.GUI, renderType,
+                        0xF000F0, OverlayTexture.NO_OVERLAY);
+            } else {
+                model.render(REUSABLE_POSE_STACK, ItemDisplayContext.GUI, renderType,
+                        0xF000F0, OverlayTexture.NO_OVERLAY);
+            }
+            if (model instanceof BedrockAnimatedModel animated) {
+                animated.cleanAnimationTransform();
+            }
             Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
         } catch (Throwable t) {
-            LOGGER.warn("TACZ gun model render failed in 3D preview", t);
+            LOGGER.warn("TACZ bedrock model render failed in 3D preview", t);
         } finally {
+            if (savedVisibility != null) {
+                for (int i = 0; i < staging.size(); i++) {
+                    staging.get(i).visible = savedVisibility[i];
+                }
+            }
             modelViewStack.popPose();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.enableDepthTest();
@@ -2120,17 +2185,16 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Stacks the gun's FIXED-context positioning-node bone rotations
-     *  (leaf -> root, negative-axis quaternions) exactly like TACZ's
-     *  {@code GunItemRendererWrapper.applyPositioningNodeTransform} does for
-     *  the item-frame perspective. The walk's translations are skipped: they
+    /** Stacks the model's FIXED-context positioning-node bone rotations
+     *  (leaf -> root, negative-axis quaternions) exactly like TACZ's own
+     *  renderers' {@code applyPositioningNodeTransform} does for the
+     *  item-frame perspective. The walk's translations are skipped: they
      *  only place the model relative to the node origin, which this preview
      *  replaces with its own envelope-centre centring — and a translation
-     *  never contributes rotation. Guns whose bedrock model defines no
-     *  positioning node keep the raw authored pose (same as TACZ's own
-     *  null guard). */
-    private static void applyGunOriginPathRotation(PoseStack pose, BedrockGunModel gunModel) {
-        List<BedrockPart> originPath = gunModel.getFixedOriginPath();
+     *  never contributes rotation. Models whose bedrock content defines no
+     *  positioning node ({@code null} path — attachments) keep the raw
+     *  authored pose (same as TACZ's own null guard). */
+    private static void applyOriginPathRotation(PoseStack pose, List<BedrockPart> originPath) {
         if (originPath == null) {
             return;
         }
@@ -2142,33 +2206,64 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Model-space centre of the gun's default-pose bounding box (block
-     *  units), computed once per model by walking the part tree with the base
-     *  bone rotations ({@code cleanAnimationTransform} does not reset these). */
+    /** Model-space centre of a TACZ bedrock model's default-pose bounding
+     *  box (block units), computed once per model by walking the bone tree
+     *  with the base bone rotations ({@code cleanAnimationTransform} does
+     *  not reset these — and the walk never reads the animation fields at
+     *  all). Kept under the gun name for the FP inspect viewport caller. */
     public static Vector3f gunModelCenter(BedrockGunModel model) {
-        return gunBounds(model).center();
+        return bedrockModelCenter(model);
     }
 
-    /** Largest-axis span (block units) of the gun's default-pose bounding
-     *  box, used by {@link #fitScaleFor} to auto-shrink oversized gun models
-     *  so they stay inside the preview square. */
-    private static float gunModelSpan(BedrockGunModel model) {
-        return gunBounds(model).span();
+    static Vector3f bedrockModelCenter(BedrockModel model) {
+        return bedrockBounds(model).center();
     }
 
-    /** Centre + span of the gun's default-pose bounding box, computed once
-     *  per model by walking the part tree with the base bone rotations
-     *  ({@code cleanAnimationTransform} does not reset these). */
-    private static ModelBounds gunBounds(BedrockGunModel model) {
+    /** Largest-axis span (block units) of a TACZ bedrock model's
+     *  default-pose bounding box, used by {@link #fitScaleFor} to auto-shrink
+     *  oversized models so they stay inside the preview square. */
+    static float bedrockModelSpan(BedrockModel model) {
+        return bedrockBounds(model).span();
+    }
+
+    /** Parent→child transformed-pivot distance above which a bone subtree is
+     *  excluded from the envelope: gun-pack authors park staging copies of
+     *  animated parts far off the model (Daffa's Arsenal mg338 keeps its
+     *  belt-link copy at z=388.5px = 24.3 blocks, and 43 of its 57 guns
+     *  carry such bones), and TACZ's own renders keep them off-camera only
+     *  through animation state. Every legit bone in the checked packs stays
+     *  within ~1.5 blocks of its parent pivot, so 4 gives both sides margin.
+     *  Only the bounds prune — the render still draws whatever the model
+     *  draws; pruned geometry lands far outside the fitted preview square. */
+    private static final float STAGING_BONE_STEP = 4.0F;
+
+    /** Centre + span of a TACZ bedrock model's default-pose bounding box,
+     *  computed once per model by walking the bone tree with the base bone
+     *  rotations ({@code cleanAnimationTransform} does not reset these).
+     *  Walk roots are reconstructed from the bone index instead of a root
+     *  node: gun/attachment models expose {@code getRootNode}, but the ammo
+     *  models (plain BedrockModel) do not, and a single named root would
+     *  also miss sibling subtrees. Bones parked beyond {@link
+     *  #STAGING_BONE_STEP} from their parent are pruned and remembered in
+     *  {@link #GUN_MODEL_STAGING} so the preview render can hide them. */
+    private static ModelBounds bedrockBounds(BedrockModel model) {
         Vector3f cached = GUN_MODEL_CENTERS.get(model);
         if (cached instanceof Vector3f) {
             return ModelBounds.of(cached, GUN_MODEL_SPANS.getOrDefault(model, 1.0F));
         }
         float[] min = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
         float[] max = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
-        BedrockPart root = model.getRootNode();
-        if (root != null) {
-            collectPartBounds(root, new Matrix4f(), min, max);
+        Map<String, BonesItem> bones = model.getIndexBones();
+        List<BedrockPart> staging = null;
+        for (Map.Entry<String, BonesItem> bone : bones.entrySet()) {
+            String parent = bone.getValue().getParent();
+            if (parent != null && bones.containsKey(parent)) {
+                continue; // reached through its parent
+            }
+            BedrockPart part = model.getNode(bone.getKey());
+            if (part != null) {
+                staging = collectPartBounds(part, new Matrix4f(), min, max, staging);
+            }
         }
         ModelBounds bounds;
         if (min[0] == Float.MAX_VALUE) {
@@ -2180,12 +2275,23 @@ public final class AnimRenderOps {
         }
         GUN_MODEL_CENTERS.put(model, bounds.center());
         GUN_MODEL_SPANS.put(model, bounds.span());
+        GUN_MODEL_STAGING.put(model, staging == null ? List.of() : staging);
         return bounds;
     }
 
-    private static void collectPartBounds(BedrockPart part, Matrix4f parent, float[] min, float[] max) {
+    /** Pruned staging parts of a model, per {@link #bedrockBounds}. */
+    private static List<BedrockPart> bedrockStaging(BedrockModel model) {
+        return GUN_MODEL_STAGING.getOrDefault(model, List.of());
+    }
+
+    /** Accumulates {@code part}'s default-pose envelope into {@code min}/
+     *  {@code max}, recursing the subtree; prunes staging subtrees ({@link
+     *  #STAGING_BONE_STEP}) into {@code staging} instead of measuring them. */
+    private static List<BedrockPart> collectPartBounds(BedrockPart part, Matrix4f parent,
+                                                       float[] min, float[] max,
+                                                       List<BedrockPart> staging) {
         if (!part.visible) {
-            return;
+            return staging;
         }
         // Mirrors BedrockPart.translateAndRotateAndScale with the animation
         // state cleared (offset/quaternion/scales are identity by default).
@@ -2213,6 +2319,21 @@ public final class AnimRenderOps {
             m.rotate(part.additionalQuaternion);
         }
         m.scale(part.xScale, part.yScale, part.zScale);
+        // Staging-bone pruning ({@link #STAGING_BONE_STEP}): the matrix
+        // translation is the bone's transformed pivot (rotations never move
+        // it), so the jump from the parent pivot is a plain distance check.
+        // The whole subtree goes with it — the park position is per assembly.
+        Vector3f pivot = new Vector3f();
+        m.getTranslation(pivot);
+        Vector3f parentPivot = new Vector3f();
+        parent.getTranslation(parentPivot);
+        if (pivot.distance(parentPivot) > STAGING_BONE_STEP) {
+            if (staging == null) {
+                staging = new ArrayList<>();
+            }
+            addStagingSubtree(part, staging);
+            return staging;
+        }
         for (BedrockCube cube : part.cubes) {
             // Cube coordinates are in 1/16-block pixels; all 8 corners are
             // needed because the base bone rotations turn boxes into OBBs.
@@ -2223,7 +2344,15 @@ public final class AnimRenderOps {
             }
         }
         for (BedrockPart child : part.children) {
-            collectPartBounds(child, m, min, max);
+            staging = collectPartBounds(child, m, min, max, staging);
+        }
+        return staging;
+    }
+
+    private static void addStagingSubtree(BedrockPart root, List<BedrockPart> out) {
+        out.add(root);
+        for (BedrockPart child : root.children) {
+            addStagingSubtree(child, out);
         }
     }
 
