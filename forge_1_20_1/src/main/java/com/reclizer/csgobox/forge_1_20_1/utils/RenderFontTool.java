@@ -32,17 +32,27 @@ public final class RenderFontTool {
         if (font == null || text == null || text.isEmpty()) {
             return 0;
         }
-        float x = pX;
+        // One pose push for the whole run — the old loop called drawString
+        // per glyph, each pushing/popping a PoseStack entry (hundreds of
+        // matrix copies + allocations per frame across the terminal text).
+        // The cursor advances in scaled space via pose.translate; per-char
+        // advance is rounded in SCREEN pixels first so both the glyph
+        // positions and the returned width match the old behaviour exactly.
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(pX, pY, 0);
+        guiGraphics.pose().scale(scale, scale, 1.0F);
+        float x = 0;
         for (int i = 0; i < text.length(); i++) {
             String c = String.valueOf(text.charAt(i));
-            drawString(guiGraphics, font, FormattedCharSequence.forward(c, Style.EMPTY),
-                    x, pY, 0, 0, scale, pColor);
-            x += Math.round(font.width(c) * scale);
-            if (i < text.length() - 1) {
-                x += spacingPx;
-            }
+            guiGraphics.drawString(font, FormattedCharSequence.forward(c, Style.EMPTY),
+                    0, 0, pColor, false);
+            int advance = Math.round(font.width(c) * scale);
+            float gap = i < text.length() - 1 ? spacingPx : 0;
+            guiGraphics.pose().translate((advance + gap) / scale, 0, 0);
+            x += advance + gap;
         }
-        return Math.round(x - pX);
+        guiGraphics.pose().popPose();
+        return Math.round(x);
     }
 
     public static int drawStringClamped(GuiGraphics guiGraphics, Font pFont, String text,
