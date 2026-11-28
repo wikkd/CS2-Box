@@ -25,7 +25,7 @@ CS2-Box brings CS:GO's crate-opening loop into Minecraft: right-click while hold
 - **One codebase, eight platforms**: NeoForge, Forge and Fabric, all in sync
 - **Online box editor**: [wikkd.github.io/CS2-Box](https://wikkd.github.io/CS2-Box/) — visually design crates in your browser, or type `/csbox editor` in-game for the link
 
-Current version: **`2.0.4`**. This is a cleaned-up, maintained fork of Reclizer's original CsgoBox: the UI is reworked, a known exploit is fixed, NBT handling is rewritten, and CraftTweaker is no longer needed.
+Current version: **`2.1.0`**. This is a cleaned-up, maintained fork of Reclizer's original CsgoBox: the UI is reworked, a known exploit is fixed, NBT handling is rewritten, and CraftTweaker is no longer needed.
 
 ## Quick Start
 
@@ -91,7 +91,7 @@ The repo is a multiloader workspace; switch the active build target via `active_
 |---|---|---|---|---|
 | `common/` | — | — | 21 | Cross-version game logic + shared resources (no MC/NeoForge imports) |
 | `v1_21_1/` | 1.21.1 | 21.1.248 | 21 | Legacy-API platform |
-| `v26_1_2/` | 26.1.2 | 26.1.2.95 | 25 `--enable-preview` | decoupled rendering API + PIP 3D |
+| `v26_1_2/` | 26.1.2 | 26.1.2.109 | 25 `--enable-preview` | decoupled rendering API + PIP 3D |
 | `v26_2/` | 26.2 | 26.2.0.59 | 25 `--enable-preview` | Latest; decoupled API + PIP 3D rewrite |
 | `forge_26_1_2/` | 26.1.2 | MinecraftForge 26.1.2-64.1.0 | 25 `--enable-preview` | Released: developed in sync with v26_1_2 |
 | `forge_26_2/` | 26.2 | MinecraftForge 26.2-65.1.1 | 25 `--enable-preview` | Released: parity with the 2.0.0 line |
@@ -117,7 +117,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 were remov
    | Minecraft | Loader |
    |---|---|
    | 1.21.1 | NeoForge **21.1.248+** |
-   | 26.1.2 | NeoForge **26.1.2.95** (loader 11+) |
+   | 26.1.2 | NeoForge **26.1.2.109** (loader 11+) |
    | 26.2 | NeoForge **26.2.0.59** |
    | 1.20.1 (Forge) | MinecraftForge **47.4.22** |
    | 1.18.2 (Forge) | MinecraftForge **40.3.0** |
@@ -134,7 +134,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 were remov
 
 All platforms share one `mod_version`:
 
-- NeoForge: `csgobox-<mc>-<mod_version>.jar` (e.g. `csgobox-26.1.2-2.0.4.jar`)
+- NeoForge: `csgobox-<mc>-<mod_version>.jar` (e.g. `csgobox-26.1.2-2.1.0.jar`)
 - Forge: `csgobox-forge-<mc>-<mod_version>.jar`
 - Fabric: `csgobox-fabric-<mc>-<mod_version>.jar`
 - **Exception**: Forge 1.20.1 and 1.18.2 ship as `csgobox-forge-<mc>-<mod_version>-srg.jar` (SRG-remapped; required for production on both)
@@ -151,7 +151,7 @@ Archived EOL versions (1.21.0/3/4/5/8/10/11) keep using their existing release j
 |---|---|---|---|---|---|
 | Java JDK | 21 | 25 (`--enable-preview`) | 25 (`--enable-preview`) | 17 | 21 |
 | Minecraft | 1.21.1 | 26.1.2 / 26.2 | 26.1.2 / 26.2 | 1.20.1 / 1.18.2 | 1.21.1 |
-| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.95 / 26.2.0.59 (loader 11+) | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 |
+| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.109 / 26.2.0.59 (loader 11+) | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 |
 | Gradle | 9.5.1 (wrapper downloads it) | same | same | same | same |
 | NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31/7.0.34 | ForgeGradle 7.0.31 | Loom 1.17.21 |
 
@@ -169,7 +169,7 @@ cd CS2-Box
 #    options: 1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
 
 # 3. Build the jar for the active platform
-./gradlew :v26_1_2:jar        # output: v26_1_2/build/libs/csgobox-26.1.2-2.0.4.jar
+./gradlew :v26_1_2:jar        # output: v26_1_2/build/libs/csgobox-26.1.2-2.1.0.jar
 
 # 4. Launch the dev client (downloads and injects NeoForge into run/)
 ./gradlew :v26_1_2:runClient
@@ -359,7 +359,7 @@ Open them on [GitHub Issues](https://github.com/wikkd/CS2-Box/issues). Bug repor
 
 ## Project Status
 
-- **Current release**: `2.0.4` (published in sync across the eight released platforms — NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 — with a shared `mod_version`)
+- **Current release**: `2.1.0` (published in sync across the eight released platforms — NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 — with a shared `mod_version`)
 - **In development**: nothing in flight; candidate directions in [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>

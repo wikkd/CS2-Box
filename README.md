@@ -25,7 +25,7 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 - **一套代码，八端同步**：覆盖 NeoForge / Forge / Fabric 共 8 个平台
 - **在线配置编辑器**：[wikkd.github.io/CS2-Box](https://wikkd.github.io/CS2-Box/) —— 浏览器里可视化编辑箱子，也可游戏内输入 `/csbox editor` 获取链接
 
-当前版本 **`2.0.4`**，License MIT。这是 Reclizer 原版 CsgoBox 的重制维护版：重做了界面、修复了已知漏洞、重写了 NBT 处理，不再依赖 CraftTweaker。
+当前版本 **`2.1.0`**，License MIT。这是 Reclizer 原版 CsgoBox 的重制维护版：重做了界面、修复了已知漏洞、重写了 NBT 处理，不再依赖 CraftTweaker。
 
 ## 快速开始
 
@@ -91,7 +91,7 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 |---|---|---|---|---|
 | `common/` | — | — | 21 | 跨版本业务逻辑 + 共享资源（无 MC/NeoForge 依赖） |
 | `v1_21_1/` | 1.21.1 | 21.1.248 | 21 | 旧 API 平台实现 |
-| `v26_1_2/` | 26.1.2 | 26.1.2.95 | 25 `--enable-preview` | decoupled rendering API + PIP 3D |
+| `v26_1_2/` | 26.1.2 | 26.1.2.109 | 25 `--enable-preview` | decoupled rendering API + PIP 3D |
 | `v26_2/` | 26.2 | 26.2.0.59 | 25 `--enable-preview` | 最新版；decoupled API + PIP 3D 重写 |
 | `forge_26_1_2/` | 26.1.2 | MinecraftForge 26.1.2-64.1.0 | 25 `--enable-preview` | 正式发布：随 v26_1_2 同步开发 |
 | `forge_26_2/` | 26.2 | MinecraftForge 26.2-65.1.1 | 25 `--enable-preview` | 正式发布：2.0.0 线已追平 |
@@ -117,7 +117,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 已于 202
    | Minecraft | 加载器 |
    |---|---|
    | 1.21.1 | NeoForge **21.1.248+** |
-   | 26.1.2 | NeoForge **26.1.2.95**（loader 11+） |
+   | 26.1.2 | NeoForge **26.1.2.109**（loader 11+） |
    | 26.2 | NeoForge **26.2.0.59** |
    | 1.20.1（Forge） | MinecraftForge **47.4.22** |
    | 1.18.2（Forge） | MinecraftForge **40.3.0** |
@@ -134,7 +134,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 已于 202
 
 全部平台共享同一 `mod_version`：
 
-- NeoForge：`csgobox-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.0.4.jar`）
+- NeoForge：`csgobox-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.1.0.jar`）
 - Forge：`csgobox-forge-<mc>-<mod_version>.jar`
 - Fabric：`csgobox-fabric-<mc>-<mod_version>.jar`
 - **例外**：Forge 1.20.1 / 1.18.2 发布物为 `csgobox-forge-<mc>-<mod_version>-srg.jar`（SRG 重映射版，两平台生产必需）
@@ -151,7 +151,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 已于 202
 |---|---|---|---|---|---|
 | Java JDK | 21 | 25（`--enable-preview`） | 25（`--enable-preview`） | 17 | 21 |
 | Minecraft | 1.21.1 | 26.1.2 / 26.2 | 26.1.2 / 26.2 | 1.20.1 / 1.18.2 | 1.21.1 |
-| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.95 / 26.2.0.59（loader 11+） | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 |
+| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.109 / 26.2.0.59（loader 11+） | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 |
 | Gradle | 9.5.1（wrapper 自动下载，无需手动安装） | 同左 | 同左 | 同左 | 同左 |
 | NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31/7.0.34 | ForgeGradle 7.0.31 | Loom 1.17.21 |
 
@@ -169,7 +169,7 @@ cd CS2-Box
 #    可选值：1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
 
 # 3. 构建当前平台的 jar
-./gradlew :v26_1_2:jar        # 产物：v26_1_2/build/libs/csgobox-26.1.2-2.0.4.jar
+./gradlew :v26_1_2:jar        # 产物：v26_1_2/build/libs/csgobox-26.1.2-2.1.0.jar
 
 # 4. 启动开发客户端（自动下载并注入 NeoForge 到 run/ 目录）
 ./gradlew :v26_1_2:runClient
@@ -359,7 +359,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 
 ## 项目状态
 
-- **当前发布版本**：`2.0.4`（正式版；NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 八平台同步发行，共享同一 `mod_version`）
+- **当前发布版本**：`2.1.0`（正式版；NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 八平台同步发行，共享同一 `mod_version`）
 - **开发中版本**：暂无进行中的未发布批次；后续方向见 [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>

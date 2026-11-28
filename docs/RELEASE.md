@@ -47,14 +47,22 @@ done
 ## 3. 质量门（发布前必须全绿）
 
 1. **8 平台 clean 编译**：`./gradlew :<module>:clean compileJava -Pactive_versions=<v>`（防止增量缓存假象——曾有模块因 build 产物残留而"假通过"）
-2. **common 单元测试**：`./gradlew :common:test`
+2. **common 单元测试 + GameTest**：`./gradlew :common:test`（426 用例，含成就资源、
+   终端 3 小时边界、村民价格配置、坏箱子诊断）；五平台 `gameTestServer`（每平台
+   11 用例：6 条开箱主链 + 终端超时销毁 / 坏配置优雅报错 / 指令树全量 /
+   item-spec count+NBT·组件 / 同步包全注册表 wire 往返，命令见
+   `docs/TESTING-PIPELINE.md` §L3）
 3. **运行时回归**（至少 26.1.2 + 1.21.1 两个代表平台）：
    - 开箱动画 + 3D 拖拽旋转（PIP）
    - 批量开箱（Shift+右键 → 总览屏点「开启」直接开箱 → 流水结果屏；「显示全部」网格滚轮 / ↑↓ 滚动浏览，不被收集按钮遮挡）
    - 磨损耐久：单开有耐久物品按磨损值扣耐久（查看界面 wear 显示=实际扣损率，无耐久物品仍为随机磨损率）；`damageItemByWear=false` 时关闭
-   - 成就触发（`csgobox:opened_boxes` 累计）
-   - `/csbox reload`、`/csbox info error`（加载错误）
+   - 成就触发：开箱弹出 `first_box`，累计到 `collector_10/50/100`、`grade_restricted/mil_spec/classified`，终端成交 `terminal_deal` / 谈崩 `terminal_broke`
+   - `/csbox reload`、`/csbox info error`（加载错误）；**坏箱子 JSON**：放入一个截断/字段类型错误的配置文件后 reload，聊天栏出现带文件名+行号的可点击红色报错，服务不崩、其余箱子照常可开、`/csbox validate <box>` 返回失败
+   - **指令树全量**：`/csbox help|info [box|error]|reload|validate [box]|give <玩家> <箱> [数量]|upgrade|nbt hand|nbt look|editor` 逐个执行无异常；`nbt hand` / `nbt look` 的输出 JSON 粘贴回箱子配置后能正常装载（NBT/组件保真）
    - 动态 box item（`/give @p csgobox:<filename>` 图标非紫黑）
+   - **终端机 3 小时销毁**：倒计时归零后在线玩家的终端物品消失并收到 `csgobox.terminal.sys.destroyed`；离线/已收纳的终端在下次打开时销毁（destroyed uid 路径）
+   - **村民交易列表**：按 `config/csbox/_villager_prices.json` 修改 `buy_rate` / `sell_markup` / `box_sell_ratio` / `pool_enabled` / `fallbacks` 后重启，军火商各级买价、卖价、箱子报价与配置一致；无可定价内容的箱子不出现在交易里
+   - **多人箱子定义同步（双客户端）**：专用服 + 2 客户端连入——客户端 JEI/REI 概率页、箱子 tooltip（概率行/物品清单）与终端报价上限全部等于服务端 `config/csbox` 的内容（客户端不读本地配置）；改服务器箱子 JSON 后 `/csbox reload`，已连接客户端无需重登即看到新列表与概率；GameTest 的 `gametest_sync_packet_carries_full_registry` 已覆盖包体保真，此项验证 join/reload 触发与客户端 UI 反射
    - GUI 渲染验证走自动化工作流：`docs/RUNTIME-UI-TESTING.md`（CGEvent 驱动 + 帧缓冲像素断言）
    - 终端机屏幕（`terminal` 物品右键打开，八平台）：
      - 四区静态布局对齐原型（左聊天气泡 / 右下报价卡 / 左下操作条 / 底行三格）；点阵为 512px tile 平铺，无白色块状失真

@@ -57,7 +57,7 @@ CS2-Box/
 │       ├── packet/                   # 网络协议接线
 │       ├── sounds/                   # 音效事件定义
 │       └── utils/                    # EntityChineseMap / GuiItemMove / IconListTools / RandomItem / RenderFontTool
-├── v26_1_2/                         # MC 26.1.2 / NeoForge 26.1.2.95 / Java 25
+├── v26_1_2/                         # MC 26.1.2 / NeoForge 26.1.2.109 / Java 25
 │   └── src/main/java/com/reclizer/csgobox/v26_1_2/
 │       ├── (同 v1_21_1 结构,外加 26.x 特有适配)
 │       ├── gui/pip/                  # 独有:Icon3DRenderer + Icon3DRenderState (PIP 3D 管线)
@@ -134,7 +134,7 @@ CS2-Box/
 报告 bug 时请包含:
 
 - Minecraft 版本(1.21.1 或 26.1.2 / 26.2)
-- NeoForge 版本(21.1.248 或 26.1.2.95 / 26.2.0.59)
+- NeoForge 版本(21.1.248 或 26.1.2.109 / 26.2.0.59)
 - 模组版本(`1.0.6` 等)
 - 重现步骤
 - 预期与实际行为

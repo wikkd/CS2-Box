@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | Java JDK | 21 | 25(`--enable-preview`) | 17 | 21 |
 | Minecraft | 1.21.1 | 26.1.2 / 26.2 | 1.20.1 / 1.18.2 | 1.21.1 |
-| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.95 / 26.2.0.59(loader 11+) | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 |
+| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.109 / 26.2.0.59(loader 11+) | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 |
 | Gradle | 9.5.1(wrapper 自动下载) | 同左 | 同左 | 同左 |
 | NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31 | Loom 1.17.21 |
 

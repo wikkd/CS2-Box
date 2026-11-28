@@ -250,3 +250,28 @@ fabric_1_21_1）同构，26.x 无 SBW 不加。示例箱
 的模型接线机制未核验（Modrinth CDN 网络不可达拉不到 jar）——若其枪械不走
 separate-transforms，FIXED 渲染退化为与 GUI 相同的平面图标，无崩溃面；
 待拿到 jar 后实测确认。
+
+### 2026-11-28 dev 联测受阻定案（ReFabricated 0.8.9.2）
+
+jar 已到手（0.8.9.2，2026-11-26 投入 `run/mods`），但 dev `runClient` 在 SBW
+自己的 main entrypoint 必崩（`Initializing game`，整个客户端到不了标题屏）。
+根因：dev 运行时是 officialMojangMappings（named），loader 的
+`RuntimeModRemapper` 在类加载期重映射 SBW 字节码，但**不重映射 Kotlin
+`@Metadata` 注解里的字符串**（loader 内嵌 tiny-remapper 无 Kotlin 扩展）；
+SBW 的 `Prop`/`GunProp` 属性系统在类初始化期经 kotlin-reflect 从元数据解析
+属性返回类型，读到 intermediary 名 `net.minecraft.class_243`（= Mojang
+`Vec3`）→ `ClassNotFoundException`。fabric dev 里 SBW 是唯一 Kotlin 模组，
+其余（TACZ 等）全 Java 不受影响；生产环境（intermediary 运行时）元数据与
+字节码一致，无此问题。Loom 1.17.21 的 `KotlinMetadataTinyRemapperExtension`
+只挂构建期依赖重映射（`ModProcessor`，且需项目应用 Kotlin Gradle 插件），
+覆盖不到 run/mods 原始 jar。
+
+处置（2026-11-28 维护者拍板）：SBW jar 移出 `run/mods/`（存档
+`local-repo/dev-mods-staging-fabric/superbwarfare-1.21.1-0.8.9.2.jar`），
+fabric dev 保持纯 Java 模组集，SBW fabric 的枪械 FIXED 预览验证转生产环境
+L4；`fabric-language-kotlin` 留在 run/mods（无害，其余模组不依赖）。TACZ
+自带内嵌 `simplebedrockmodel-fabric 2.3.0.1`，不依赖 SBW 内嵌的 2.4.6，移出
+后环境自洽。若未来要在 dev 联测 SBW：不要手写元数据重映射工具——给本模块
+应用 Kotlin Gradle 插件并把 SBW 改为 `modRuntimeOnly` 声明依赖（Loom 构建
+期重映射连 `@Metadata` 一起改），或搭一次性 scratch 工程产出
+named+metadata 重映射 jar 再投放 run/mods。

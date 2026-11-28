@@ -21,7 +21,7 @@
 | 平台 | Java | Minecraft | NeoForge / Forge / Fabric | Gradle | NeoGradle / ForgeGradle / Loom |
 |---|---|---|---|---|---|
 | `v1_21_1/` | 21 | 1.21.1 | NeoForge 21.1.248 | 9.5.1 | 7.1.38 |
-| `v26_1_2/` | 25 `--enable-preview` | 26.1.2 | NeoForge 26.1.2.95 | 9.5.1 | 7.1.38 |
+| `v26_1_2/` | 25 `--enable-preview` | 26.1.2 | NeoForge 26.1.2.109 | 9.5.1 | 7.1.38 |
 | `v26_2/` | 25 `--enable-preview` | 26.2 | NeoForge 26.2.0.59 | 9.5.1 | 7.1.38 |
 | `forge_26_1_2/` | 25 `--enable-preview` | 26.1.2 | MinecraftForge 26.1.2-64.1.0 | 9.5.1 | ForgeGradle 7.0.34 |
 | `forge_26_2/` | 25 `--enable-preview` | 26.2 | MinecraftForge 26.2-65.1.1 | 9.5.1 | ForgeGradle 7.0.34 |
@@ -203,7 +203,7 @@ CS2-Box/
 │       ├── packet/                      # 网络协议接线 + BoxOpenExecutor
 │       └── utils/                       # 共享工具类
 │
-├── v26_1_2/                             # MC 26.1.2 / NeoForge 26.1.2.95 / Java 25（decoupled era，跨平台基准）
+├── v26_1_2/                             # MC 26.1.2 / NeoForge 26.1.2.109 / Java 25（decoupled era，跨平台基准）
 │   └── src/main/java/com/reclizer/csgobox/v26_1_2/
 │       ├── (同 v1_21_1 结构)
 │       ├── gui/pip/                     # 独有:Icon3DRenderer / Icon3DRenderState

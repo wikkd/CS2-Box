@@ -37,21 +37,21 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 在真实专用服务器内（flat world、无 GPU、headless）跑服务端权威链路，
 跑完 `System.exit(失败用例数)`，CI 拿退出码当门禁。
 
-**5 平台矩阵**（2026-11-07 扩展并实跑全绿）：同一套 6 用例（config→registry 加载、
-单开 E2E、缺钥匙拒开、first_open 保底、max_per_player、terminal 拒开）在
-五个代表平台上跑——每个平台的开箱执行器、GRADE 印记、mock 玩家 API、模板
-时代都不一样，平台移植本身就是回归面（Inventory.add 消耗语义 bug 只在
-packet 族四平台修、26.x OpenService 家族本来就不经同一代码）。26.x 平台上
-vanilla 数据包自带 1 个 `always_pass` 示例用例，所以总数显示 7——本模组
-贡献 6。
+**5 平台矩阵**（2026-11-07 扩展并实跑全绿，2026-11-27 扩到 11 用例）：同一套
+11 用例（6 条开箱主链 + 终端机 3 小时超时销毁、坏箱子配置优雅报错、指令树全量、
+item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 wire 往返）
+在五个代表平台上跑——每个平台的开箱执行器、GRADE 印记、mock 玩家 API、模板时代
+都不一样，平台移植本身就是回归面（Inventory.add 消耗语义 bug 只在 packet 族四平台
+修、26.x OpenService 家族本来就不经同一代码）。26.x 平台上 vanilla 数据包自带 1 个
+`always_pass` 示例用例，所以总数显示 12——本模组贡献 11。
 
 | 平台 | 任务 | 注册机制 | 模板目录 / DataVersion | mock 玩家 | 实跑 |
 |---|---|---|---|---|---|
-| v1_21_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structure/` 3955 | `makeMockPlayer(GameType)` | ✅ 6/6 |
-| v26_1_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4790 | `makeMockPlayer(GameType)` | ✅ 6/6+vanilla |
-| v26_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4903 | `makeMockPlayer(GameType)` | ✅ 6/6+vanilla |
-| forge_1_18_2 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 2975 | `makeMockPlayer()`（无参） | ✅ 6/6 |
-| forge_1_20_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 3465 | `makeMockSurvivalPlayer()`（无参） | ✅ 6/6 |
+| v1_21_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structure/` 3955 | `makeMockPlayer(GameType)` | ✅ 11/11 |
+| v26_1_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4790 | `makeMockPlayer(GameType)` | ✅ 11/11+vanilla |
+| v26_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4903 | `makeMockPlayer(GameType)` | ✅ 11/11+vanilla |
+| forge_1_18_2 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 2975 | `makeMockPlayer()`（无参） | ✅ 11/11 |
+| forge_1_20_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 3465 | `makeMockSurvivalPlayer()`（无参） | ✅ 11/11 |
 | fabric_1_21_1 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ⛔ 见下 |
 
 **已知平台限制**：
@@ -71,7 +71,18 @@ vanilla 数据包自带 1 个 `always_pass` 示例用例，所以总数显示 7�
   environment；其余走 `@GameTestHolder` 注解；fabric 实现 `FabricGameTest`）。
   用例覆盖：config→registry 加载（含 `_prices.json` 定价联动）、单开 E2E
   （发放/消耗/GRADE 印记/10-tick 防连点）、缺钥匙拒开、first_open 保底强制、
-  max_per_player 上限、terminal 被 box executor 拒绝。
+  max_per_player 上限、terminal 被 box executor 拒绝；扩展四例（2026-11-27）：
+  终端机 3 小时超时→uid 销毁标记（`TerminalSessionManager.tickSessions`），
+  坏箱子 JSON → 带行号的 `LoadError` 且不拖垮其余箱子（并验证 `/csbox validate`
+  干跑），`/csbox` 指令树全量子命令注册且 help/validate 可执行，item-spec
+  的 `count` 区间与 NBT/`custom_data` 解析在开箱后仍保留；同步包往返（2026-11-27
+  第五例）：`PacketSyncBoxDefinitions.ofAll()` 按服务端编码、按客户端解码，
+  断言全注册表逐定义 record 相等（权重/价格/物品栈/玩法字段）+ 报价上限阶梯
+  保真——join/reload/热重载三次广播发的就是 `ofAll()`，广播触发本身是
+  transport glue，归 L4 双客户端（docs/RELEASE.md 质量门）。首跑即抓到真 bug：
+  1.20.1/1.18.2 的 `TextColor` 组件 JSON 解码拒收 ARGB hex（`>#FFFFFF`），
+  彩色箱子名同步到客户端后掉色——修法为同步包在 writeComponent 旁携带原始
+  int 颜色、read 侧 `withColor` 还原（forge 两线 `BoxDefinition.encode/decode`）。
 - **开箱执行器接缝**：packet 族四平台直接调
   `BoxOpenExecutor.execute(player, box, true, true)`；NeoForge 26.x 族调
   `OpenService.openSingle(player, box)`（2026-11-07 从 packet handler 里
@@ -122,9 +133,9 @@ vanilla 数据包自带 1 个 `always_pass` 示例用例，所以总数显示 7�
    连续两次」的断言放同一用例内做（需要跨 tick 用 `helper.runAfterDelay`）。
 8. **共享 registry/loader 状态的用例必须每用例独立 batch**：vanilla 语义是
    「batch 之间顺序、同 batch 内测试在 server 线程上交错推进」。注解形态用
-   `@GameTest(batch = "gt1".."gt6")`；26.x 事件形态给每用例注册独立
+   `@GameTest(batch = "gt1".."gt10")`；26.x 事件形态给每用例注册独立
    environment（`registerEnvironment` 返回的 Holder 就是 batch 键）。全放
-   默认 batch 时 6 个用例并行交错，`loadAll`（内含 LegacyPriceMigration 的
+   默认 batch 时 10 个用例并行交错，`loadAll`（内含 LegacyPriceMigration 的
    文件重写）彼此竞态，registry 会出现瞬时缺定义。fixture 部署做双层幂等
    （registry 已有 def 则整个跳过），只有第一个 batch 真正跑 loader。
 9. **1.18.2 没有 `helper.assertTrue`**：直接 `throw new
@@ -133,9 +144,18 @@ vanilla 数据包自带 1 个 `always_pass` 示例用例，所以总数显示 7�
    IOException**——fixture 写盘要在内部包掉。
 10. **本地复跑注意**：fixture 文件落在各平台 run 目录的
     `config/csbox/`（gitignore），`writeIfAbsent` 语义下改 fixture JSON 时
-    要手动删旧文件。fabric 的 `runGametest` 用 `-Dfabric-api.gametest=true`
+    要手动删旧文件。2026-11-27 新增 `gametest_nbt_spec.json`，`deployFixtures`
+    的幂等守卫同时检查 `gametest_plain` 与 `gametest_nbt_spec` 已注册，旧 run
+    目录会自动补写这一个文件；改既有 fixture 内容仍须删旧文件。fabric 的 `runGametest` 用 `-Dfabric-api.gametest=true`
     触发，entrypoint `fabric-gametest` 在 fabric.mod.json（生产 jar 带着它
     是无害的：非 gametest 模式下注册的用例不运行）。
+11. **逐字段比较器，别用 record equals（2026-11-28 同步包用例实战）**：
+    `ItemStack` 在 1.18.2/1.20.1/1.21.1/26.x 全时代都**不覆写 `equals`**（比较走
+    `ItemStack.matches` 静态方法：item+count+tag/组件）——`GradeGroup` 的
+    `List<ItemStack>` 用 record equals 比较是引用比较，loader 建的栈与 wire 解码
+    的栈永远不等；`PityPolicy` 是无 equals 的普通类，`Optional<PityPolicy>` 同坑；
+    1.18.2 的 `MutableComponent` 也无 equals（彩色名是 § 码字面量，文本+style 颜色
+    逐项比即可）。断言请用各套件里的 `definitionsEqual` 显式比较器。
 
 ## L4 — 运行时回归（发布前人工）
 

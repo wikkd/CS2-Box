@@ -1,5 +1,58 @@
 # 更新日志
 
+## [2.1.0] - 2026-11-26
+
+> 检视与预览大版本：模组预览管线重构（策略链统一 + 实体预览泛化 + 预览/检视音频两个开放接口）、Epic Fight / 拔刀剑 / TACZ 检视扩展、终端机 UI 优化批次（气泡真换行 / 滚动裁剪 / 交互修复）、`/csbox nbt look` 三类目标、Box JSON 解析内核下沉 common（净删约 4,968 行）、批量收编 20+ 模组数据包（森罗家族 / 七热门模组 / Point Blank / Daffa's Arsenal / Prefab 等）、村民矿物收购池随机化。配置格式向后兼容。
+
+### 新增（检视/预览）
+
+- **模组预览策略链统一（`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1`）**：模组专属预览从 if 链下沉为 `utils/ItemPreviewStrategies` 策略链（package-private 接口，首匹配即接管；渲染方法体仍留 `AnimRenderOps` 包私有，era 管线单一归属地）；链序与原 if 链逐位对应，新模组适配今后 = 链上加策略类。SBP 精妙背包改壳策略（「正面朝外」yaw180 经 restPose 参数传入，门控随策略走）。附带拖拽姿态修复：共享模型骨骼残留态致首个包络 walk 偏心（TACZ fabric 枪械中心偏移，walk 前 `cleanAnimationTransform`）与 GUI y-flip 导致的枪械握把朝上（取消翻转对 + 镜像共轭拖拽）。
+- **实体预览泛化（八平台）**：①同 id 实体约定——物品模型是平面生成贴图且物品 id 命中实体注册表（非食物）即按实体预览（原版白得矿车×6 / 盔甲架 / 末影水晶 / 画 / 三叉戟等）；②通用召唤容器策略——任何物品 `block_entity_data` 带可解析 `EntityType` 即实体预览（SBW 载具召唤箱约定，附属用自有命名空间自动覆盖；SBW 专属策略保留「实体 3D → 载具图标 → 箱 3D → 平面图标」降级链）；③方块背书平面贴图回退——放置后才有 3D 形态的模组食物（盘子/托盘/提篮类）按方块模型预览（整型属性拉满取满盘状态，唯 `bites` 计「已吃口数」归 0；底面足迹长方体规则 + 倚墙/悬出双条件守卫）；④BEWLR 物品 FIXED 重路由——`builtin/entity` 物品 3D 获得自动取景与居中；⑤平面贴图探测改整模 Z 板片判定（`ItemModelGenerator` 挤出体侧面毒化旧判定的二连败修复）；⑥探针 sink 双 buffer 免疫（先驱者蛋 Duplicate delegates 崩溃）；⑦拖拽枢轴三分支定版——方块背书=底面足迹长方体中心、平面雪碧图=格子中心、真 3D=raw 顶点包络盒中心（顶点中位数被装饰面片密度拽偏 2-5px 的方案退役）；⑧NeoForge 21.x 独有 `right_rotation` 第四步补齐（`v1_21_1` gui 矩阵链，漏掉则带非零 right_rotation 的模型枢轴全偏）。
+- **检视页方块特效（`forge_1_20_1` + `v1_21_1`）**：检视页方块类掉落播放方块实体动画 + 粒子特效——假 Level 捕获 `addParticle`、反射 `makeParticle`（SRG 形状匹配免疫）、BER 探针并入取景包络；粒子寿命 `getLifetime` 自计拍，抛异常 BE 自动拉黑。
+- **Epic Fight 战斗检视（`forge_1_20_1` + `v1_21_1`）**：装 Epic Fight 时检视钮借 EF 自家数据包编辑器预览器（`ModelPreviewer`，全程反射零编译期引用）渲染 biped 玩家模型（检视者自己皮肤）播放武器动画；命名空间门放开——不再只认 `epicfight:` 物品，任何带 EF WeaponCapability 的物品都命中（EF 默认数据包按 id 关键词给原版与模组武器发 capability，剑/斧/镐/铲/锄/三叉戟/弓/弩/盾全覆盖，工具走 `dig_mainhand` 挖掘动画）；可检视分类 15 类（FIST 是模组「别按武器播动作」豁免声明，剔除——否则拔刀剑等被抢检视后人物对刀播空手连拳）；摆动扫描取景——独立 AnimationPlayer 预跑 + common `PreviewCameraFit` 按偏航逐项透视取景，显示区放大到工具栏以上且人物不超过旧版大小；**TACZ 检视挂起 EF 战斗态**——EF 非 vanilla 模式自绘第一人称手会挡住 TACZ 原生检视，现检视期间 `toVanillaMode(true)`、结束 `toEpicFightMode(true)`（仍处 EF 模式则拒绝启动）。
+- **拔刀剑 Resharped 检视（`forge_1_20_1` + `v1_21_1`）**：出货态挂架形态预览（TEISR FIXED + `BladeStandEntity`，检视钮挂式/立式切换）+ **自家 MMD 连段检视**——检视钮三态循环（挂式/立式切换 → 连段播放 → 停止），只写刀状态（`comboSeq` / `lastActionTime`）+ 转发它自家的 `BladeMotionEvent`，不走会触发攻击逻辑的 `progressCombo`；刀身动作由拔刀剑渲染层读载体主手刀驱动、全身动作经 playerAnimator 库叠加；起手点击按它自家连段表注入 `L_CLICK` 输入指令。`v1_21_1` 侧刀状态走数据组件、输入指令走实体附件、连段注册表走 vanilla Registry。
+- **TACZ 弹药/附件预览泛化 + staging 骨骼剪枝（`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1`）**：非 IGun 的 TACZ 物品（弹药/附件）此前掉默认 BEWLR 重路由被全局 bufferSource 绕过探针 = 原尺度渲染，终端机弹药大图溢出预览框（卡片同病）——策略泛化匹配枪/弹药/附件三类，弹药/附件走 bedrock 模型直渲（`ClientAmmoIndex` / `ClientAttachmentIndex`）；枪包作者把动画 park 副本藏模型外（mg338 弹链挂 24 格外）污染 walk 包络把机枪缩成 ~1.5% 小点——父子骨骼变换后枢轴距离 >4 格剪全子树并渲染侧同步隐藏（57 枪中 43 把受益，正常枪零变化）；bedrock geo 语义坑：JSON pivot 是绝对模型坐标。
+- **盔甲与 Curios 穿戴饰品预览（`forge_1_20_1` + `v1_21_1`）**：盔甲 = 共享 RemotePlayer 玩家载体 + `ArmorItem.getEquipmentSlot` 装槽（模组盔甲注册在 PlayerRenderer 的 layer 随之命中；载体失败降级平图标；动物盔甲未覆盖）；Curios 穿戴饰品三重门控（ICurio capability 在场 + 槽位标签接受 + 身体渲染器在册）经玩家载体穿戴渲染；两策略互清装备/curios 槽。
+- **检视音频接口 v1 + 唱片检视音乐（八平台）**：检视页音乐开关对唱片类物品播放唱片音乐；第三方让任意物品接入检视音乐——代码 SPI（mcshared `api/audio`：`CsboxInspectAudioAPI.register` + `CsboxInspectAudioProvider`，priority 大者先）或零代码 JSON 声明（第三方 jar/资源包 `assets/<modid>/csgobox_inspect_audio/*.json`）；解析序 = provider → JSON 声明 → 内置 RecordItem。唱片类物品点检视钮即播/再点即停；第三方 provider/声明包装上即生效。
+- **预览适配接口 v1（mcshared `api/preview`；三策略链平台全部接线）**：第三方两条接入通道——零代码 JSON 声明层（`assets/<modid>/csgobox_preview/*.json`：items / mode / entity / spawn_data / block / rest_pose / fit_boost / priority，F3+T 重扫）与代码 SPI（`CsboxPreviewAPI.register`，entity/block/raw 三形态）；解析序 = 代码 SPI → 内置策略链 → JSON 声明 → 默认路径；`rest_pose` 经 common Quat 合成进拖拽旋转、`fit_boost` 只乘 auto-fit 不动居中；5 个不接线平台 build.gradle 排除编译面。
+- **TLM 车万女仆（`v1_21_1` + `forge_1_20_1`）**：魂符随机女仆 3D 实体预览（model_id 双时代键）、手办/坐垫存储件预览、扫把零代码同 id 命中；女仆探针枢轴改顶点中位数（不对称尾巴把 AABB 中点拉偏 19% 的修正）。
+- **Create 蓝图结构预览（`v1_21_1` + `forge_1_20_1`）**：反射 Create 自己的 `SchematicItem.loadSchematic` + `SchematicRenderer` 管线渲染结构（零 Create 编译期引用；组件文件名必须带 `.nbt` 后缀否则静默空结构；>32768 方块 / 文件缺失降级平面图标并各带一次性日志）。
+
+### 新增（命令与玩法）
+
+- **`/csbox nbt look`（八平台）**：准星指向目标直接生成 items 条目 JSON——生物快照（剥 Pos / Motion / Rotation / UUID 回填 id）、方块实体、普通方块三者竞速最近者胜；`/csbox nbt` 手持物品 NBT 导出同批落地。
+- **村民经济扩展（八平台）**：矿物收购池随机化（26.x 各 +2 条件/价格 provider、legacy 四平台各 +1）+ 箱子/终端机售卖池改注册表驱动。
+- **变体定价钩子（common）**：`VariantId` 通用变体 id 解析（`id#变体` 子键泛化，覆盖 TACZ `id#GunId|AmmoId` 等形态）+ Point Blank / Daffa's Arsenal 附件 id 定价内核（`PriceTable` 单点）。
+
+### 新增（联动数据包）
+
+- **森罗家族（Kaleidoscope Cookery）10 件套**：10 附属双线 jar 考古，双版本共有 id 才入包。
+- **七热门模组包（+413 价键）**：灾变 / Alex's Mobs+Caves / 暮色森林 / SimplySwords / 斯巴达武器盾 / Artifacts / Cobblemon——id 全部经发布 jar `models/item` × zh_cn lang 交叉实测；KFF 系两包 dev 不可联测、数据照常交付。
+- **Point Blank（147 价键）+ Daffa's Arsenal（81 价键）**：PB 零代码判定（separate_transforms 同构 SBW）；`requires` 写错整箱跳过的教训写入 README。
+- **Prefab / 拔刀剑 Resharped / Create（含 aeronautics）/ Immersive Aircraft / Modular Golems / Kaleidoscope Cookery** 各 1-2 包；`scripts/merge-prices.py`（价格片段幂等合并、既有键优先）与 `scripts/check-ids.py` 补 tag 对象形式（forge 1.20.1 JSON NBT 写法）。
+
+### 重构
+
+- **Box JSON 解析内核下沉 common（八平台）**：目录扫描 / SHA-256 解析缓存 / LoadError 诊断 / 价格表装载 / v2.x 全字段解析 / 档位与 pity 校验 / validate 回滚收进 `common/box/loader/BoxJsonCore`（纯 Java 零 MC import，14 用例直测）；八平台 `BoxJsonLoader` 变薄壳（era 钩子接线 + `ParsedBox`→Builder 映射）；外部公开面不变；净删约 4,968 行。
+- **检视屏拆组件（`forge_1_20_1`，`v1_21_1` 随连段检视镜像）**：`CsLookItemScreen` 拆 LookLayout / LookSceneryRig / LookToolbar / LookWearCard + common `PreviewCameraFit`（透视取景，单测覆盖）。
+
+### 修复
+
+- **多钥匙 any-of 客户端全盲（`v1_21_1` 先行，镜像待做）**：`keys` 多钥匙只做完了服务端——物品预览同步包只携带主钥匙，开箱屏门禁、钥匙计数、批量总览计数全只认主钥匙 id，玩家只持有 any-of 备用钥匙时客户端显示「未找到钥匙」拒绝发包（服务端本会接受）。修法 = 同步包 `BoxData` 增带 acceptedKeys 全列表（主钥匙在首，wire 上限 `MAX_KEYS+1`），开箱屏门禁/计数、批量总览计数改按全列表；任何 accepted id 命中即放行，槽位覆盖（背包+盔甲+副手）与「箱子不是钥匙」排除与服务端 `tryConsumeKeys` 语义一致。
+- **多人箱子定义同步名字掉色（`forge_1_20_1` / `forge_1_18_2`）**：1.20.1/1.18.2 的 `TextColor` 组件 JSON 解码拒收 ARGB hex（`>#FFFFFF`），彩色箱子名经 `PacketSyncBoxDefinitions` 同步到客户端后颜色被静默剥掉（专用服下 tooltip/概率页名称无色）——同步包在组件旁携带原始 ARGB int、读回时 `withColor` 还原；由新增的 GameTest 同步往返用例实测抓出。
+- **金色格虚拟格叠画（八平台）**：grade5 金格恰满页时叠画到最后一格物品上——renderableCount 预留格位 + goldLabel 条件守卫，页码骑到标题头；工具栏两布局图标内容盒各归各位（7 平台镜像）。
+- **终端机 UI 优化批次（八平台）**：聊天气泡真换行（≤3 行、宽 82%、省略号收尾）、系统消息 ≤2 行、垂直间距拉大；报价卡片 2D 图标按缩略格短边取景（不再压住卡片边框与稀有度条）；滚动聊天区 scissor 裁剪（滚动时图标穿透图层修复）；检视胶囊悬停高亮与点击同矩形、3D 拖拽改圆形命中（只在光晕附近生效）、关闭钮点击区对齐、ESC 先关批量上限下拉、`drawSpacedText` 每帧矩阵分配减负（单次 pose push，语义逐位保留）。
+- **终端机 3D 拖拽轴映射（八平台）**：拖拽方向与视觉旋转轴一致。
+- **检视/风景屏期间取消整个 GUI（forge 1.20.1 / 1.18.2）**：第一人称手等 HUD 元素不再叠画在检视屏上。
+- **检视钮归并 + 2D 图标深度（八平台）**：全部检视收进按钮 0（EF→mob→刀架→TACZ FP 优先级，每物品实为专属开关）、工具栏 6→4；2D 网格图标深度排序与 26.x clearDepth 深度遮挡修复（26.x PIP no-op 保留）。
+- **终端机报价名称牌镜像漂移（`v1_21_1` / `fabric_1_21_1`）**：漏换 `nameFor` 的镜像漂移修正，皮名池死码清除。
+- **box-editor**：草稿按玩家自定义箱名标注、跨页签存储回声渲染不再调度保存、窄窗 priced 徽章折行修复、SNBT 字段编辑支持（含 186 用例测试）、schema-drift 覆盖门禁（新运行时字段必须补 probe）、CI 随 compat-packs 变更重部署 + 冒烟。
+
+### 开发侧
+
+- GameTest 集成测试 10→11 用例（六套件）：新增 `PacketSyncBoxDefinitions` 全注册表 wire 往返（`ofAll()` 服务端编码 → 客户端解码逐定义显式比较 + 报价上限保真；广播触发归 L4 双客户端运行时项）；编写须知补 equals 坑——`ItemStack` 全时代无 `equals`（走 `matches`）、`PityPolicy`/1.18.2 `MutableComponent` 无 `equals`，断言用套件内 `definitionsEqual` 显式比较器。
+- 第三方 jar 重映射统一管线（`scripts/remap-1201.sh` 清单驱动 + 增量 tsrg 合并 + 工具指纹 stamp 缓存 + 官方映射门禁，模组专属字节码补丁管线内自动回补）；fabric dev 第三方模组部署套件（loader 0.19.5）；CI Curios 引导修复两笔；forge_1_18_2 dynamic eventbus 钉 5.0.7；KFF 系（create_jetpack / SimplySwords / Cobblemon）以「!」休眠件标记只构建不部署；Contributor Covenant 行为准则。
+
 ## [2.0.4] - 2026-11-08
 
 > 平台扩张 + 玩法扩展批次：**新增 Fabric 1.21.1 与 Forge 1.18.2 两个平台**（多端总数 6 → 8，随本版首发），「卓越前线」（Superb Warfare）开箱级联动；**档位结构可配置**（顶层 `grades` 数组）并新增一批可选玩法字段（多钥匙 / 磨损区间 / 单开奖励 / 全服播报 / 时间窗 / 开箱费用 / 首开保底 / 终端谈判参数 / `/csbox upgrade` / 自定义音效）；五平台 GameTest 集成测试接入 CI 门禁；修复 1.18.2 / 1.20.1 共享数据包资源静默失效与一批军火商经济问题。配置格式向后兼容（新字段全部可选，缺省 = 旧行为）。

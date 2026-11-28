@@ -14,7 +14,7 @@
 | 分类 | 模块 | MC | NeoForge / Forge / Fabric | Java | pack_format | 基准 |
 |---|---|---|---|---|---|---|
 | **legacy (旧 API)** | `v1_21_1` | 1.21.1 | 21.1.248 | 21 | 34 | ★ 基准 |
-| **new (decoupled)** | `v26_1_2` | 26.1.2 | 26.1.2.95 | 25 + `--enable-preview` | 80 | ★ 基准 |
+| **new (decoupled)** | `v26_1_2` | 26.1.2 | 26.1.2.109 | 25 + `--enable-preview` | 80 | ★ 基准 |
 | | `v26_2` | 26.2 | 26.2.0.59 | 25 + `--enable-preview` | 81 | |
 | | `forge_26_1_2` | 26.1.2 | Forge 64.1.0 | 25 + `--enable-preview` | 80 | Forge 侧基准 |
 | | `forge_26_2` | 26.2 | Forge 65.1.1 | 25 + `--enable-preview` | 81 | |

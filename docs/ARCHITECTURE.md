@@ -29,7 +29,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 ```
 +----------------------+  +----------------------+  +----------------------+
 |      v1_21_1/        |  |      v26_1_2/       |  |       v26_2/         |
-|  NeoForge 21.1.248   |  |  NeoForge 26.1.2.95  |  |  NeoForge 26.2.0.59  |
+|  NeoForge 21.1.248   |  |  NeoForge 26.1.2.109  |  |  NeoForge 26.2.0.59  |
 |  Java 21             |  |  Java 25 + preview   |  |  Java 25 + preview   |
 |  era: legacy         |  |  era: decoupled      |  |  era: decoupled      |
 +----------------------+  +----------------------+  +----------------------+
@@ -541,7 +541,7 @@ Forge 模块另有独立门禁脚本；box-editor 有 GitHub Pages 自动发布�
 | 组件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 | fabric_1_21_1 | forge_1_18_2 |
 |---|---|---|---|---|---|---|---|---|
 | Minecraft | 1.21.1 | 26.1.2 | 26.2 | 26.1.2 | 26.2 | 1.20.1 | 1.21.1 | 1.18.2 |
-| 加载器 | NeoForge 21.1.248 | NeoForge 26.1.2.95 | NeoForge 26.2.0.59 | Forge 26.1.2-64.1.0 | Forge 26.2-65.1.1 | Forge 1.20.1-47.4.22 | Fabric Loader 0.16.14（Loom 1.17.21） | Forge 1.18.2-40.3.0 |
+| 加载器 | NeoForge 21.1.248 | NeoForge 26.1.2.109 | NeoForge 26.2.0.59 | Forge 26.1.2-64.1.0 | Forge 26.2-65.1.1 | Forge 1.20.1-47.4.22 | Fabric Loader 0.16.14（Loom 1.17.21） | Forge 1.18.2-40.3.0 |
 | NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | 7.1.38 | 7.0.34（固定） | 7.0.34（固定） | 7.0.31（固定） | Loom 1.17.21 | 7.0.31（固定） |
 | Gradle | 9.5.1 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 |
 | Java toolchain | 21 | 25 + preview | 25 + preview | 25 + preview | 25 + preview | 17 | 21 | 17 |
