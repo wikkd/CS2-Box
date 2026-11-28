@@ -75,6 +75,7 @@ run_py() {
 case "${1:-all}" in
     v1_21_1)
         run tacz download-tacz.sh
+        run curios-1211 download-curios-1211.sh
         run_py create download-create-deps.py
         ;;
     forge_1_20_1)
@@ -87,6 +88,7 @@ case "${1:-all}" in
         ;;
     all)
         run tacz download-tacz.sh
+        run curios-1211 download-curios-1211.sh
         run tacz-1201 download-tacz-1201.sh
         run curios-1201 download-curios-1201.sh
         run tacz-fabric download-tacz-fabric.sh

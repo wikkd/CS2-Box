@@ -90,6 +90,12 @@ jobs:
         env:
           CREATE_SIDE: 6.0.10
 
+      # Official-mapped upstream jar: no remap pipeline, safe to run before
+      # Gradle configuration (unlike the forge_1_20_1 curios flow below).
+      - name: Download Curios compileOnly jar (v1_21_1 wearable preview)
+        if: matrix.module == 'v1_21_1'
+        run: bash scripts/download-curios-1211.sh
+
       - name: Download TACZ compileOnly jar (forge_1_20_1 inspect viewport)
         if: matrix.module == 'forge_1_20_1'
         run: scripts/download-tacz-1201.sh

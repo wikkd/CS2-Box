@@ -82,6 +82,11 @@ jobs:
         if: matrix.module == 'v1_21_1'
         run: scripts/download-tacz.sh
 
+      # Official-mapped upstream jar: no remap pipeline needed on this line.
+      - name: Download Curios compileOnly jar (v1_21_1 wearable preview)
+        if: matrix.module == 'v1_21_1'
+        run: bash scripts/download-curios-1211.sh
+
       - name: Download TACZ compileOnly jar (forge_1_20_1 inspect viewport)
         if: matrix.module == 'forge_1_20_1'
         run: scripts/download-tacz-1201.sh

@@ -143,6 +143,13 @@ dependencies {
     // Supertype (IFPGeoItemRenderer) of TACZ's AnimateGeoItemRenderer; extracted
     // from the TACZ jarjar bundle so javac can resolve the class hierarchy.
     compileOnly 'com.github.mcmodderanchor:simplebedrockmodel:2.2.1-neoforge+mc1.21.1'
+    // curios wearable player preview (CsLookItemScreen 检视 + preview grids):
+    // API-only jar (classifier `api`) from the upstream maven — NeoForge 1.21.1
+    // builds are official-mapped, so no remap pipeline is needed. The jar is
+    // NOT committed: scripts/download-curios-1211.sh fills local-repo. Guarded
+    // at runtime via ModList.isLoaded("curios"); the strategy chain never
+    // resolves Curios classes on ungated paths.
+    compileOnly 'top.theillusivec4:curios-neoforge:9.6.1+1.21.1:api'
 
     // Create (机械动力) — optional compileOnly for the official deployer
     // recipe integration (DeployerRecipeSearchEvent / ManualApplicationRecipe /
