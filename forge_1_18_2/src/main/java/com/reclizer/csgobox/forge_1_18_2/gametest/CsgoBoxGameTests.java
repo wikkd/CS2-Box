@@ -14,7 +14,12 @@ import com.reclizer.csgobox.forge_1_18_2.packet.BoxOpenExecutor;
 import com.reclizer.csgobox.forge_1_18_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.forge_1_18_2.terminal.TerminalSession;
 import com.reclizer.csgobox.forge_1_18_2.terminal.TerminalSessionManager;
+import com.reclizer.csgobox.forge_1_18_2.villager.ModVillagers;
+import com.reclizer.csgobox.villager.VillagerPricing;
+import com.reclizer.csgobox.villager.VillagerPricingConfig;
+import com.reclizer.csgobox.villager.VillagerTradePool;
 import com.mojang.brigadier.tree.CommandNode;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -23,19 +28,25 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -588,6 +599,226 @@ public final class CsgoBoxGameTests {
         check(Arrays.equals(packet.quoteCaps(), decoded.quoteCaps()),
                 "the quote-cap ladder must survive the wire roundtrip");
         helper.succeed();
+    }
+
+    // ------------------------------------------------------------------
+    // Extended coverage: arms-dealer villager trade table
+    // ------------------------------------------------------------------
+
+    /** {@link VillagerTradePool} mineral key → the item the buy offers cost. */
+    private static final Map<String, Item> POOL_MINERALS = Map.of(
+            VillagerTradePool.COAL, Items.COAL,
+            VillagerTradePool.COPPER, Items.COPPER_INGOT,
+            VillagerTradePool.IRON, Items.IRON_INGOT,
+            VillagerTradePool.EMERALD, Items.EMERALD,
+            VillagerTradePool.GOLD, Items.GOLD_INGOT,
+            VillagerTradePool.DIAMOND, Items.DIAMOND);
+
+    /** Per-level mineral-buy pools (mirrors VillagerTradePool's private tables;
+     *  level 4 has no buys — key1 + terminal only). */
+    private static final Map<Integer, List<String>> MINERAL_POOLS = Map.of(
+            1, List.of(VillagerTradePool.COAL, VillagerTradePool.COPPER, VillagerTradePool.IRON,
+                    VillagerTradePool.EMERALD, VillagerTradePool.GOLD),
+            2, List.of(VillagerTradePool.IRON, VillagerTradePool.EMERALD, VillagerTradePool.GOLD),
+            3, List.of(VillagerTradePool.GOLD, VillagerTradePool.DIAMOND),
+            5, List.of(VillagerTradePool.IRON, VillagerTradePool.EMERALD, VillagerTradePool.GOLD,
+                    VillagerTradePool.DIAMOND));
+
+    /**
+     * The arms-dealer trade table must resolve real MerchantOffers for every
+     * level: inactive {@link VillagerTradePool} members gate themselves off
+     * (null, without consuming a slot) and the always-present sales (box at
+     * level 2, key0 at 3, key1 + terminal at 4, key2 at 5) must price
+     * themselves against the live fixture registry. The expected offer count
+     * is <b>computed</b> from the same public pool config the listings read
+     * (VillagerTradePool.isActive + the effective {@code _villager_prices.json}),
+     * so it holds for ANY trader UUID and any config — not just the defaults.
+     * Pool gating is UUID-seeded, never rng-seeded, so a second resolve pass
+     * over the same trader must yield the identical offer-identity set (the
+     * ±fluctuation sampling may move prices, it may not move the set).
+     *
+     * <p>1.18.2 era notes: {@code VillagerTrades.ItemListing.getOffer} still
+     * takes a {@link java.util.Random}, and {@code GameTestHelper.assertTrue}
+     * does not exist yet — assertions go through {@link #check}.</p>
+     */
+    @GameTest(batch = "gt12", template = "empty5x5", timeoutTicks = 400)
+    public static void gametestArmsDealerOffersResolve(GameTestHelper helper) throws IOException {
+        deployFixtures();
+        Int2ObjectMap<VillagerTrades.ItemListing[]> byLevel =
+                VillagerTrades.TRADES.get(ModVillagers.ARMS_DEALER.get());
+        check(byLevel != null,
+                "arms-dealer trades must be registered into VillagerTrades.TRADES at setup");
+
+        // The listings read this same file lazily at offer build time —
+        // loading it here mirrors their view of pool_enabled / box_sell_ratio.
+        VillagerPricingConfig cfg = VillagerPricingConfig.load(boxesDir());
+        boolean salesEnabled = cfg.boxSellRatio() > 0;
+
+        Player trader = freshPlayer(helper); // listings only consume getUUID()
+        long seed = trader.getUUID().getLeastSignificantBits();
+
+        List<String> firstPass = new ArrayList<>();
+        for (int level = 1; level <= 5; level++) {
+            VillagerTrades.ItemListing[] listings = byLevel.get(level);
+            check(listings != null && listings.length > 0,
+                    "level " + level + " must list trades");
+
+            List<MerchantOffer> offers = new ArrayList<>();
+            for (VillagerTrades.ItemListing listing : listings) {
+                MerchantOffer offer = listing.getOffer(trader, new Random());
+                if (offer != null) {
+                    offers.add(offer);
+                    firstPass.add(offerSignature(offer));
+                }
+            }
+
+            int expected = activeMinerals(seed, level, cfg.poolEnabled())
+                    + fixedSaleCount(level, salesEnabled);
+            check(offers.size() == expected,
+                    "level " + level + " must resolve " + expected + " offers, got "
+                            + offers.size() + " (" + firstPass + ")");
+            assertLevelOfferShapes(helper, level, offers, seed, cfg);
+        }
+
+        List<String> secondPass = new ArrayList<>();
+        for (int level = 1; level <= 5; level++) {
+            for (VillagerTrades.ItemListing listing : byLevel.get(level)) {
+                MerchantOffer offer = listing.getOffer(trader, new Random());
+                if (offer != null) {
+                    secondPass.add(offerSignature(offer));
+                }
+            }
+        }
+        check(secondPass.size() == firstPass.size() && secondPass.containsAll(firstPass),
+                "re-resolving the same trader must gate the identical offer set: "
+                        + firstPass + " vs " + secondPass);
+        helper.succeed();
+    }
+
+    /** Cost/result item identities of one offer. Counts are deliberately
+     *  omitted — dynamic pricing re-samples within ±fluctuation per build,
+     *  the item identities (and thus the pool gating) may not move. */
+    private static String offerSignature(MerchantOffer offer) {
+        String sig = offer.getCostA().getItem() + "->" + offer.getResult().getItem();
+        return offer.getCostB().isEmpty() ? sig : sig + "+" + offer.getCostB().getItem();
+    }
+
+    /** How many of the level's mineral buys are active for this trader seed. */
+    private static int activeMinerals(long seed, int level, boolean poolEnabled) {
+        List<String> pool = MINERAL_POOLS.get(level);
+        if (pool == null) {
+            return 0;
+        }
+        int active = 0;
+        for (String mineral : pool) {
+            if (VillagerTradePool.isActive(seed, level, mineral, poolEnabled)) {
+                active++;
+            }
+        }
+        return active;
+    }
+
+    /** The always-present sale listings per level (the box/terminal pair only
+     *  resolves while {@code box_sell_ratio} keeps the sale pool on; the
+     *  fixture boxes always qualify — priced, enabled, requirement-free). */
+    private static int fixedSaleCount(int level, boolean salesEnabled) {
+        return switch (level) {
+            case 1 -> 0;
+            case 2 -> salesEnabled ? 1 : 0; // box sale
+            case 3 -> 1;                    // points → key0
+            case 4 -> salesEnabled ? 2 : 1; // key1 + terminal sale
+            case 5 -> 1;                    // points+diamond → key2
+            default -> 0;
+        };
+    }
+
+    /** Shape assertions, dispatched by RESULT item: mineral buys pay a
+     *  payable points stack for a pool-active mineral; box/terminal sales
+     *  carry a registered, enabled box id of the right type; key sales use
+     *  the points(+change) two-input convention. */
+    private static void assertLevelOfferShapes(GameTestHelper helper, int level,
+                                               List<MerchantOffer> offers, long seed,
+                                               VillagerPricingConfig cfg) {
+        Item point = ModItems.ITEM_ARMORY_POINT.get();
+        Set<Item> mineralItems = new HashSet<>();
+        int boxOffers = 0;
+        for (MerchantOffer offer : offers) {
+            ItemStack costA = offer.getCostA();
+            ItemStack costB = offer.getCostB();
+            ItemStack result = offer.getResult();
+            check(!costA.isEmpty() && costA.getCount() >= 1,
+                    "level " + level + " offer must cost at least one item");
+            check(!result.isEmpty(), "level " + level + " offer must grant a result");
+            check(costB.isEmpty() || costB.getCount() >= 1,
+                    "level " + level + " second input must be empty or positive");
+
+            Item resultItem = result.getItem();
+            if (resultItem == ModItems.ITEM_CSGOBOX.get()) {
+                boxOffers++;
+                check(costA.getItem() == point,
+                        "the box/terminal sale must cost armory points");
+                ResourceLocation boxId = ItemCsgoBox.getBoxId(result);
+                check(boxId != null, "the sold stack must carry its box id");
+                BoxDefinition def = boxId == null ? null : BoxRegistry.get(boxId);
+                check(def != null, "the sold box must be registered: " + boxId);
+                if (def != null) {
+                    check(def.enabled(), "the sold box must be enabled: " + boxId);
+                    check(def.isTerminal() == (level == 4),
+                            "level 2 sells boxes and level 4 sells terminals, got " + boxId
+                                    + " (terminal=" + def.isTerminal() + ")");
+                }
+            } else if (resultItem == ModItems.ITEM_CSGO_KEY0.get()) {
+                check(level == 3, "the key0 sale belongs at level 3");
+                check(costA.getItem() == point && costB.isEmpty(),
+                        "the key0 sale must cost one points stack");
+            } else if (resultItem == ModItems.ITEM_CSGO_KEY1.get()) {
+                check(level == 4, "the key1 sale belongs at level 4");
+                check(costA.getItem() == point,
+                        "the key1 sale must start with armory points");
+                check(costB.is(Items.GOLD_INGOT) && costB.getCount() >= 1,
+                        "the key1 change must be at least one gold ingot");
+            } else if (resultItem == ModItems.ITEM_CSGO_KEY2.get()) {
+                check(level == 5, "the key2 sale belongs at level 5");
+                check(costA.getItem() == point,
+                        "the key2 sale must start with armory points");
+                check(costB.is(Items.DIAMOND) && costB.getCount() >= 1,
+                        "the key2 change must be at least one diamond");
+            } else if (resultItem == point) {
+                String mineralId = mineralIdOf(costA.getItem());
+                check(mineralId != null,
+                        "a mineral buy must cost a pool mineral, got " + costA.getItem());
+                if (mineralId != null) {
+                    check(VillagerTradePool.isActive(seed, level, mineralId, cfg.poolEnabled()),
+                            "only pool-active minerals may resolve offers, got " + mineralId
+                                    + " at level " + level);
+                }
+                check(result.getCount() >= 1
+                                && result.getCount() <= VillagerPricing.POINT_STACK_LIMIT,
+                        "a mineral buy must pay a payable points stack, got " + result.getCount());
+                check(costB.isEmpty(), "a mineral buy must be a one-input offer");
+                mineralItems.add(costA.getItem());
+            } else {
+                check(false, "level " + level + " offer has an unexpected result: "
+                        + result + " (cost " + costA + ")");
+            }
+        }
+        check(mineralItems.size() == activeMinerals(seed, level, cfg.poolEnabled()),
+                "every active mineral must resolve exactly one offer at level " + level
+                        + ": " + mineralItems);
+        if (level == 2 || level == 4) {
+            check(boxOffers == (cfg.boxSellRatio() > 0 ? 1 : 0),
+                    "level " + level + " must carry exactly one box/terminal sale offer");
+        }
+    }
+
+    /** Reverse lookup: {@link VillagerTradePool} mineral key for a cost item. */
+    private static String mineralIdOf(Item item) {
+        for (Map.Entry<String, Item> e : POOL_MINERALS.entrySet()) {
+            if (e.getValue() == item) {
+                return e.getKey();
+            }
+        }
+        return null;
     }
 
     /** Full-fidelity definition comparison for the wire roundtrip. Record

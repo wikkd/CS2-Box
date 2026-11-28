@@ -15,9 +15,14 @@ import com.reclizer.csgobox.v26_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.v26_2.service.OpenService;
 import com.reclizer.csgobox.v26_2.terminal.TerminalSession;
 import com.reclizer.csgobox.v26_2.terminal.TerminalSessionManager;
+import com.reclizer.csgobox.v26_2.villager.ModVillagers;
 import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.serialization.MapCodec;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
@@ -35,7 +40,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.trading.TradeSet;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.world.level.storage.loot.providers.number.NumberProvider;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLPaths;
@@ -112,7 +121,8 @@ public final class CsgoBoxGameTests {
             new Case("gametest_broken_box_config_reports_gracefully", CsgoBoxGameTests::gametestBrokenBoxConfigReportsGracefully),
             new Case("gametest_command_tree_complete", CsgoBoxGameTests::gametestCommandTreeComplete),
             new Case("gametest_item_spec_count_and_components_resolve", CsgoBoxGameTests::gametestItemSpecCountAndComponentsResolve),
-            new Case("gametest_sync_packet_carries_full_registry", CsgoBoxGameTests::gametestSyncPacketCarriesFullRegistry)
+            new Case("gametest_sync_packet_carries_full_registry", CsgoBoxGameTests::gametestSyncPacketCarriesFullRegistry),
+            new Case("gametest_arms_dealer_trade_sets_resolve", CsgoBoxGameTests::gametestArmsDealerTradeSetsResolve)
     );
 
     private CsgoBoxGameTests() {
@@ -667,6 +677,71 @@ public final class CsgoBoxGameTests {
         }
         helper.assertTrue(Arrays.equals(packet.quoteCaps(), decoded.quoteCaps()),
                 "the quote-cap ladder must survive the wire roundtrip");
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------
+    // Extended coverage: arms-dealer villager trade tables (26.x datapack)
+    // ------------------------------------------------------------------
+
+    /** Shipped trade-list length per level, from data/csgobox/villager_trade/
+     *  arms_dealer/<level>/ — level 1: 5 mineral buys; level 2: 3 minerals +
+     *  box_sell + box_sell_change; level 3: 2 minerals + key0; level 4: key1
+     *  + terminal; level 5: 4 minerals + key2. */
+    private static final int[] EXPECTED_TRADE_LISTS = {5, 5, 3, 2, 5};
+
+    /**
+     * 26.x flavour of the arms-dealer test: trades are datapack registries,
+     * not code listings, so the assertions target the datapack wiring —
+     * (1) the four custom codec types the trade JSONs deserialize through
+     * must be registered, (2) the profession must map every level to the
+     * shipped {@code csgobox:arms_dealer/level_N} TradeSet, and (3) every
+     * TradeSet must have loaded from the datapack with its full trade list —
+     * a decode failure of any custom provider/condition inside the JSON
+     * silently drops the entry, which the size assertions catch. The offer
+     * economics themselves (pool gating, EV pricing) are common-module math,
+     * exercised by the legacy suites' offer-resolution tests and the L1
+     * villager unit tests.
+     */
+    private static void gametestArmsDealerTradeSetsResolve(GameTestHelper helper) {
+        RegistryAccess access = helper.getLevel().getServer().registryAccess();
+
+        Registry<MapCodec<? extends NumberProvider>> numberProviders =
+                access.lookupOrThrow(Registries.LOOT_NUMBER_PROVIDER_TYPE);
+        helper.assertTrue(numberProviders.get(id("arms_dealer_price")).isPresent(),
+                "csgobox:arms_dealer_price number provider must be registered");
+        helper.assertTrue(numberProviders.get(id("arms_dealer_box_price")).isPresent(),
+                "csgobox:arms_dealer_box_price number provider must be registered");
+        Registry<MapCodec<? extends LootItemFunction>> boxFunctions =
+                access.lookupOrThrow(Registries.LOOT_FUNCTION_TYPE);
+        helper.assertTrue(boxFunctions.get(id("villager_box")).isPresent(),
+                "csgobox:villager_box loot function must be registered");
+        Registry<MapCodec<? extends LootItemCondition>> poolConditions =
+                access.lookupOrThrow(Registries.LOOT_CONDITION_TYPE);
+        helper.assertTrue(poolConditions.get(id("pool_member")).isPresent(),
+                "csgobox:pool_member loot condition must be registered");
+
+        Int2ObjectMap<ResourceKey<TradeSet>> byLevel =
+                ModVillagers.ARMS_DEALER.get().tradeSetsByLevel();
+        Registry<TradeSet> tradeSets = access.lookupOrThrow(Registries.TRADE_SET);
+        for (int level = 1; level <= 5; level++) {
+            ResourceKey<TradeSet> shipped = ResourceKey.create(Registries.TRADE_SET,
+                    id("arms_dealer/level_" + level));
+            ResourceKey<TradeSet> key = byLevel.get(level);
+            helper.assertTrue(shipped.equals(key),
+                    "the profession must map level " + level + " to the shipped trade set, got "
+                            + key);
+            TradeSet tradeSet = tradeSets.get(shipped).orElse(null);
+            helper.assertTrue(tradeSet != null,
+                    "datapack trade set must have loaded: " + shipped
+                            + " (a custom provider/condition decode failure drops the entry)");
+            if (tradeSet != null) {
+                int got = tradeSet.getTrades().size();
+                helper.assertTrue(got == EXPECTED_TRADE_LISTS[level - 1],
+                        "trade set " + shipped + " must carry " + EXPECTED_TRADE_LISTS[level - 1]
+                                + " trade lists, got " + got);
+            }
+        }
         helper.succeed();
     }
 
