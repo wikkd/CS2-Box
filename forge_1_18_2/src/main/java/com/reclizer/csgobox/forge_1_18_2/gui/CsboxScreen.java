@@ -378,11 +378,17 @@ public class CsboxScreen extends Screen {
                     this.height * 50.3F / 100F, pageScale);
         }
         // v2.0.2 pity (保底) hint: the counter is server-authoritative, so the
-        // client can only render what the preview packet carried.
+        // client can only render what the preview packet carried. Sits on the
+        // list header line AFTER the "items" caption — the old anchor was the
+        // caption's own spot (3%/51% vs the caption at 50.3%) and the two
+        // strings fully overlapped (2026-11-29 overlap report).
         if (this.pityRemaining >= 0) {
+            float itemsCaptionWidth = this.font.width(new TranslatableComponent(
+                    "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F;
             renderText(pose, new TranslatableComponent("gui.csgobox.pity_remaining",
                     String.valueOf(this.pityRemaining)).getVisualOrderText(),
-                    this.width * 3 / 100F, this.height * 51 / 100F, 0.6F);
+                    this.width * 3 / 100F + itemsCaptionWidth + 10F,
+                    this.height * 51 / 100F, 0.6F);
         }
 
         int boxNameMaxWidth = Math.round(this.width * 54F / 100F);
