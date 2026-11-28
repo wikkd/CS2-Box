@@ -1,33 +1,22 @@
 package com.reclizer.csgobox.forge_26_1_2.box;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.reclizer.csgobox.box.BoxGrades;
 import com.reclizer.csgobox.box.loader.BoxJsonCore;
 import com.reclizer.csgobox.box.loader.BoxJsonCore.ItemResolution;
 import com.reclizer.csgobox.box.loader.BoxJsonCore.ParsedBox;
 import com.reclizer.csgobox.box.loader.BoxJsonCore.ParsedGrade;
 import com.reclizer.csgobox.forge_26_1_2.CsgoBox;
-import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.slf4j.Logger;
 
-import java.io.IOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -38,24 +27,12 @@ import java.util.Set;
  * I/O, caching, diagnostics, top-level JSON shape and v2.x field parsing
  * live in the core, so a parsing fix lands once for all eight platforms.
  *
- * <p>This adapter additionally keeps the forge-line-only {@link #saveToFile}
- * (atomic JSON write-back of a live definition, legacy {@code random}/
- * {@code grade1..5} shape vs the v2.x {@code grades} array) — it has no
- * callers in the current codebase and is carried over verbatim from the
- * pre-sink loader pending a maintainer decision.</p>
- *
  * <p>Item parsing itself stays in {@link BoxItemCodec}, default config
  * generation in {@link BoxDefaults}.</p>
  */
 public final class BoxJsonLoader {
 
     private static final Path BOXES_DIR = FMLPaths.CONFIGDIR.get().resolve("csbox");
-
-    /** Pretty printer for {@link #saveToFile} (same config as the core's GSON). */
-    private static final Gson SAVE_GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    /** The five canonical legacy tier ids ({@link #isLegacyTierShape} / saveToFile). */
-    private static final String[] GRADE_IDS = {"classified", "restricted", "mil_spec", "industrial", "consumer"};
 
     private static final BoxJsonCore<ItemStack, BoxDefinition> CORE =
             new BoxJsonCore<>(new Era(), new RegistryOps(), logger());
@@ -184,130 +161,6 @@ public final class BoxJsonLoader {
         }
         builder.pity(p.pity());
         return builder.build();
-    }
-
-    // ------------------------------------------------------------------
-    // forge-line-only: JSON write-back of a live definition
-    // ------------------------------------------------------------------
-
-    /** Inverse of {@code parseColoredName}: re-attaches the {@code "#RRGGBB "}
-     *  prefix when the component carries a color. */
-    private static String serializeColoredName(Component name) {
-        if (name == null) return "";
-        String text = name.getString();
-        net.minecraft.network.chat.TextColor tc = name.getStyle().getColor();
-        if (tc == null) return text;
-        int rgb = tc.getValue() & 0xFFFFFF;
-        return String.format("#%06X %s", rgb, text);
-    }
-
-    public static void saveToFile(BoxDefinition def) {
-        try {
-            Files.createDirectories(BOXES_DIR);
-        } catch (IOException e) {
-            CsgoBox.LOGGER.error("Failed to create boxes directory for save", e);
-            return;
-        }
-
-        Path file = BOXES_DIR.resolve(def.id().getPath() + ".json");
-        Path tempFile = BOXES_DIR.resolve(def.id().getPath() + ".json.tmp");
-
-        JsonObject json = new JsonObject();
-        json.addProperty("name", serializeColoredName(def.name()));
-        json.addProperty("key", def.keyItem().toString());
-        json.addProperty("drop", def.dropRate());
-
-        if (isLegacyTierShape(def)) {
-            JsonArray random = new JsonArray();
-            for (int i = 4; i >= 0; i--) {
-                GradeGroup g = def.findGrade(GRADE_IDS[i]).orElse(null);
-                random.add(g != null ? g.weight() : 0);
-            }
-            json.add("random", random);
-        }
-
-        JsonArray entity = new JsonArray();
-        if (!def.entityDropRates().isEmpty()) {
-            for (Map.Entry<Identifier, Float> entry : def.entityDropRates().entrySet()) {
-                entity.add(entry.getKey().toString());
-                entity.add(entry.getValue());
-            }
-        } else {
-            for (Identifier e : def.dropEntities()) {
-                entity.add(e.toString());
-                entity.add(1);
-            }
-        }
-        json.add("entity", entity);
-
-        if (isLegacyTierShape(def)) {
-            for (int i = 0; i < 5; i++) {
-                String gradeKey = "grade" + (5 - i);
-                GradeGroup g = def.findGrade(GRADE_IDS[i]).orElse(null);
-                JsonArray itemsArr = new JsonArray();
-                if (g != null) {
-                    for (ItemStack item : g.items()) {
-                        itemsArr.add(BoxItemCodec.serializeItemStack(item));
-                    }
-                }
-                json.add(gradeKey, itemsArr);
-            }
-        } else {
-            writeCustomGrades(def, json);
-        }
-
-        try (Writer writer = Files.newBufferedWriter(tempFile)) {
-            SAVE_GSON.toJson(json, writer);
-        } catch (IOException e) {
-            CsgoBox.LOGGER.error("Failed to save box JSON: {}", file, e);
-            return;
-        }
-
-        try {
-            Files.move(tempFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            CsgoBox.LOGGER.info("Saved box to JSON: {} -> {}", def.id(), file);
-        } catch (IOException e) {
-            CsgoBox.LOGGER.error("Failed to finalize box JSON: {}", file, e);
-        }
-    }
-
-    /** True when the definition's tiers are a subset of the five canonical
-     *  legacy tiers, i.e. it round-trips through the legacy
-     *  random/grade1..5 JSON format losslessly (same ids, ≤5 tiers). */
-    private static boolean isLegacyTierShape(BoxDefinition def) {
-        if (def.grades().size() > BoxGrades.GRADE_COUNT) {
-            return false;
-        }
-        for (GradeGroup g : def.grades()) {
-            if (BoxGrades.gradeLevel(g.id()) <= 0) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** Serializes non-legacy tiers as the v2.x "grades" array (lowest tier
-     *  first). Item-level fidelity matches the legacy writer path (whole
-     *  stacks via the codec). */
-    private static void writeCustomGrades(BoxDefinition def, JsonObject json) {
-        JsonArray tiers = new JsonArray();
-        for (int i = def.grades().size() - 1; i >= 0; i--) {
-            GradeGroup g = def.grades().get(i);
-            JsonObject tier = new JsonObject();
-            tier.addProperty("id", g.id());
-            if (!g.displayName().equals(g.id())) {
-                tier.addProperty("name", g.displayName());
-            }
-            tier.addProperty("color", String.format(java.util.Locale.ROOT, "#%06X", g.color() & 0xFFFFFF));
-            tier.addProperty("weight", g.weight());
-            JsonArray itemsArr = new JsonArray();
-            for (ItemStack item : g.items()) {
-                itemsArr.add(BoxItemCodec.serializeItemStack(item));
-            }
-            tier.add("items", itemsArr);
-            tiers.add(tier);
-        }
-        json.add("grades", tiers);
     }
 
     // ------------------------------------------------------------------
