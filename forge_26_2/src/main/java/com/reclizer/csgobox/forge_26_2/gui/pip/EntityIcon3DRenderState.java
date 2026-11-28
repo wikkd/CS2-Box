@@ -15,9 +15,25 @@ import org.jspecify.annotations.Nullable;
  * Forge's {@code PoseStack.mulPose} consumes {@code com.mojang.math}
  * quaternions, so the AnimRenderOps decomposes the common {@code Quat} into
  * XYZ degrees and this state just ferries them. A dedicated renderer is used
- * instead of vanilla's GuiEntityRenderer because the vanilla one applies no
- * {@code (1,-1,-1)} flip, so its rotation frame would spin entities opposite
- * to item previews.</p>
+ * instead of vanilla's GuiEntityRenderer so the drag shares the item path's
+ * XYZ euler plumbing; the vertical flip itself follows vanilla's
+ * {@code rotateZ(PI)} recipe (see {@link EntityIcon3DRenderer}).</p>
+ *
+ * <p><b>Render-rect sizing contract (2026-11-28):</b> {@code targetPixelSize}
+ * is the visible preview square the model is fitted to, while {@code x0..y1}
+ * is a deliberately <em>padded</em> rectangle (callers add
+ * {@code targetPixelSize / 4} per side). Vanilla's
+ * {@code PictureInPictureRenderer.prepare} sizes the render target from
+ * {@code x0..y1} and hard-clips the 3D render at the target edges, so the pad
+ * is the only drag headroom: a diagonal drag projects the model up to its
+ * bounding-box space diagonal (~1.7&times; span), far past the 1.22&times;
+ * room a square-sized target leaves at the 0.82 fit (2026-11-28 "preview
+ * square still hard-clipped" — growing the square alone cannot fix this
+ * because the auto-fit scales the model up with it). The pad is invisible:
+ * the target is cleared transparent ({@code GuiRenderer.CLEAR_COLOR}) and
+ * blitted through the premultiplied-alpha GUI pipeline with no scissor, so
+ * extremities just overlap the surrounding UI at extreme angles exactly like
+ * the legacy direct-render previews.</p>
  */
 public record EntityIcon3DRenderState(
         EntityRenderState entityRenderState,
@@ -35,7 +51,12 @@ public record EntityIcon3DRenderState(
         int y1
 ) implements PictureInPictureRenderState {
 
-    /** Fits the model's largest axis into the preview square with a small margin. */
+    /** Fits the model's largest axis into {@code targetPixelSize} — the
+     *  visible preview square the callers pass — with a small margin. The
+     *  render rect (x0..y1) is deliberately larger than that square (see the
+     *  class doc): the fit is measured against the square so the rest pose
+     *  keeps its size while the rotated projection spends the pad as drag
+     *  headroom. */
     @Override
     public float scale() {
         return targetPixelSize * 0.82F / Math.max(0.01F, modelSpan);
@@ -43,9 +64,14 @@ public record EntityIcon3DRenderState(
 
     @Override
     public @Nullable ScreenRectangle scissorArea() {
-        // Clip 3D model rendering to the preview bounds so the dark
-        // render-target background does not overflow and cover UI elements.
-        return new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+        // No scissor: clipping the blit back to the visible square would
+        // re-create the hard cut the padded render rect exists to prevent.
+        // The PIP target is cleared transparent (GuiRenderer.CLEAR_COLOR)
+        // and blitted through the premultiplied-alpha GUI pipeline, so the
+        // padding paints nothing — extremities simply overlap the surrounding
+        // UI at extreme drag angles, exactly like the legacy direct-render
+        // previews (baseline behaviour: overflow freely, never clipped).
+        return null;
     }
 
     @Override

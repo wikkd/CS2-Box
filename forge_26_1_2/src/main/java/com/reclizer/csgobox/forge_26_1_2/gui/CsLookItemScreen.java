@@ -250,7 +250,13 @@ public class CsLookItemScreen extends Screen {
         int containerTop = this.height * 22 / 100;
         int containerBottom = this.height * 88 / 100;
         int containerHeight = containerBottom - containerTop;
-        return Math.max(144, Math.min(this.width * 28 / 100, containerHeight * 72 / 100));
+        // The PIP target/scissor hard-clips at this square and the 0.82 rest
+        // fit leaves only ~1.22 spans of room — a diagonally dragged model
+        // projects up to ~1.4+ spans and its extremities got cut (2026-11-28
+        // "display area too small"). 88% of the container band gives the
+        // rotated model that headroom while the square still stays inside
+        // the grade bar / divider band.
+        return Math.max(144, Math.min(this.width * 34 / 100, containerHeight * 88 / 100));
     }
 
     private int previewPixelX() {
@@ -315,7 +321,7 @@ public class CsLookItemScreen extends Screen {
         // Centre the result preview in the available band; mouseDragged below
         // uses the same previewPixelX/Y/size so drag-detection matches what
         // the user sees.
-        GuiItemMove.renderItemInInventoryFollowsMouse(guiGraphics,
+        GuiItemMove.renderItemInInventoryFollowsMouseUnclipped(guiGraphics,
                 previewPixelX(), previewPixelY(),
                 this.itemDrag.rotation(), openItem, this.player, scale);
 

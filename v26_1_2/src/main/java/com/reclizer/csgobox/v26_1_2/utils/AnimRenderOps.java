@@ -4,10 +4,14 @@ import com.reclizer.csgobox.utils.Quat;
 import com.reclizer.csgobox.v26_1_2.CsgoBox;
 import com.reclizer.csgobox.v26_1_2.gui.pip.EntityIcon3DRenderState;
 import com.reclizer.csgobox.v26_1_2.gui.pip.Icon3DRenderState;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.core.component.DataComponents;
@@ -22,6 +26,16 @@ import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.illager.SpellcasterIllager;
+import net.minecraft.client.renderer.entity.EndCrystalRenderer;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -242,6 +256,23 @@ public final class AnimRenderOps {
      *  (Icon3DRenderState) to restore 1.21.1's drag-to-spin. */
     public static void renderItem3D(GuiGraphicsExtractor guiGraphics, ItemStack item, LivingEntity player,
                                     int cx, int cy, Quat rotation, float scale) {
+        renderItem3D(guiGraphics, item, player, cx, cy, rotation, scale, false);
+    }
+
+    /** renderItem3D without the bordered-cell clip: the inspect screen's big
+     *  preview. Same PIP pipeline, but the render target gets a quarter-square
+     *  pad per side (a 1.5x target covers the sqrt(3) worst-case diagonal
+     *  projection — the entity previews use the same pad) and the scissor
+     *  opts out, so diagonal-drag extremities overlap the surrounding UI
+     *  instead of being cut at the square edge (2026-11-29 "inspect screen
+     *  preview square still hard-clipped"). */
+    public static void renderItem3DUnclipped(GuiGraphicsExtractor guiGraphics, ItemStack item, LivingEntity player,
+                                             int cx, int cy, Quat rotation, float scale) {
+        renderItem3D(guiGraphics, item, player, cx, cy, rotation, scale, true);
+    }
+
+    private static void renderItem3D(GuiGraphicsExtractor guiGraphics, ItemStack item, LivingEntity player,
+                                     int cx, int cy, Quat rotation, float scale, boolean unclipped) {
         if (item == null || item.isEmpty() || player == null) {
             return;
         }
@@ -262,9 +293,9 @@ public final class AnimRenderOps {
         // strategies — the mod-version matrix admits no built mods here; the
         // same-id entity rule further down covers Immersive Aircraft
         // generically). Spawn eggs first (26.x getType is static), then
-        // humanoid armor on a shared stand, then generic summon containers.
-        // All degrade to the flat icon when their render state produces
-        // nothing usable.
+        // humanoid armor on the shared player carrier, then generic summon
+        // containers. All degrade to the flat icon when their render state
+        // produces nothing usable.
         if (item.getItem() instanceof SpawnEggItem) {
             EntityType<?> eggType = null;
             try {
@@ -280,7 +311,7 @@ public final class AnimRenderOps {
         }
         Equippable equippable = item.get(DataComponents.EQUIPPABLE);
         if (equippable != null && HUMANOID_ARMOR_SLOTS.contains(equippable.slot())) {
-            renderArmorStandPreview(guiGraphics, item, player, cx, cy, rotation, scale, equippable.slot());
+            renderArmorPlayerPreview(guiGraphics, item, player, cx, cy, rotation, scale, equippable.slot());
             return;
         }
         EntityType<?> summon = summonContainerEntityType(item);
@@ -350,6 +381,12 @@ public final class AnimRenderOps {
 
         // (cx, cy) is the TOP-LEFT of the preview square (all 26.x callers
         // pass top-left; the PIP renderer centres the model inside it).
+        // Unclipped (inspect-screen) builds get the same quarter-square pad
+        // per side the entity previews use: the pad stays invisible because
+        // the target clears transparent and the blit is premultiplied alpha
+        // with no scissor (clipped=false below) — overflow overlaps the
+        // surrounding UI instead of being cut at the square edge.
+        int pad = unclipped ? textureSize / 4 : 0;
         Icon3DRenderState pipState = new Icon3DRenderState(
                 trackedState,
                 rotation,
@@ -358,10 +395,11 @@ public final class AnimRenderOps {
                 modelCenterX,
                 modelCenterY,
                 modelCenterZ,
-                cx,
-                cy,
-                cx + textureSize,
-                cy + textureSize);
+                cx - pad,
+                cy - pad,
+                cx + textureSize + pad,
+                cy + textureSize + pad,
+                !unclipped);
 
         guiGraphics.submitPictureInPictureRenderState(pipState);
     }
@@ -519,8 +557,30 @@ public final class AnimRenderOps {
                 return null;
             }
             entity.setPos(0.0D, 0.0D, 0.0D);
-            entity.setYRot(180.0F);
             entity.setXRot(0.0F);
+            // The entity's own yaw stays untouched: vanilla's inventory
+            // preview (InventoryScreen.renderEntityInInventoryFollowsAngle)
+            // rewrites only the render state and only for living (bodyRot =
+            // 180 + mouse yaw, yRot = 0) — a fresh non-living entity keeps
+            // yaw 0. Parking yaw 180 here flipped every yaw-driven
+            // non-living renderer to its far side (item frame / painting
+            // read Entity.getDirection() = Direction.fromYRot(yRot), boats
+            // and minecarts rotate by yRot too) — 2026-11-28 wood-back
+            // previews.
+            // Unticked previews never run the tick pipeline that folds yRot
+            // into the body/head rotation fields, and ArmorStand is excluded
+            // from the preview-mob animation driver — set the facing fields
+            // directly to vanilla's rest pose (bodyRot 180) so every living
+            // carrier faces the viewer (the mob previews get this from the
+            // animation driver; this covers the rest, e.g. the armor stand,
+            // whose renderer reads yBodyRot directly and otherwise parks
+            // facing away).
+            if (entity instanceof LivingEntity living) {
+                living.yBodyRot = 180.0F;
+                living.yBodyRotO = 180.0F;
+                living.yHeadRot = 180.0F;
+                living.yHeadRotO = 180.0F;
+            }
             ENTITY_PREVIEW_INSTANCES.put(cacheKey, entity);
             return entity;
         } catch (Throwable t) {
@@ -555,16 +615,99 @@ public final class AnimRenderOps {
                 && previewSpawnDataChanged(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(), stack)) {
             try {
                 spawnData.loadInto(entity);
-                // loadInto may carry Pos/Rotation from the save tag; keep the
-                // parked pose so the preview never drifts.
+                // loadInto may carry Pos/Rotation from the save tag; put the
+                // carrier back on the origin and restore the vanilla rest
+                // facing (fresh yaw stays, living bodyRot 180) so the
+                // preview never drifts.
                 entity.setPos(0.0D, 0.0D, 0.0D);
-                entity.setYRot(180.0F);
                 entity.setXRot(0.0F);
+                if (entity instanceof LivingEntity living) {
+                    living.yBodyRot = 180.0F;
+                    living.yBodyRotO = 180.0F;
+                    living.yHeadRot = 180.0F;
+                    living.yHeadRotO = 180.0F;
+                }
             } catch (Throwable t) {
                 CsgoBox.LOGGER.warn("Entity preview: applying the spawn tag failed; keeping the default look", t);
             }
         }
         AABB bounds = entity.getBoundingBox();
+        // Renderer-shifted stand-ins: the AABB is the stand-in for the
+        // v1_21_1-style vertex probe (the submit-node renderer exposes no
+        // vertex funnel), but a handful of vanilla renderers draw their
+        // model away from the AABB — the end crystal hangs below its
+        // origin, arrow shafts outrun the box, thrown-item billboards are
+        // twice the 0.25 cube, frames/paintings mount at their wall plane.
+        // Rebuild the box (auto-fit span) AND the vertical re-centre from
+        // the decompiled renderer+model math; everything below is for the
+        // fresh rest pose the preview factory parks entities in (yaw/pitch
+        // 0, default SOUTH direction). 2026-11-29 "arrow/bottle/frame
+        // centre off" batch — see each entry for the derivation.
+        float previewCenterY = (float) bounds.getYsize() * 0.5F;
+        try {
+            if (entity instanceof EndCrystal crystal) {
+                // EndCrystalRenderer.submit: scale 2 + translate(0,-0.5) in
+                // the scaled frame (-1.0 world); base 0..4px, glass 20..28px
+                // on a 24px pivot bobbed by getY(age)*8px in setupAnim
+                // (+y-up — 26.2 non-living submits carry no model flip).
+                float crystalBob = EndCrystalRenderer.getY(crystal.time + 1.0F);
+                float crystalTop = 2.5F + crystalBob;
+                bounds = new AABB(-0.75D, -1.0D, -0.75D, 0.75D, crystalTop, 0.75D);
+                previewCenterY = (crystalTop - 1.0F) * 0.5F;
+            } else if (entity instanceof Painting painting) {
+                // PaintingRenderer centres the variant quads on the origin
+                // (renderPainting offsets -width/2/-height/2); the entity
+                // AABB hangs off atCenterOf(blockPos) instead, putting the
+                // pivot h/2 over a ground-level painting.
+                PaintingVariant paintingVariant = painting.getVariant().value();
+                bounds = new AABB(-paintingVariant.width() * 0.5D, -paintingVariant.height() * 0.5D, -0.03125D,
+                        paintingVariant.width() * 0.5D, paintingVariant.height() * 0.5D, 0.03125D);
+                previewCenterY = 0.0F;
+            } else if (entity instanceof ItemFrame) {
+                // ItemFrameRenderer: getRenderOffset y -0.25 negates to a
+                // +0.25 lift and the 1x1 frame panel centres on the origin —
+                // the face spans y -0.25..+0.75, 1.0 across (the 0.75
+                // map-free AABB undersized it and floated it h/2 high).
+                bounds = new AABB(-0.5D, -0.25D, -0.34D, 0.5D, 0.75D, 0.67D);
+                previewCenterY = 0.25F;
+            } else if (entity instanceof ThrownTrident) {
+                // ThrownTridentRenderer: Y(yRot-90)*Z(xRot+90) — fresh
+                // zeroes park the pole (y -4..27px) along -Z: z -1.6875..0.25,
+                // x/y thin (the 0.5 cube cut the shaft in half).
+                bounds = new AABB(-0.03125D, -0.15625D, -1.6875D, 0.03125D, 0.09375D, 0.25D);
+                previewCenterY = -0.03125F;
+            } else if (entity instanceof AbstractArrow) {
+                // ArrowRenderer: Y(yRot-90)*Z(xRot) — the 0.9-scaled cross
+                // model (shaft x -12..4px, 45-degree quads, fletching at
+                // -11px) lands at z -0.675..0.225, x/y +-0.16, centred on
+                // the origin.
+                bounds = new AABB(-0.16D, -0.16D, -0.675D, 0.16D, 0.16D, 0.225D);
+                previewCenterY = 0.0F;
+            } else if (entity instanceof AbstractMinecart) {
+                // AbstractMinecartRenderer oldRender lifts +0.375 and flips
+                // y: the cart model (y -8..8px, wheels to +-8px in z, body
+                // 20px wide) spans y -0.125..0.875 and the carried block
+                // (TNT etc.) stays inside it.
+                bounds = new AABB(-0.625D, -0.125D, -0.5D, 0.625D, 0.875D, 0.5D);
+                previewCenterY = 0.375F;
+            } else if (entity instanceof WindCharge) {
+                // WindChargeRenderer submits the disc model as-is: x/z +-4px,
+                // y +-2px around the origin — the 0.3125 AABB blew it up ~1.6x.
+                bounds = new AABB(-0.25D, -0.125D, -0.25D, 0.25D, 0.125D, 0.25D);
+                previewCenterY = 0.0F;
+            } else if (entity instanceof ThrowableItemProjectile) {
+                // ThrownItemRenderer: the item billboard (GROUND context,
+                // scale 1.0, camera-facing) is 0.5 across, twice the 0.25
+                // cube AABB — egg / snowball / ender pearl / XP bottle all
+                // rendered at 2x (the "giant bottle").
+                bounds = new AABB(-0.25D, -0.25D, -0.25D, 0.25D, 0.25D, 0.25D);
+                previewCenterY = 0.0F;
+            }
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("Entity preview bounds correction failed; keeping the AABB stand-in", t);
+            bounds = entity.getBoundingBox();
+            previewCenterY = (float) bounds.getYsize() * 0.5F;
+        }
         float span = (float) Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
         if (span <= 0.0F) {
             renderItem2D(player, gg, stack, cx, cy, scale);
@@ -572,7 +715,8 @@ public final class AnimRenderOps {
         }
         EntityRenderState state;
         try {
-            state = Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(entity, 1.0F);
+            state = sanitizeEntityPreviewState(
+                    Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(entity, 1.0F));
         } catch (Throwable t) {
             CsgoBox.LOGGER.warn("Entity preview render state extraction failed; degrading to the flat icon", t);
             state = null;
@@ -582,10 +726,45 @@ public final class AnimRenderOps {
             return;
         }
         int textureSize = Math.max(1, Math.round(16.0F * scale));
+        // The PIP render target is built from x0..y1 and hard-clips the 3D
+        // render at its edges, while scale() fits the model to the visible
+        // square (textureSize). A diagonal drag projects up to the bbox
+        // space diagonal (~1.7x span) — 1.42x the 0.82-fit rest extent — so
+        // a square-sized target always cut the extremities (2026-11-28
+        // "preview square still hard-clipped"; growing the square alone
+        // cannot help because the auto-fit scales the model with it). Pad
+        // the rect a quarter square per side: a 1.5x target covers the
+        // sqrt(3) worst case, and the pad stays invisible because the target
+        // clears transparent and the blit is premultiplied alpha with no
+        // scissor — overflow overlaps the surrounding UI like the legacy
+        // direct-render previews instead of being clipped.
+        int pad = textureSize / 4;
         gg.submitPictureInPictureRenderState(new EntityIcon3DRenderState(
                 state, rotation, textureSize, span,
-                0.0F, (float) bounds.getYsize() * 0.5F, 0.0F,
-                cx, cy, cx + textureSize, cy + textureSize));
+                0.0F, previewCenterY, 0.0F,
+                cx - pad, cy - pad, cx + textureSize + pad, cy + textureSize + pad));
+    }
+
+    /** Post-extraction cleanup mirroring the vanilla inventory-entity preview
+     *  ({@code InventoryScreen.extractRenderState}): a world-extracted render
+     *  state still carries the entity's ground shadow pieces (they render as
+     *  a stray flat quad inside the PIP target), an outline colour and the
+     *  entity's own scale factor — the vanilla path clears the first two,
+     *  normalizes the scale into the bounding box (forcing 1.0 so the PIP
+     *  scale is the only zoom) and pins the light coords to the full-bright
+     *  UI value. Hand-built preview entities skipped the world tick pipeline,
+     *  so the normalization doubles as the guard against non-initialized
+     *  attribute scale. */
+    private static EntityRenderState sanitizeEntityPreviewState(EntityRenderState state) {
+        state.shadowPieces.clear();
+        state.outlineColor = 0;
+        state.lightCoords = 15728880;
+        if (state instanceof LivingEntityRenderState living) {
+            living.boundingBoxWidth = living.boundingBoxWidth / living.scale;
+            living.boundingBoxHeight = living.boundingBoxHeight / living.scale;
+            living.scale = 1.0F;
+        }
+        return state;
     }
 
     // ===================== Living-entity preview animation (inspect) =====================
@@ -996,28 +1175,126 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Armor preview on the shared armor stand: equip the piece (its
-     *  {@code EQUIPPABLE} slot), extract the render state, and draw. GUI
-     *  never draws the worn model — it lives in the equipment layers the
-     *  stand's renderer carries. Unlike the probed legacy path there is no
-     *  emptiness detection: pieces whose equipment assets render nothing
-     *  degrade visually to a bare stand (acceptable — 26.x armor is
-     *  vanilla-class today). */
-    private static void renderArmorStandPreview(GuiGraphicsExtractor gg, ItemStack stack, LivingEntity player,
-                                                int cx, int cy, Quat rotation, float scale, EquipmentSlot slot) {
-        if (entityPreviewInstance(EntityType.ARMOR_STAND, player.level()) instanceof ArmorStand stand) {
-            // The stand instance is cached and shared across inspections:
-            // wipe every equipment slot first, or the previously inspected
-            // pieces keep rendering alongside the new one.
-            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
-                stand.setItemSlot(clearSlot, ItemStack.EMPTY);
-            }
-            stand.setItemSlot(slot, stack);
-            // The stand instance is cached per type, so the call below parks
-            // and extracts the same (already equipped) stand.
-            renderEntityPreviewForType(gg, stack, player, cx, cy, rotation, scale, EntityType.ARMOR_STAND, null);
+    /** Armor preview on the shared preview player: equip the piece (its
+     *  {@code EQUIPPABLE} slot) and render the player wearing it — the worn
+     *  look on the viewer's own skin (2026-11-28: replaced the invisible
+     *  armor stand, mirroring the 2026-11-22 v1_21_1 rework; equipment
+     *  layers registered on the player renderer come along). Unlike the
+     *  probed legacy path there is no emptiness detection: pieces whose
+     *  equipment assets render nothing degrade visually to a bare player
+     *  (acceptable — 26.x armor is vanilla-class today). Animal armor
+     *  (wolf/horse) is filtered out by the humanoid-slot gate at the call
+     *  site. */
+    private static void renderArmorPlayerPreview(GuiGraphicsExtractor gg, ItemStack stack, LivingEntity player,
+                                                 int cx, int cy, Quat rotation, float scale, EquipmentSlot slot) {
+        LivingEntity carrier = previewPlayerInstance(player.level());
+        if (carrier == null || !armorInstallOnPreview(carrier, stack, slot)) {
+            renderItem2D(player, gg, stack, cx, cy, scale);
             return;
         }
-        renderItem2D(player, gg, stack, cx, cy, scale);
+        AABB bounds = carrier.getBoundingBox();
+        float span = (float) Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
+        if (span <= 0.0F) {
+            renderItem2D(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        EntityRenderState state;
+        try {
+            state = sanitizeEntityPreviewState(
+                    Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(carrier, 1.0F));
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("Armor preview render state extraction failed; degrading to the flat icon", t);
+            state = null;
+        }
+        if (state == null) {
+            renderItem2D(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        int textureSize = Math.max(1, Math.round(16.0F * scale));
+        // The PIP render target is built from x0..y1 and hard-clips the 3D
+        // render at its edges, while scale() fits the model to the visible
+        // square (textureSize). A diagonal drag projects up to the bbox
+        // space diagonal (~1.7x span) — 1.42x the 0.82-fit rest extent — so
+        // a square-sized target always cut the extremities (2026-11-28
+        // "preview square still hard-clipped"; growing the square alone
+        // cannot help because the auto-fit scales the model with it). Pad
+        // the rect a quarter square per side: a 1.5x target covers the
+        // sqrt(3) worst case, and the pad stays invisible because the target
+        // clears transparent and the blit is premultiplied alpha with no
+        // scissor — overflow overlaps the surrounding UI like the legacy
+        // direct-render previews instead of being clipped.
+        int pad = textureSize / 4;
+        gg.submitPictureInPictureRenderState(new EntityIcon3DRenderState(
+                state, rotation, textureSize, span,
+                0.0F, (float) bounds.getYsize() * 0.5F, 0.0F,
+                cx - pad, cy - pad, cx + textureSize + pad, cy + textureSize + pad));
+    }
+
+    /** Equips {@code stack} into {@code slot} on the shared carrier: every
+     *  equipment slot is wiped first (the carrier is shared across
+     *  inspections — stale pieces must not linger). */
+    private static boolean armorInstallOnPreview(LivingEntity carrier, ItemStack stack, EquipmentSlot slot) {
+        try {
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            carrier.setItemSlot(slot, stack);
+            return true;
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("Armor preview install failed for {}",
+                    BuiltInRegistries.ITEM.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
+    /** Shared client-side player carrier for the armor preview: built from
+     *  the local player's game profile so the preview shows the viewer's own
+     *  skin, cached like the other preview entities. Never armed for the
+     *  mob-inspect animation (this path does not call markPreviewMob). */
+    private static final String PREVIEW_PLAYER_CACHE_KEY = "csgobox:preview_player";
+
+    private static LivingEntity previewPlayerInstance(Level level) {
+        Entity cached = ENTITY_PREVIEW_INSTANCES.get(PREVIEW_PLAYER_CACHE_KEY);
+        if (cached instanceof LivingEntity living && cached.level() == level) {
+            return living;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !(level instanceof ClientLevel clientLevel)) {
+            return null;
+        }
+        try {
+            PreviewPlayer carrier = new PreviewPlayer(clientLevel, mc.player.getGameProfile());
+            carrier.setPos(0.0D, 0.0D, 0.0D);
+            carrier.setXRot(0.0F);
+            // Living rest facing = bodyRot 180, same init as
+            // entityPreviewInstance below — NOT setYRot: the player model's
+            // facing is read off the body/head rotation fields, which a
+            // fresh Player initializes from the constructor yaw (0) and
+            // setYRot never touches, so this carrier parked back-to-camera
+            // (2026-11-29 armor inspect report). Entity yaw itself stays
+            // untouched (see the yaw note in entityPreviewInstance).
+            carrier.yBodyRot = 180.0F;
+            carrier.yBodyRotO = 180.0F;
+            carrier.yHeadRot = 180.0F;
+            carrier.yHeadRotO = 180.0F;
+            ENTITY_PREVIEW_INSTANCES.put(PREVIEW_PLAYER_CACHE_KEY, carrier);
+            CsgoBox.LOGGER.info("[csgobox] armor preview: player carrier ready");
+            return carrier;
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("Armor preview player creation failed", t);
+            return null;
+        }
+    }
+
+    /** Name-plate-less RemotePlayer: the shared armor preview carrier. */
+    private static final class PreviewPlayer extends RemotePlayer {
+        private PreviewPlayer(ClientLevel level, GameProfile profile) {
+            super(level, profile);
+        }
+
+        @Override
+        public boolean shouldShowName() {
+            return false;
+        }
     }
 }

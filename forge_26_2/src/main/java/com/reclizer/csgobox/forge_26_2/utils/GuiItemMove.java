@@ -94,7 +94,10 @@ public final class GuiItemMove {
                 cx,
                 cy,
                 cx + textureSize,
-                cy + textureSize);
+                cy + textureSize,
+                // bordered-cell callers (grid tiles / overview cards): keep
+                // the "stay inside the cell" scissor
+                true);
 
         guiGraphics.getRenderState().addPicturesInPictureState(pipState);
     }
@@ -111,6 +114,21 @@ public final class GuiItemMove {
             float scale
     ) {
         AnimRenderOps.renderItem3D(guiGraphics, item, player, x, y, rotation, scale);
+    }
+
+    /** Unclipped inspect-screen variant: routes through the AnimRenderOps
+     *  unclipped op (padded PIP target, no scissor — see
+     *  {@link AnimRenderOps#renderItem3DUnclipped}). */
+    public static void renderItemInInventoryFollowsMouseUnclipped(
+            GuiGraphicsExtractor guiGraphics,
+            int x,
+            int y,
+            Quat rotation,
+            ItemStack item,
+            LivingEntity player,
+            float scale
+    ) {
+        AnimRenderOps.renderItem3DUnclipped(guiGraphics, item, player, x, y, rotation, scale);
     }
 
     private static float radiansToDegrees(float radians) {

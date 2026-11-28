@@ -37,7 +37,8 @@ public record Icon3DRenderState(
         int x0,
         int y0,
         int x1,
-        int y1
+        int y1,
+        boolean clipped
 ) implements PictureInPictureRenderState {
 
     /** Fits the model's largest axis into the preview square with a small margin. */
@@ -48,8 +49,17 @@ public record Icon3DRenderState(
 
     @Override
     public @Nullable ScreenRectangle scissorArea() {
-        // Clip 3D model rendering to the preview bounds so the dark
-        // render-target background does not overflow and cover UI elements.
+        // Deliberately clipped by default: the item path renders into
+        // bordered cells (terminal cards, grid tiles) that must contain
+        // their icons. The PIP target itself is cleared transparent
+        // (GuiRenderer.CLEAR_COLOR), so this scissor is not hiding a dark
+        // background — it is purely the "stay inside the cell" contract.
+        // The inspect screen's big preview opts out (clipped=false, built
+        // with a padded rect — see AnimRenderOps.renderItem3DUnclipped), as
+        // does the entity state entirely (see EntityIcon3DRenderState).
+        if (!clipped) {
+            return null;
+        }
         return new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
     }
 
