@@ -32,8 +32,8 @@
       "id": "minecraft:diamond_sword",
       "weight": 2,
       "components": {
-        "minecraft:custom_name": "组件之刃",
-        "minecraft:lore": ["1.21 数据组件字段演示"],
+        "minecraft:custom_name": "\"组件之刃\"",
+        "minecraft:lore": ["\"1.21 数据组件字段演示\""],
         "minecraft:rarity": "epic",
         "minecraft:unbreakable": {},
         "minecraft:enchantments": { "levels": { "minecraft:sharpness": 5 } }

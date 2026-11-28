@@ -7,7 +7,11 @@
   wind_charge、mace 上的 `minecraft:density` 随机等级附魔；
 - **`components` 数据组件字段**（1.21+ 平台专有，1.20.1 忽略）：grade4 的
   「组件之刃」一次声明 custom_name / lore / rarity / unbreakable /
-  enchantments 五个组件；
+  enchantments 五个组件。注意 custom_name / item_name / lore 的字符串值与
+  `/give` 组件语法同款——**必须写成内含 JSON 文本组件文档的字符串**（如
+  `"\"组件之刃\""`），裸文本会在组件解码期被 vanilla 的 FLAT_CODEC 拒掉并
+  记一条 load 警告、该组件被丢弃（纯中文裸串能靠 Gson 宽松模式碰巧通过，
+  数字或英文开头的裸串必炸，不要依赖）；
 - **`format_version: 2`** 新 schema 标记；
 - **`#minecraft:wool` 物品标签展开**：16 色羊毛在 1.18.2 与 1.21.1 成员完全
   一致，价格表整组定价，可与其他版本测试包对照。
