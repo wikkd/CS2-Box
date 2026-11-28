@@ -155,7 +155,17 @@ final class ItemPreviewStrategies {
                 ResourceLocation ammoId = api == null ? null : api.getAmmoId(stack);
                 Optional<ClientAmmoIndex> index = ammoId == null
                         ? Optional.empty() : TimelessAPI.getClientAmmoIndex(ammoId);
-                if (index.isEmpty() || index.get().getAmmoModel() == null) {
+                if (index.isEmpty()) {
+                    // Index still loading: the icon draw could hit the
+                    // missing-texture checkerboard; stay blank.
+                    return;
+                }
+                if (index.get().getAmmoModel() == null
+                        || index.get().getModelTextureLocation() == null) {
+                    // No bedrock model in the pack: TACZ's own renderer falls
+                    // back to the flat slot icon (it does so for ammo even in
+                    // GUI). Draw the same icon instead of a blank preview.
+                    AnimRenderOps.drawTaczFlatIcon(player, gg, stack, cx, cy, scale, "ammo", ammoId);
                     return;
                 }
                 AnimRenderOps.renderBedrockModel3D(gg, stack, cx, cy, rotation, scale,
@@ -167,7 +177,18 @@ final class ItemPreviewStrategies {
             ResourceLocation attachmentId = api == null ? null : api.getAttachmentId(stack);
             Optional<ClientAttachmentIndex> index = attachmentId == null
                     ? Optional.empty() : TimelessAPI.getClientAttachmentIndex(attachmentId);
-            if (index.isEmpty() || index.get().getAttachmentModel() == null) {
+            if (index.isEmpty()) {
+                // Index still loading: same checkerboard guard as ammo.
+                return;
+            }
+            if (index.get().getAttachmentModel() == null
+                    || index.get().getModelTexture() == null) {
+                // Attachments may ship only a slot texture (default-pack
+                // extended magazines have no bedrock model at all).
+                // TACZ's own renderer draws a flat slot quad for those;
+                // draw the same icon so the preview is not blank.
+                AnimRenderOps.drawTaczFlatIcon(player, gg, stack, cx, cy, scale,
+                        "attachment", attachmentId);
                 return;
             }
             // No fixed origin path on attachment models: TACZ's own renderer
@@ -184,7 +205,7 @@ final class ItemPreviewStrategies {
             // missing-texture checkerboard across the card (guns) or nothing;
             // suppress the draw so the card frame alone shows until the
             // content is available.
-            if (!displayLoaded(stack)) {
+            if (!slotIconAvailable(stack)) {
                 return true;
             }
             // Degrade to the inventory-style flat slot icon (2026-11-20
@@ -198,8 +219,14 @@ final class ItemPreviewStrategies {
             return true;
         }
 
-        /** Whether TACZ has a loaded display for this stack, per item kind. */
-        private static boolean displayLoaded(ItemStack stack) {
+        /** Whether TACZ's own GUI branch has what it needs to draw the flat
+         *  slot icon for this stack. Guns need the loaded display; ammo and
+         *  attachments only need the loaded client index — packs that ship no
+         *  bedrock model (default-pack extended magazines) still have a slot
+         *  texture, and TACZ's GUI branch draws exactly that quad, so the card
+         *  must not stay blank. A missing index still suppresses the draw
+         *  (the renderer would paint the missing-texture checkerboard). */
+        private static boolean slotIconAvailable(ItemStack stack) {
             if (stack.getItem() instanceof IGun) {
                 Optional<GunDisplayInstance> display = TimelessAPI.getGunDisplay(stack);
                 return display.isPresent() && display.get().getGunModel() != null;
@@ -207,14 +234,12 @@ final class ItemPreviewStrategies {
             if (stack.getItem() instanceof IAmmo) {
                 IAmmo api = IAmmo.getIAmmoOrNull(stack);
                 return api != null && api.getAmmoId(stack) != null
-                        && TimelessAPI.getClientAmmoIndex(api.getAmmoId(stack))
-                                .map(index -> index.getAmmoModel() != null).orElse(false);
+                        && TimelessAPI.getClientAmmoIndex(api.getAmmoId(stack)).isPresent();
             }
             if (stack.getItem() instanceof IAttachment) {
                 IAttachment api = IAttachment.getIAttachmentOrNull(stack);
                 return api != null && api.getAttachmentId(stack) != null
-                        && TimelessAPI.getClientAttachmentIndex(api.getAttachmentId(stack))
-                                .map(index -> index.getAttachmentModel() != null).orElse(false);
+                        && TimelessAPI.getClientAttachmentIndex(api.getAttachmentId(stack)).isPresent();
             }
             return false;
         }

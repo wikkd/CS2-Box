@@ -23,7 +23,10 @@ import com.tacz.guns.client.resource.pojo.model.BonesItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -1531,6 +1534,23 @@ public final class AnimRenderOps {
         RenderSystem.applyModelViewMatrix();
     }
 
+    /** Fallback for TACZ stacks whose pack ships no bedrock model/uv texture
+     *  (default-pack extended magazines are slot-only): draw the inventory
+     *  icon the way TACZ's own renderer does, so a 3D preview is never blank.
+     *  One INFO line per stack kind/id keeps the diagnosis visible without
+     *  spamming the frame loop. Package-private: called from the TACZ preview
+     *  strategy, whose render body lives here. */
+    private static final java.util.Set<String> TACZ_FLAT_ICON_LOGGED = new java.util.HashSet<>();
+
+    static void drawTaczFlatIcon(LivingEntity player, GuiGraphics gg, ItemStack item,
+                                 int cx, int cy, float scale, String kind, Object id) {
+        if (TACZ_FLAT_ICON_LOGGED.add(kind + ":" + id)) {
+            LOGGER.info("[csgobox] TACZ {} '{}' ships no bedrock model; preview uses the slot icon",
+                    kind, id);
+        }
+        renderItem2DFlat(player, gg, item, cx, cy, scale);
+    }
+
     /** The parked client-side preview entity for an entity type, or null on
      *  failure. Cached per entity type: the model resources are heavy and
      *  the renderer animates against the entity, so a per-frame allocation
@@ -2616,34 +2636,46 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Armor preview on the shared armor stand: equip the piece (its
-     *  {@code ArmorItem} slot), probe with it worn (bounds cached per item
-     *  id), draw, and degrade to the flat icon. GUI never draws the worn
-     *  model — it lives in the humanoid armor layers, which the stand's
-     *  renderer carries; pieces whose mod registers no armor-stand layer
-     *  render nothing and degrade via the empty probe. Animal armor (wolf/
-     *  horse) uses its own renderer and is not covered. Package-private: the
-     *  armor preview strategy's 3D body. */
-    static void renderArmorStandPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
-                                                int cx, int cy, Quat rotation, float scale) {
-        Entity entity = entityPreviewInstance(EntityType.ARMOR_STAND, player.level());
-        if (entity instanceof ArmorStand stand) {
-            // The stand instance is cached and shared across inspections:
-            // wipe every equipment slot first, or the previously inspected
-            // pieces keep rendering alongside the new one.
-            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
-                stand.setItemSlot(clearSlot, ItemStack.EMPTY);
-            }
-            stand.setItemSlot(((ArmorItem) stack.getItem()).getEquipmentSlot(), stack);
-            ModelBounds bounds = armorPreviewBounds(stack, stand);
-            if (bounds != NO_BOUNDS && renderEntityPreview(gg, stand, bounds, cx, cy, rotation, scale)) {
+    /** Armor preview on the shared preview player: equip the piece (its
+     *  {@code ArmorItem} slot) and render the player wearing it — the worn
+     *  look on the viewer's own skin (2026-11-28 fabric mirror of the
+     *  2026-11-22 rework that retired the invisible armor stand: armor
+     *  layers registered on the player renderer, the common shape for
+     *  modded armors, now come along). Degrades to the flat icon when the
+     *  carrier or the install fails. Animal armor (wolf/horse) is not an
+     *  {@code ArmorItem} and stays uncovered. Package-private: the armor
+     *  preview strategy's 3D body. */
+    static void renderArmorPlayerPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                         int cx, int cy, Quat rotation, float scale) {
+        LivingEntity carrier = previewPlayerInstance(player.level());
+        if (carrier != null && armorInstallOnPreview(carrier, stack)) {
+            ModelBounds bounds = armorPreviewBounds(stack, carrier);
+            if (bounds != NO_BOUNDS && renderEntityPreview(gg, carrier, bounds, cx, cy, rotation, scale)) {
                 return;
             }
         }
         renderItem2DFlat(player, gg, stack, cx, cy, scale);
     }
 
-    private static ModelBounds armorPreviewBounds(ItemStack stack, ArmorStand stand) {
+    /** Equips {@code stack} into its {@code ArmorItem} slot on the shared
+     *  carrier: every equipment slot is wiped first (the carrier is shared
+     *  across inspections — stale pieces must not linger). */
+    private static boolean armorInstallOnPreview(LivingEntity carrier, ItemStack stack) {
+        try {
+            EquipmentSlot slot = ((ArmorItem) stack.getItem()).getEquipmentSlot();
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            carrier.setItemSlot(slot, stack);
+            return true;
+        } catch (Throwable t) {
+            LOGGER.warn("Armor preview install failed for {}",
+                    BuiltInRegistries.ITEM.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
+    private static ModelBounds armorPreviewBounds(ItemStack stack, Entity carrier) {
         String cacheKey = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         Object cached = ARMOR_PREVIEW_BOUNDS.get(cacheKey);
         if (cached instanceof ModelBounds bounds) {
@@ -2652,8 +2684,49 @@ public final class AnimRenderOps {
         if (cached == NO_CENTER) {
             return NO_BOUNDS;
         }
-        ModelBounds bounds = probeEntityBounds(stand);
+        ModelBounds bounds = probeEntityBounds(carrier);
         ARMOR_PREVIEW_BOUNDS.put(cacheKey, bounds == NO_BOUNDS ? NO_CENTER : bounds);
         return bounds;
+    }
+
+    /** Shared client-side player carrier for worn-item previews (armor on
+     *  this platform): built from the local player's game profile so the
+     *  preview shows the viewer's own skin, cached like the other preview
+     *  entities. */
+    private static final String PREVIEW_PLAYER_CACHE_KEY = "csgobox:preview_player";
+
+    private static LivingEntity previewPlayerInstance(Level level) {
+        Entity cached = ENTITY_PREVIEW_INSTANCES.get(PREVIEW_PLAYER_CACHE_KEY);
+        if (cached instanceof LivingEntity living && cached.level() == level) {
+            return living;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !(level instanceof ClientLevel clientLevel)) {
+            return null;
+        }
+        try {
+            PreviewPlayer carrier = new PreviewPlayer(clientLevel, mc.player.getGameProfile());
+            carrier.setPos(0.0D, 64.0D, 0.0D);
+            carrier.setYRot(180.0F);
+            carrier.setXRot(0.0F);
+            ENTITY_PREVIEW_INSTANCES.put(PREVIEW_PLAYER_CACHE_KEY, carrier);
+            LOGGER.info("[csgobox] armor preview: player carrier ready");
+            return carrier;
+        } catch (Throwable t) {
+            LOGGER.warn("Armor preview player creation failed", t);
+            return null;
+        }
+    }
+
+    /** Name-plate-less RemotePlayer: the shared worn-item carrier. */
+    private static final class PreviewPlayer extends RemotePlayer {
+        private PreviewPlayer(ClientLevel level, GameProfile profile) {
+            super(level, profile);
+        }
+
+        @Override
+        public boolean shouldShowName() {
+            return false;
+        }
     }
 }

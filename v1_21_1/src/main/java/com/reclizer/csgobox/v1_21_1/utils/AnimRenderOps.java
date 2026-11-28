@@ -4515,4 +4515,12 @@ public final class AnimRenderOps {
         }
         return bounds == NO_BOUNDS ? NO_BOUNDS : bounds;
     }
+
+    /** Legacy note: direct renders have no PIP clip to opt out of, so this
+     *  is the same call as renderItem3D; it exists to keep the AnimRenderOps
+     *  op surface in sync with the 26.x PIP platforms (drift gate). */
+    public static void renderItem3DUnclipped(GuiGraphics gg, ItemStack item, LivingEntity player,
+                                             int cx, int cy, Quat rotation, float scale) {
+        renderItem3D(gg, item, player, cx, cy, rotation, scale);
+    }
 }

@@ -468,6 +468,23 @@ public final class AnimRenderOps {
         RenderSystem.applyModelViewMatrix();
     }
 
+    /** Fallback for TACZ stacks whose pack ships no bedrock model/uv texture
+     *  (default-pack extended magazines are slot-only): draw the inventory
+     *  icon the way TACZ's own renderer does, so a 3D preview is never blank.
+     *  One INFO line per stack kind/id keeps the diagnosis visible without
+     *  spamming the frame loop. Package-private: called from the TACZ preview
+     *  strategy, whose render body lives here. */
+    private static final java.util.Set<String> TACZ_FLAT_ICON_LOGGED = new java.util.HashSet<>();
+
+    static void drawTaczFlatIcon(LivingEntity player, GuiGraphics gg, ItemStack item,
+                                 int cx, int cy, float scale, String kind, Object id) {
+        if (TACZ_FLAT_ICON_LOGGED.add(kind + ":" + id)) {
+            LOGGER.info("[csgobox] TACZ {} '{}' ships no bedrock model; preview uses the slot icon",
+                    kind, id);
+        }
+        renderItem2DFlat(player, gg, item, cx, cy, scale);
+    }
+
     /** 3D rotating item preview (drag-to-rotate). The raw quaternion from
      *  {@code ItemDrag3D} passes through unchanged — the drag scheme works in
      *  quaternion space. TACZ guns bypass the vanilla ItemRenderer (its GUI
