@@ -111,6 +111,16 @@ public class PacketSyncBoxDefinitions {
         return new PacketSyncBoxDefinitions(List.copyOf(BoxRegistry.getAll()), PriceTableRegistry.quoteCaps());
     }
 
+    /** Wire accessors mirroring the NeoForge record accessors: the GameTest
+     *  sync roundtrip asserts on the decoded payload. */
+    public List<BoxDefinition> definitions() {
+        return definitions;
+    }
+
+    public int[] quoteCaps() {
+        return quoteCaps;
+    }
+
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             BoxRegistry.clear();

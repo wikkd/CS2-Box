@@ -6,6 +6,7 @@ import com.reclizer.csgobox.logic.PityPolicy;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -115,6 +116,15 @@ public record BoxDefinition(
     public void encode(FriendlyByteBuf buf) {
         buf.writeResourceLocation(id);
         buf.writeComponent(name);
+        // TextColor's component-JSON parser rejects ARGB hex (>#FFFFFF), so a
+        // colored box name (builder uses 0xFF000000|rgb) decoded back without
+        // its color — clients got colorless names on sync (2026-11-28 GameTest
+        // roundtrip catch). Carry the raw style value and re-apply on read.
+        TextColor nameStyleColor = name.getStyle().getColor();
+        buf.writeBoolean(nameStyleColor != null);
+        if (nameStyleColor != null) {
+            buf.writeInt(nameStyleColor.getValue());
+        }
         buf.writeUtf(type);
         buf.writeResourceLocation(keyItem);
         buf.writeFloat(dropRate);
@@ -190,6 +200,10 @@ public record BoxDefinition(
     public static BoxDefinition decode(FriendlyByteBuf buf) {
         ResourceLocation id = buf.readResourceLocation();
         Component name = buf.readComponent();
+        // Raw style color re-application (see the encode-side note).
+        if (buf.readBoolean()) {
+            name = name.copy().withStyle(s -> s.withColor(buf.readInt()));
+        }
         String type = buf.readUtf();
         ResourceLocation keyItem = buf.readResourceLocation();
         float dropRate = buf.readFloat();
