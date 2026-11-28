@@ -2206,15 +2206,6 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Model-space centre of a TACZ bedrock model's default-pose bounding
-     *  box (block units), computed once per model by walking the bone tree
-     *  with the base bone rotations ({@code cleanAnimationTransform} does
-     *  not reset these — and the walk never reads the animation fields at
-     *  all). Kept under the gun name for the FP inspect viewport caller. */
-    public static Vector3f gunModelCenter(BedrockGunModel model) {
-        return bedrockModelCenter(model);
-    }
-
     static Vector3f bedrockModelCenter(BedrockModel model) {
         return bedrockBounds(model).center();
     }

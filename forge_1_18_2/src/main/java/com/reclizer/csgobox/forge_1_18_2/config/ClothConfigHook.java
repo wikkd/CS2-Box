@@ -10,10 +10,12 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
  * references client-only classes lives in a class the dedicated server
  * never loads (issue #2 pattern).
  *
- * <p>1.18.2: the {@code ConfigScreenHandler.ConfigScreenFactory} extension
- * class is an injected Forge source that is not on this module's compile
- * classpath, so the registration is done reflectively (registered at runtime
- * on real Forge 1.18.2, silently skipped where the class is absent).</p>
+ * <p>1.18.2: the config-screen extension point is
+ * {@code ConfigGuiHandler.ConfigGuiFactory} (the {@code ConfigScreenHandler}
+ * rename only lands in 1.19). It is an injected Forge source that is not on
+ * this module's compile classpath, so the registration is done reflectively
+ * (registered at runtime on real Forge 1.18.2, silently skipped where the
+ * class is absent).</p>
  */
 public final class ClothConfigHook {
 
@@ -26,7 +28,7 @@ public final class ClothConfigHook {
                 && ModList.get().isLoaded("cloth_config")) {
             try {
                 Class<?> factoryClass = Class.forName(
-                        "net.minecraftforge.client.ConfigScreenHandler$ConfigScreenFactory");
+                        "net.minecraftforge.client.ConfigGuiHandler$ConfigGuiFactory");
                 Object factory = factoryClass
                         .getConstructor(java.util.function.Function.class)
                         .newInstance((java.util.function.Function<

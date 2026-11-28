@@ -47,9 +47,6 @@ public class CsLookItemScreen extends Screen {
 
     /** Wear panel visibility, toggled by the info (ⓘ) toolbar button. */
     private boolean showInfoPanel = false;
-    /** TACZ inspect viewport visibility; vestigial opt-in render path, exited
-     *  by the inspect toolbar button when armed. */
-    private boolean taczViewportActive = false;
     /** Skips the entry finish chime when the screen is reopened by
      *  {@link #openQuietly} right after a first-person inspect finishes. */
     private static boolean quietReopen = false;
@@ -211,38 +208,24 @@ public class CsLookItemScreen extends Screen {
         // Centre the result preview in the available band; mouseDragged below
         // uses the same previewPixelX/Y/size so drag-detection matches what
         // the user sees.
-        // TACZ guns default to our own 3D render path (AnimRenderOps.renderItem3D
-        // -> renderGunModel3D), which supports drag rotation. TACZ's native
-        // first-person inspect animation is opt-in via the inspect toolbar
-        // button's mode cycle (see mouseClicked).
-        boolean viewportRendered = false;
-        if (this.taczViewportActive && this.minecraft != null && this.minecraft.player != null) {
-            viewportRendered = TaczInspectViewport.renderViewport(guiGraphics, openItem,
-                    this.minecraft.player, partialTicks,
-                    previewPixelX() + (int) (8 * scale), previewPixelY() + (int) (8 * scale),
-                    scale);
-            if (!viewportRendered) {
-                // Viewport lost (e.g. TACZ error mid-frame): fall back to 2D for good.
-                this.taczViewportActive = false;
-            }
-        }
-        if (!viewportRendered) {
-            if (EpicFightInspect.isActive()) {
-                // Epic Fight battle inspect owns the preview area: its own
-                // rigged-figure widget (with camera controls) replaces the
-                // flat item render for EF weapons.
-                EpicFightInspect.render(guiGraphics, mouseX, mouseY, partialTicks);
-            } else {
-                // 检视页方块特效（BE 动画 + 粒子，2026-11-20）：begin/end 只包住
-                // 本页的 3D 渲染调用——拖拽页/网格/终端机路径不设标志，行为不变。
-                GuiItemMove.beginInspectEffects(openItem);
-                try {
-                    GuiItemMove.renderItemInInventoryFollowsMouse(guiGraphics,
-                            previewPixelX(), previewPixelY(),
-                            this.itemDrag.rotation(), openItem, this.player, scale);
-                } finally {
-                    GuiItemMove.endInspectEffects();
-                }
+        // TACZ guns use our own 3D render path (AnimRenderOps.renderItem3D
+        // -> renderGunModel3D), which supports drag rotation; the native TACZ
+        // inspect plays first-person via the inspect toolbar button.
+        if (EpicFightInspect.isActive()) {
+            // Epic Fight battle inspect owns the preview area: its own
+            // rigged-figure widget (with camera controls) replaces the
+            // flat item render for EF weapons.
+            EpicFightInspect.render(guiGraphics, mouseX, mouseY, partialTicks);
+        } else {
+            // 检视页方块特效（BE 动画 + 粒子，2026-11-20）：begin/end 只包住
+            // 本页的 3D 渲染调用——拖拽页/网格/终端机路径不设标志，行为不变。
+            GuiItemMove.beginInspectEffects(openItem);
+            try {
+                GuiItemMove.renderItemInInventoryFollowsMouse(guiGraphics,
+                        previewPixelX(), previewPixelY(),
+                        this.itemDrag.rotation(), openItem, this.player, scale);
+            } finally {
+                GuiItemMove.endInspectEffects();
             }
         }
 
@@ -438,7 +421,7 @@ public class CsLookItemScreen extends Screen {
         int infoSize = toolbarButtonSize();
         // Inspect button (index 0) is the single inspect entry: it cycles the
         // inspect modes available for this item — Epic Fight battle inspect,
-        // mob animation, SlashBlade rack pose / combo motion, TACZ
+        // mob animation, SlashBlade rack pose / combo motion, TACZ native
         // first-person inspect — falling back to our own 3D drag preview
         // once nothing special is on.
         int inspectX = toolbarButtonX(0);
@@ -450,11 +433,6 @@ public class CsLookItemScreen extends Screen {
             // branches below would ever fire — the audio check runs first.
             if (DiscInspect.isAudioItem(this.openItem)) {
                 DiscInspect.toggle(this.openItem);
-                return true;
-            }
-            if (this.taczViewportActive) {
-                TaczInspectViewport.exit(this.openItem);
-                this.taczViewportActive = false;
                 return true;
             }
             if (EpicFightInspect.availableFor(this.openItem)) {
@@ -592,10 +570,6 @@ public class CsLookItemScreen extends Screen {
         EpicFightInspect.clear();
         SlashBladeComboInspect.stop();
         this.slashBladePoseFlipped = false;
-        if (this.taczViewportActive) {
-            TaczInspectViewport.exit(this.openItem);
-            this.taczViewportActive = false;
-        }
         super.removed();
     }
 

@@ -9,6 +9,7 @@ import com.reclizer.csgobox.utils.ColorTools;
 import com.reclizer.csgobox.utils.Easing;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.forge_1_18_2.utils.AnimRenderOps;
+import com.reclizer.csgobox.forge_1_18_2.utils.DiscInspect;
 import com.reclizer.csgobox.forge_1_18_2.utils.GuiItemMove;
 import com.reclizer.csgobox.forge_1_18_2.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
@@ -41,9 +42,6 @@ public class CsLookItemScreen extends Screen {
 
     /** Wear panel visibility, toggled by the info (ⓘ) toolbar button. */
     private boolean showInfoPanel = false;
-    /** TACZ inspect viewport visibility; vestigial opt-in render path, exited
-     *  by the inspect toolbar button when armed. */
-    private boolean taczViewportActive = false;
     /** Skips the entry finish chime when the screen is reopened by
      *  {@link #openQuietly} right after a first-person inspect finishes. */
     private static boolean quietReopen = false;
@@ -337,26 +335,12 @@ public class CsLookItemScreen extends Screen {
         // Centre the result preview in the available band; mouseDragged below
         // uses the same previewPixelX/Y/size so drag-detection matches what
         // the user sees.
-        // TACZ guns default to our own 3D render path (AnimRenderOps.renderItem3D
-        // -> renderGunModel3D), which supports drag rotation. TACZ's native
-        // first-person inspect animation is opt-in via the inspect toolbar
-        // button's mode cycle (see mouseClicked).
-        boolean viewportRendered = false;
-        if (this.taczViewportActive && this.minecraft != null && this.minecraft.player != null) {
-            viewportRendered = TaczInspectViewport.renderViewport(pose, openItem,
-                    this.minecraft.player, partialTicks,
-                    previewPixelX() + (int) (8 * scale), previewPixelY() + (int) (8 * scale),
-                    scale);
-            if (!viewportRendered) {
-                // Viewport lost (e.g. TACZ error mid-frame): fall back to 2D for good.
-                this.taczViewportActive = false;
-            }
-        }
-        if (!viewportRendered) {
-            GuiItemMove.renderItemInInventoryFollowsMouse(pose,
-                    previewPixelX(), previewPixelY(),
-                    this.itemDrag.rotation(), openItem, this.player, scale);
-        }
+        // TACZ guns use our own 3D render path (AnimRenderOps.renderItem3D
+        // -> renderGunModel3D), which supports drag rotation; the native TACZ
+        // inspect plays first-person via the inspect toolbar button.
+        GuiItemMove.renderItemInInventoryFollowsMouse(pose,
+                previewPixelX(), previewPixelY(),
+                this.itemDrag.rotation(), openItem, this.player, scale);
 
         int btnX = backButtonX();
         int btnY = backButtonY();
@@ -393,7 +377,7 @@ public class CsLookItemScreen extends Screen {
             // Inspect (index 0) is the single inspect entry: always on as the
             // default mode (own 3D drag preview); its underline turns green
             // while the mob-animation inspect mode is active.
-            boolean specialInspect = this.mobAnimMode;
+            boolean specialInspect = this.mobAnimMode || DiscInspect.isPlaying();
             boolean active = i == 0 || (i == 1 && this.showInfoPanel);
             int outer = 0xFF2B2B31;
             int inner = active ? 0xFF33333B : 0xFF232328;
@@ -594,15 +578,18 @@ public class CsLookItemScreen extends Screen {
         }
         int infoSize = toolbarButtonSize();
         // Inspect button (index 0) is the single inspect entry: it cycles the
-        // inspect modes available for this item — mob animation, TACZ
+        // inspect modes available for this item — mob animation, TACZ native
         // first-person inspect — falling back to our own 3D drag preview once
         // nothing special is on.
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, inspectX, inspectY, infoSize, infoSize)) {
-            if (this.taczViewportActive) {
-                TaczInspectViewport.exit(this.openItem);
-                this.taczViewportActive = false;
+            // Records (and inspect-audio SPI/declaration items) have no
+            // special inspect mode of their own: the inspect button doubles
+            // as the music switch (play/stop), checked before every other
+            // branch below.
+            if (DiscInspect.isAudioItem(this.openItem)) {
+                DiscInspect.toggle(this.openItem);
                 return true;
             }
             if (AnimRenderOps.hasPreviewMobInstance()) {
@@ -837,6 +824,7 @@ public class CsLookItemScreen extends Screen {
         if (this.minecraft != null) {
             this.minecraft.options.hideGui = false;
         }
+        DiscInspect.stop();
         if (this.sceneryRig != null) {
             // Hand the render camera back to the player and drop the rig.
             if (this.minecraft != null && this.minecraft.getCameraEntity() == this.sceneryRig) {
@@ -855,10 +843,6 @@ public class CsLookItemScreen extends Screen {
                 this.player.setInvisible(false);
             }
             this.sceneryPlayerHidden = false;
-        }
-        if (this.taczViewportActive) {
-            TaczInspectViewport.exit(this.openItem);
-            this.taczViewportActive = false;
         }
         super.removed();
     }

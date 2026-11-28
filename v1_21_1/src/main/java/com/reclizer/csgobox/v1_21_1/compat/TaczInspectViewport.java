@@ -1,6 +1,5 @@
 package com.reclizer.csgobox.v1_21_1.compat;
 
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
@@ -80,46 +79,6 @@ public final class TaczInspectViewport {
         }
         Object r = invoke("isAvailable", stack);
         return Boolean.TRUE.equals(r);
-    }
-
-    public static boolean enter(ItemStack stack, LocalPlayer player) {
-        if (!isTaczLoaded()) {
-            return false;
-        }
-        Object r = invoke("enter", stack, player);
-        return Boolean.TRUE.equals(r);
-    }
-
-    public static boolean enterDisplay(ItemStack stack, LocalPlayer player) {
-        if (!isTaczLoaded()) {
-            return false;
-        }
-        Object r = invoke("enterDisplay", stack, player);
-        return Boolean.TRUE.equals(r);
-    }
-
-    public static void triggerInspect(ItemStack stack, LocalPlayer player) {
-        if (!isTaczLoaded()) {
-            return;
-        }
-        invoke("triggerInspect", stack, player);
-    }
-
-    public static boolean renderViewport(GuiGraphics guiGraphics, ItemStack stack, LocalPlayer player,
-                                         float partialTicks, int centerX, int centerY, float scale) {
-        if (!isTaczLoaded()) {
-            return false;
-        }
-        Object r = invoke("renderViewport", guiGraphics, stack, player,
-                Float.valueOf(partialTicks), Integer.valueOf(centerX), Integer.valueOf(centerY), Float.valueOf(scale));
-        return Boolean.TRUE.equals(r);
-    }
-
-    public static void exit(ItemStack stack) {
-        if (!isTaczLoaded()) {
-            return;
-        }
-        invoke("exit", stack);
     }
 
     public static boolean startFirstPersonInspect(ItemStack stack, LocalPlayer player) {

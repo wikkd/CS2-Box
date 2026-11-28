@@ -8,6 +8,7 @@ import com.reclizer.csgobox.utils.ColorTools;
 import com.reclizer.csgobox.utils.Easing;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.v1_21_1.utils.AnimRenderOps;
+import com.reclizer.csgobox.v1_21_1.utils.DiscInspect;
 import com.reclizer.csgobox.v1_21_1.utils.MaidSlabPreview;
 import com.reclizer.csgobox.v1_21_1.utils.RenderFontTool;
 import com.reclizer.csgobox.v1_21_1.utils.EpicFightInspect;
@@ -45,9 +46,6 @@ public class CsLookItemScreen extends Screen {
     private boolean showInfoPanel = false;
     /** Info panel open/close animation: 0 = closed, 1 = open. */
     private float infoPanelAnim = 0F;
-    /** TACZ inspect viewport visibility; vestigial opt-in render path, exited
-     *  by the inspect toolbar button when armed. */
-    private boolean taczViewportActive = false;
     /** Skips the entry finish chime when the screen is reopened by
      *  {@link #openQuietly} right after a first-person inspect finishes. */
     private static boolean quietReopen = false;
@@ -340,22 +338,10 @@ public class CsLookItemScreen extends Screen {
                 this.width * 75 / 100, dividerY + 1, 0xFFD3D3D3);
         AnimRenderOps.fill(guiGraphics, this.width * 37 / 100, this.height * 16 / 100,
                 this.width * 63 / 100, this.height * 16 / 100 + 4, ColorTools.colorItems(grade));
-        // TACZ guns default to our own 3D render path (AnimRenderOps.renderItem3D
-        // -> renderGunModel3D), which supports drag rotation. TACZ's native
-        // first-person inspect animation is opt-in via the inspect toolbar
-        // button's mode cycle (see mouseClicked).
-        boolean viewportRendered = false;
-        if (this.taczViewportActive && this.minecraft != null && this.minecraft.player != null) {
-            viewportRendered = TaczInspectViewport.renderViewport(guiGraphics, openItem,
-                    this.minecraft.player, partialTicks,
-                    this.width * 37 / 100 + (int) (8 * scale), this.height * 30 / 100 + (int) (8 * scale),
-                    scale);
-            if (!viewportRendered) {
-                // Viewport lost (e.g. TACZ error mid-frame): fall back to 2D for good.
-                this.taczViewportActive = false;
-            }
-        }
-        if (!viewportRendered) {
+        // TACZ guns use our own 3D render path (AnimRenderOps.renderItem3D
+        // -> renderGunModel3D), which supports drag rotation; the native TACZ
+        // inspect plays first-person via the inspect toolbar button.
+        {
             if (EpicFightInspect.isActive()) {
                 // Epic Fight battle inspect owns the preview area: its own
                 // rigged-figure widget (with camera controls) replaces the
@@ -408,7 +394,7 @@ public class CsLookItemScreen extends Screen {
             // while a special inspect mode (mob animation / EF battle inspect /
             // blade combo motion) is active.
             boolean specialInspect = this.mobAnimMode || EpicFightInspect.isActive()
-                    || SlashBladeComboInspect.isActive();
+                    || SlashBladeComboInspect.isActive() || DiscInspect.isPlaying();
             boolean active = i == 0 || (i == 1 && this.showInfoPanel);
             int outer = 0xFF2B2B31;
             int inner = active ? 0xFF33333B : 0xFF232328;
@@ -632,9 +618,12 @@ public class CsLookItemScreen extends Screen {
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (button == 0 && isInside(mouseX, mouseY, inspectX, inspectY, infoSize, infoSize)) {
-            if (this.taczViewportActive) {
-                TaczInspectViewport.exit(this.openItem);
-                this.taczViewportActive = false;
+            // Records (and inspect-audio SPI/declaration items) have no
+            // special inspect mode of their own: the inspect button doubles
+            // as the music switch (play/stop), checked before every other
+            // branch below.
+            if (DiscInspect.isAudioItem(this.openItem)) {
+                DiscInspect.toggle(this.openItem);
                 return true;
             }
             if (EpicFightInspect.availableFor(this.openItem)) {
@@ -701,8 +690,14 @@ public class CsLookItemScreen extends Screen {
         if (this.minecraft != null && this.minecraft.player instanceof AbstractClientPlayer viewer) {
             skin = viewer.getSkin().texture();
         }
-        EpicFightInspect.start(this.width * 32 / 100, this.height * 15 / 100,
-                this.width * 36 / 100, this.height * 56 / 100, this.openItem, skin);
+        // The figure takes the whole room above the toolbar instead of the
+        // item square: its framing has to hold the weapon's whole swing
+        // (see EpicFightInspect). The item square's side (width * 26 / 100,
+        // the renderBg frame) is passed along as the size the figure must
+        // not exceed — the size it had before the swing fit.
+        int buttonsTop = Math.min(toolbarButtonY(), backButtonY());
+        EpicFightInspect.start(0, 0, this.width, Math.max(1, buttonsTop - 2),
+                this.openItem, skin, this.width * 26 / 100);
     }
 
     @Override
@@ -910,6 +905,7 @@ public class CsLookItemScreen extends Screen {
         if (this.minecraft != null) {
             this.minecraft.options.hideGui = false;
         }
+        DiscInspect.stop();
         if (this.sceneryRig != null) {
             // Hand the render camera back to the player and drop the rig.
             if (this.minecraft != null && this.minecraft.getCameraEntity() == this.sceneryRig) {
@@ -931,10 +927,6 @@ public class CsLookItemScreen extends Screen {
                 this.player.setInvisible(false);
             }
             this.sceneryPlayerHidden = false;
-        }
-        if (this.taczViewportActive) {
-            TaczInspectViewport.exit(this.openItem);
-            this.taczViewportActive = false;
         }
         super.removed();
     }

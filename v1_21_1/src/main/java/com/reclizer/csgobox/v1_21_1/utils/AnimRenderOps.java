@@ -5,14 +5,19 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
+import com.reclizer.csgobox.api.preview.PreviewSource;
+import com.reclizer.csgobox.api.preview.RestPose;
 import com.reclizer.csgobox.utils.Quat;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.client.model.BedrockAnimatedModel;
 import com.tacz.guns.client.model.BedrockGunModel;
 import com.tacz.guns.client.model.bedrock.BedrockCube;
 import com.tacz.guns.client.model.bedrock.BedrockCubeBox;
 import com.tacz.guns.client.model.bedrock.BedrockCubePerFace;
+import com.tacz.guns.client.model.bedrock.BedrockModel;
 import com.tacz.guns.client.model.bedrock.BedrockPart;
 import com.tacz.guns.client.resource.GunDisplayInstance;
+import com.tacz.guns.client.resource.pojo.model.BonesItem;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -52,6 +57,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
@@ -83,6 +89,12 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
+import top.theillusivec4.curios.api.type.ISlotType;
+import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
+import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
+import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 import org.joml.Matrix4fStack;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -152,13 +164,22 @@ public final class AnimRenderOps {
      *  rule (user-tuned 1.3x). Only applied when the probe produced real
      *  bounds. */
     private static final float SBW_FIT_BOOST = 1.3F;
-    /** Cached model-space centre of each TACZ gun's default-pose bounding
-     *  box (block units). Gun displays are singletons per gun id and are
-     *  replaced on resource reload, so a WeakHashMap lets old models go. */
-    private static final Map<BedrockGunModel, Vector3f> GUN_MODEL_CENTERS = new WeakHashMap<>();
-    /** Cached largest-axis span (block units) of each TACZ gun model, keyed
-     *  and lifecycle-managed like {@link #GUN_MODEL_CENTERS}. */
-    private static final Map<BedrockGunModel, Float> GUN_MODEL_SPANS = new WeakHashMap<>();
+    /** Cached model-space centre of each TACZ bedrock model's default-pose
+     *  bounding box (block units). Displays are singletons per id and are
+     *  replaced on resource reload, so a WeakHashMap lets old models go.
+     *  Keyed on the bedrock base class: guns, ammo and attachment models
+     *  share the same walk since the 2026-11-25 preview extension. */
+    private static final Map<BedrockModel, Vector3f> GUN_MODEL_CENTERS = new WeakHashMap<>();
+    /** Cached largest-axis span (block units) of each TACZ bedrock model,
+     *  keyed and lifecycle-managed like {@link #GUN_MODEL_CENTERS}. */
+    private static final Map<BedrockModel, Float> GUN_MODEL_SPANS = new WeakHashMap<>();
+    /** Staging subtrees pruned from each model's bounds walk (2026-11-25):
+     *  bones parked far off the model by its authors, which TACZ's own
+     *  renders keep out of sight only by running their animation state
+     *  machine. Our preview draws the default pose, so these parts are
+     *  hidden around the render — otherwise the mg338 belt copy would float
+     *  mid-air beside the fitted gun. Lifecycle like the other maps. */
+    private static final Map<BedrockModel, List<BedrockPart>> GUN_MODEL_STAGING = new WeakHashMap<>();
     /** One-shot INFO per gun id (2026-11-22 fabric centre report): the
      *  computed envelope centre/span of the first preview of each gun, so a
      *  wrong-centre runtime report carries hard numbers to compare with the
@@ -498,6 +519,23 @@ public final class AnimRenderOps {
         RenderSystem.applyModelViewMatrix();
     }
 
+    /** Fallback for TACZ stacks whose pack ships no bedrock model/uv texture
+     *  (default-pack extended magazines are slot-only): draw the inventory
+     *  icon the way TACZ's own renderer does, so a 3D preview is never blank.
+     *  One INFO line per stack kind/id keeps the diagnosis visible without
+     *  spamming the frame loop. Package-private: called from the TACZ preview
+     *  strategy, whose render body lives here. */
+    private static final java.util.Set<String> TACZ_FLAT_ICON_LOGGED = new java.util.HashSet<>();
+
+    static void drawTaczFlatIcon(LivingEntity player, GuiGraphics gg, ItemStack item,
+                                 int cx, int cy, float scale, String kind, Object id) {
+        if (TACZ_FLAT_ICON_LOGGED.add(kind + ":" + id)) {
+            LOGGER.info("[csgobox] TACZ {} '{}' ships no bedrock model; preview uses the slot icon",
+                    kind, id);
+        }
+        renderItem2DFlat(player, gg, item, cx, cy, scale);
+    }
+
     /** 3D rotating item preview (drag-to-rotate). The raw quaternion from
      *  {@link ItemDrag3D} passes through unchanged — the drag scheme works in
      *  quaternion space. TACZ guns bypass the vanilla ItemRenderer (its GUI
@@ -512,8 +550,17 @@ public final class AnimRenderOps {
             renderItem2D(player, gg, item, cx, cy, scale);
             return;
         }
+        // Third-party code SPI (CsboxPreviewAPI): a registered provider
+        // deliberately takes over its own items before anything built-in
+        // runs (docs/PREVIEW-API.md).
+        PreviewSource provided = CsboxPreviewManager.resolveProvider(item);
+        if (provided != null) {
+            renderPreviewSource(gg, item, player, cx, cy, rotation, scale, provided);
+            return;
+        }
         // Mod-specific previews: the first matching strategy owns the item
-        // (TACZ gun model, SBW vehicle entity, SBW FIXED-context gun).
+        // (TACZ gun/ammo/attachment models, SBW vehicle entity, SBW
+        // FIXED-context gun, armor/curios player carriers, boats).
         // Unmatched items fall through to the vanilla baked-model path below;
         // see ItemPreviewStrategies for the chain and the TACZ class-loading
         // gate discipline.
@@ -522,6 +569,14 @@ public final class AnimRenderOps {
                 strategy.render3D(gg, item, player, cx, cy, rotation, scale);
                 return;
             }
+        }
+        // Zero-code JSON declarations (assets/<mod>/csgobox_preview/) come
+        // after the built-ins: the shipped integrations know their mods
+        // better than a generic declaration would.
+        PreviewSource declared = CsboxPreviewManager.resolveDeclaration(item);
+        if (declared != null) {
+            renderPreviewSource(gg, item, player, cx, cy, rotation, scale, declared);
+            return;
         }
         BakedModel model = Minecraft.getInstance().getItemRenderer().getModel(item, player.level(), player, 0);
         // Custom renderers ({@code builtin/entity} BEWLR items — MG golem
@@ -1192,6 +1247,14 @@ public final class AnimRenderOps {
      *  render throws, so the caller can degrade to the icon path. */
     static boolean renderEntityPreview(GuiGraphics gg, Entity entity, ModelBounds bounds,
                                        int cx, int cy, Quat rotation, float scale) {
+        return renderEntityPreview(gg, entity, bounds, cx, cy, rotation, scale, 1.0F);
+    }
+
+    /** fitBoost overload for the declared/SPI previews (docs/PREVIEW-API.md):
+     *  multiplies the auto-fit result alongside {@link #SBW_FIT_BOOST}; 1.0F
+     *  keeps the entity-fit semantics the built-in branches rely on. */
+    static boolean renderEntityPreview(GuiGraphics gg, Entity entity, ModelBounds bounds,
+                                       int cx, int cy, Quat rotation, float scale, float fitBoost) {
         float fitScale = fitScaleFor(bounds.span(), scale);
         if (bounds.span() > PREVIEW_FILL) {
             // The shared helper passes spans <= 1 block through at the caller's
@@ -1202,7 +1265,7 @@ public final class AnimRenderOps {
             // uses, so every entity caps at PREVIEW_FILL * SBW_FIT_BOOST.
             fitScale = scale * PREVIEW_FILL / bounds.span();
         }
-        fitScale *= SBW_FIT_BOOST;
+        fitScale *= SBW_FIT_BOOST * fitBoost;
         PoseStack pose = gg.pose();
         pose.pushPose();
         pose.translate(cx, cy, 100.0F);
@@ -1292,6 +1355,147 @@ public final class AnimRenderOps {
             }
         }
         renderItem2DFlat(player, gg, stack, cx, cy, scale);
+    }
+
+    /** fitBoost overload carrying a raw save tag (declared/SPI previews,
+     *  docs/PREVIEW-API.md): multiplies the auto-fit result — never the cell
+     *  centring; 1.0F keeps the pipeline exactly as the built-in branches
+     *  drive it. */
+    static void renderEntityPreviewForType(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                           int cx, int cy, Quat rotation, float scale, EntityType<?> type,
+                                           CompoundTag spawnTag, float fitBoost) {
+        Entity entity = entityPreviewInstance(type, player.level());
+        markPreviewMob(entity);
+        if (entity != null) {
+        // Entity.load resets yHeadRot/yBodyRot on every call; identical
+        // spawn data must not be re-applied per frame or it wipes the
+        // inspect animation state (see previewSpawnDataChanged).
+            if (spawnTag != null
+                    && previewSpawnDataChanged(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(), stack)) {
+                try {
+                    entity.load(spawnTag);
+                    // load() may carry Pos/Rotation from the save tag; keep the
+                    // parked pose so the preview never drifts.
+                    entity.setPos(0.0D, 64.0D, 0.0D);
+                    entity.setYRot(180.0F);
+                    entity.setXRot(0.0F);
+                } catch (Throwable t) {
+                    LOGGER.warn("Entity preview: applying the spawn tag failed; keeping the default look", t);
+                }
+            }
+            ModelBounds bounds = entityPreviewBounds(entity);
+            if (bounds != NO_BOUNDS && renderEntityPreview(gg, entity, bounds, cx, cy, rotation, scale, fitBoost)) {
+                return;
+            }
+        }
+        renderItem2DFlat(player, gg, stack, cx, cy, scale);
+    }
+
+    /** Third-party preview dispatch (2026-11-22 预览适配接口 v1): draws a
+     *  PreviewSource from the code SPI (CsboxPreviewAPI) or a JSON declaration
+     *  (assets/&lt;mod&gt;/csgobox_preview/) through the same pipeline the
+     *  built-in strategies use — probes, auto-fit, pivot and the flat degrade
+     *  all apply. rest_pose composes into the drag quaternion in model space
+     *  (the same space {@link #renderFixedContextModel3D} applies its restPose
+     *  in); fit_boost multiplies the auto-fit result, never the cell
+     *  centring. Package-private: called from renderItem3D only. */
+    static void renderPreviewSource(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                    int cx, int cy, Quat rotation, float scale, PreviewSource source) {
+        if (source.isRaw()) {
+            source.rawRenderer().render(gg, stack, player, cx, cy, rotation, scale);
+            return;
+        }
+        Quat rotationWithRest = source.restPose().isNone()
+                ? rotation
+                : Quat.mul(rotation, restPoseQuat(source.restPose()));
+        if (source.isEntity()) {
+            renderEntityPreviewForType(gg, stack, player, cx, cy, rotationWithRest, scale,
+                    source.entityType(), source.spawnData(), source.fitBoost());
+            return;
+        }
+        if (source.isBlock()) {
+            renderBlockStatePreview(gg, stack, player, cx, cy, rotationWithRest, scale,
+                    source.blockState(), source.fitBoost());
+        }
+    }
+
+    /** Model-space quaternion of a declared rest pose (degrees): yaw around
+     *  Y, then pitch around X, then roll around Z (the rotationYXZ
+     *  decomposition); a pure-yaw pose behaves exactly like the SBP shell's
+     *  FRONT_REST_YAW precedent. Composed under the drag rotation by the
+     *  caller, so dragging keeps rotating around the screen axes. */
+    private static Quat restPoseQuat(RestPose pose) {
+        Quat yaw = Quat.fromAxisAngle(0, 1, 0, (float) Math.toRadians(pose.yawDeg()));
+        Quat pitch = Quat.fromAxisAngle(1, 0, 0, (float) Math.toRadians(pose.pitchDeg()));
+        Quat roll = Quat.fromAxisAngle(0, 0, 1, (float) Math.toRadians(pose.rollDeg()));
+        return Quat.norm(Quat.mul(Quat.mul(yaw, pitch), roll));
+    }
+
+    /** Block-state 3D preview (declared "mode":"block" / PreviewSource.block):
+     *  renders the block's baked model through the same pose chain as the
+     *  default path, pivoting on the base-footprint cuboid
+     *  ({@link #blockBackedCenter}) and auto-fitting on the measured span.
+     *  The caller's ItemStack is only the degrade target: a custom-renderer
+     *  or unmeasurable block model falls back to the flat icon instead of
+     *  guessing. fitBoost multiplies the auto-fit result. */
+    static void renderBlockStatePreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                        int cx, int cy, Quat rotation, float scale,
+                                        BlockState state, float fitBoost) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) return;
+        BakedModel blockModel;
+        try {
+            blockModel = mc.getBlockRenderer().getBlockModel(state);
+        } catch (Throwable t) {
+            LOGGER.warn("[csgobox] declared block preview failed to resolve a model", t);
+            blockModel = null;
+        }
+        if (blockModel == null || blockModel.isCustomRenderer() || modelBounds(blockModel) == NO_BOUNDS) {
+            renderItem2DFlat(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        ModelBounds bounds = modelBounds(blockModel);
+        float fitScale = fitScaleFor(bounds.span(), scale) * fitBoost;
+        PoseStack pose = gg.pose();
+        pose.pushPose();
+        pose.translate(cx, cy, 100.0F);
+        pose.translate(8.0F * scale, 8.0F * scale, 0.0F);
+        pose.scale(1.0F, -1.0F, 1.0F);
+        SCRATCH_QUAT.set(rotation.x(), rotation.y(), rotation.z(), rotation.w()).normalize();
+        pose.mulPose(SCRATCH_QUAT);
+        Lighting.setupForEntityInInventory();
+        pose.scale(16.0F * fitScale, 16.0F * fitScale, 16.0F * fitScale);
+        Vector3f center = blockBackedCenter(blockModel);
+        if (center != null) {
+            pose.translate(-center.x, -center.y, -center.z);
+        }
+        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        boolean flat = !blockModel.usesBlockLight();
+        if (flat) Lighting.setupForFlatItems();
+        Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushMatrix();
+        modelViewStack.mul(pose.last().pose());
+        RenderSystem.applyModelViewMatrix();
+        PoseStack renderStack = REUSABLE_POSE_STACK;
+        renderStack.setIdentity();
+        boolean rendered = true;
+        try {
+            mc.getItemRenderer().render(stack, ItemDisplayContext.GUI, false,
+                    renderStack, bufferSource, 15728880, OverlayTexture.NO_OVERLAY, blockModel);
+            bufferSource.endBatch();
+        } catch (Throwable t) {
+            LOGGER.warn("Declared block preview render failed; falling back to the flat icon", t);
+            rendered = false;
+        } finally {
+            modelViewStack.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.enableDepthTest();
+            pose.popPose();
+        }
+        if (flat) Lighting.setupFor3DItems();
+        if (!rendered) {
+            renderItem2DFlat(player, gg, stack, cx, cy, scale);
+        }
     }
 
     // ===================== Living-entity preview animation (inspect) =====================
@@ -1702,30 +1906,281 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Armor preview on the shared invisible armor stand: equip the piece
-     *  (its {@code ArmorItem} slot), probe with it worn (bounds cached per
-     *  item id), draw, and degrade to the flat icon. GUI never draws the
-     *  worn model — it lives in the humanoid armor layers, which the stand's
-     *  renderer carries; pieces whose mod registers no armor-stand layer
-     *  render nothing and degrade via the empty probe. */
-    static void renderArmorStandPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
-                                        int cx, int cy, Quat rotation, float scale) {
-        EquipmentSlot slot = ((ArmorItem) stack.getItem()).getEquipmentSlot();
-        Entity entity = entityPreviewInstance(EntityType.ARMOR_STAND, player.level());
-        if (entity instanceof ArmorStand stand) {
-            // The stand instance is cached and shared across inspections:
-            // wipe every equipment slot first, or the previously inspected
-            // pieces keep rendering alongside the new one.
-            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
-                stand.setItemSlot(clearSlot, ItemStack.EMPTY);
-            }
-            stand.setItemSlot(slot, stack);
-            ModelBounds bounds = armorPreviewBounds(stack, stand);
-            if (bounds != NO_BOUNDS && renderEntityPreview(gg, stand, bounds, cx, cy, rotation, scale)) {
+    /** Armor preview on the shared preview player: equip the piece (its
+     *  {@code ArmorItem} slot) and render the player wearing it — the worn
+     *  look on the viewer's own skin (2026-11-22: replaced the invisible
+     *  armor stand; armor layers registered on the player renderer, the
+     *  common shape for modded armors, now come along). Degrades to the
+     *  flat icon when the carrier or the install fails. Animal armor
+     *  (wolf/horse) is not an {@code ArmorItem} and stays uncovered. */
+    static void renderArmorPlayerPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                         int cx, int cy, Quat rotation, float scale) {
+        LivingEntity carrier = curiosPlayerInstance(player.level());
+        if (carrier != null && armorInstallOnPreview(carrier, stack)) {
+            ModelBounds bounds = armorPreviewBounds(stack, carrier);
+            if (bounds != NO_BOUNDS && renderEntityPreview(gg, carrier, bounds, cx, cy, rotation, scale)) {
                 return;
             }
         }
         renderItem2DFlat(player, gg, stack, cx, cy, scale);
+    }
+
+    /** Equips {@code stack} into its {@code ArmorItem} slot on the shared
+     *  carrier: every equipment slot is wiped first (the carrier is shared
+     *  across inspections — stale pieces must not linger), then the curios
+     *  slots too (that wipe is kept behind the mod gate — curios classes
+     *  must load only on gated paths). */
+    private static boolean armorInstallOnPreview(LivingEntity carrier, ItemStack stack) {
+        try {
+            EquipmentSlot slot = ((ArmorItem) stack.getItem()).getEquipmentSlot();
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            if (ModList.get().isLoaded("curios")) {
+                curiosClearWearables(carrier);
+            }
+            carrier.setItemSlot(slot, stack);
+            return true;
+        } catch (Throwable t) {
+            LOGGER.warn("Armor preview install failed for {}",
+                    BuiltInRegistries.ITEM.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
+    /** Boat preview on the shared boat/chest-boat instances: the item ids
+     *  carry the wood prefix (oak_boat) while the entity ids are plain
+     *  boat/chest_boat and the wood lives in the boat's {@link Boat.Type}
+     *  variant — bamboo rafts and pale oak share ids with their entities
+     *  and ride the plain same-id convention instead. */
+    static void renderBoatPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                  int cx, int cy, Quat rotation, float scale) {
+        Boat.Type type = boatTypeOf(stack);
+        Entity entity = entityPreviewInstance(
+                chestBoat(stack) ? EntityType.CHEST_BOAT : EntityType.BOAT, player.level());
+        if (entity instanceof Boat boat && type != null) {
+            // The instance is shared across every boat item: re-apply the
+            // wood per render or one boat would paint all the others.
+            boat.setVariant(type);
+            ModelBounds bounds = boatPreviewBounds(stack, boat);
+            if (bounds != NO_BOUNDS && renderEntityPreview(gg, boat, bounds, cx, cy, rotation, scale)) {
+                return;
+            }
+        }
+        renderItem2DFlat(player, gg, stack, cx, cy, scale);
+    }
+
+    /** The wood {@link Boat.Type} of a boat item id ({@code oak_boat} →
+     *  OAK), or null for unknown woods — modded boats degrade to the flat
+     *  icon rather than render the wrong wood. */
+    private static Boat.Type boatTypeOf(ItemStack stack) {
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        String wood;
+        if (path.endsWith("_chest_boat")) {
+            wood = path.substring(0, path.length() - "_chest_boat".length());
+        } else if (path.endsWith("_boat")) {
+            wood = path.substring(0, path.length() - "_boat".length());
+        } else {
+            return null;
+        }
+        return Boat.Type.CODEC.byName(wood, null);
+    }
+
+    private static boolean chestBoat(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("_chest_boat");
+    }
+
+    /** Bounds of a boat variant on the shared preview boat, cached per item
+     *  id (the entity type is constant but its model varies per wood). The
+     *  boat must already carry its variant when probing. */
+    private static final Map<String, Object> BOAT_PREVIEW_BOUNDS = new HashMap<>();
+
+    private static ModelBounds boatPreviewBounds(ItemStack stack, Boat boat) {
+        String cacheKey = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        Object cached = BOAT_PREVIEW_BOUNDS.get(cacheKey);
+        if (cached instanceof ModelBounds bounds) {
+            return bounds;
+        }
+        if (cached == NO_CENTER) {
+            return NO_BOUNDS;
+        }
+        ModelBounds bounds = probeEntityBounds(boat);
+        if (bounds == NO_BOUNDS) {
+            LOGGER.info("[csgobox] boat preview: {} probe empty; staying on the flat icon", cacheKey);
+        }
+        BOAT_PREVIEW_BOUNDS.put(cacheKey, bounds == NO_BOUNDS ? NO_CENTER : bounds);
+        return bounds;
+    }
+
+    // ===================== Curios wearable on the player (inspect) =====================
+
+    /** Shared client-side carrier that previews curios wearables: the item is
+     *  equipped into its curios inventory and the player renderer's Curios
+     *  layer draws it at its worn position — exactly what the player sees in
+     *  the world. The carrier is a RemotePlayer subclass so curios' own
+     *  client renderers run untouched (zero curio-mod classes referenced from
+     *  our side); the name plate is suppressed via the entity-level flag. */
+    private static final String CURIOS_PLAYER_CACHE_KEY = "csgobox:curios_player";
+
+    /** Items whose curios body renderer is registered — probe result cached
+     *  per item id (matching runs every preview frame). Strong map: a weak
+     *  one silently rebuilt entries and spawned fresh carriers per GC
+     *  (2026-11-14 lesson). */
+    private static final Map<String, Boolean> CURIOS_WEARABLE_MATCH = new HashMap<>();
+
+    /** First curios slot slug that accepts an item, cached per item id. */
+    private static final Map<String, Object> CURIOS_WEARABLE_SLUG = new HashMap<>();
+
+    /** Player-carrier preview bounds cached per item id (the carrier is
+     *  constant but the worn piece varies the envelope). */
+    private static final Map<String, Object> CURIOS_PREVIEW_BOUNDS = new HashMap<>();
+
+    /** True when the stack is a curios the player would visibly wear: the
+     *  ICurio capability is present, some curios slot accepts the item, and
+     *  its mod registered a curios body renderer (the only way curios draws
+     *  on the body — items without one would preview as a bare player,
+     *  which reads as "not equipped"). Caller must gate on
+     *  {@code ModList.isLoaded("curios")} first; every Curios class reference
+     *  sits behind that gate. */
+    static boolean isCuriosBodyWearable(ItemStack stack) {
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        Boolean cached = CURIOS_WEARABLE_MATCH.get(id);
+        if (cached != null) {
+            return cached;
+        }
+        boolean wearable = curiosProbeWearable(stack);
+        CURIOS_WEARABLE_MATCH.put(id, wearable);
+        return wearable;
+    }
+
+    private static boolean curiosProbeWearable(ItemStack stack) {
+        try {
+            if (!CuriosApi.getCurio(stack).isPresent()) {
+                return false;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) {
+                return false;
+            }
+            Map<String, ISlotType> slots = CuriosApi.getItemStackSlots(stack, mc.level);
+            if (slots.isEmpty()) {
+                return false;
+            }
+            return CuriosRendererRegistry.getRenderer(stack.getItem()).isPresent();
+        } catch (Throwable t) {
+            LOGGER.warn("Curios wearable probe failed for {}",
+                    BuiltInRegistries.ITEM.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
+    /** 3D preview of a curios wearable: equip the shared preview player and
+     *  render it — the worn look, not the floating item. Degrades to the
+     *  flat icon when the carrier or the slot install fails. */
+    static void renderCuriosPlayerPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                          int cx, int cy, Quat rotation, float scale) {
+        LivingEntity carrier = curiosPlayerInstance(player.level());
+        String slug = curiosWearableSlug(stack);
+        if (carrier == null || slug == null || !curiosInstallOnPreview(carrier, stack, slug)) {
+            renderItem2DFlat(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        ModelBounds bounds = curiosPreviewBounds(stack, carrier);
+        if (bounds != NO_BOUNDS && renderEntityPreview(gg, carrier, bounds, cx, cy, rotation, scale)) {
+            return;
+        }
+        renderItem2DFlat(player, gg, stack, cx, cy, scale);
+    }
+
+    /** The shared preview player, cached like the other preview entities.
+     *  Built from the local player's game profile so the preview shows the
+     *  viewer's own skin; curios slot handlers are built client-side via
+     *  {@code reset()} (real players receive them through server sync, a
+     *  locally constructed one must assemble them from the slot registry). */
+    private static LivingEntity curiosPlayerInstance(Level level) {
+        Entity cached = ENTITY_PREVIEW_INSTANCES.get(CURIOS_PLAYER_CACHE_KEY);
+        if (cached instanceof LivingEntity living && cached.level() == level) {
+            return living;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !(level instanceof ClientLevel clientLevel)) {
+            return null;
+        }
+        try {
+            PreviewPlayer carrier = new PreviewPlayer(clientLevel, mc.player.getGameProfile());
+            carrier.setPos(0.0D, 64.0D, 0.0D);
+            carrier.setYRot(180.0F);
+            carrier.setXRot(0.0F);
+            if (ModList.get().isLoaded("curios")) {
+                CuriosApi.getCuriosInventory(carrier).ifPresent(ICuriosItemHandler::reset);
+            }
+            ENTITY_PREVIEW_INSTANCES.put(CURIOS_PLAYER_CACHE_KEY, carrier);
+            LOGGER.info("[csgobox] curios preview: player carrier ready");
+            return carrier;
+        } catch (Throwable t) {
+            LOGGER.warn("Curios preview player creation failed", t);
+            return null;
+        }
+    }
+
+    /** Installs {@code stack} at slot 0 of {@code slug}: the carrier is
+     *  shared across every inspected item, so every curios slot (functional
+     *  and cosmetic) plus all equipment slots are wiped first or the
+     *  previous piece keeps rendering alongside the new one. */
+    private static boolean curiosInstallOnPreview(LivingEntity carrier, ItemStack stack, String slug) {
+        try {
+            curiosClearWearables(carrier);
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            Optional<ICuriosItemHandler> inv = CuriosApi.getCuriosInventory(carrier);
+            if (inv.isEmpty()) {
+                return false;
+            }
+            inv.get().setEquippedCurio(slug, 0, stack);
+            return true;
+        } catch (Throwable t) {
+            LOGGER.warn("Curios preview install failed for slug={}", slug, t);
+            return false;
+        }
+    }
+
+    /** Wipes every curios slot (functional and cosmetic) on the carrier;
+     *  callers must be on curios-gated paths — this body references curios
+     *  classes directly. */
+    private static void curiosClearWearables(LivingEntity carrier) {
+        Optional<ICuriosItemHandler> inv = CuriosApi.getCuriosInventory(carrier);
+        if (inv.isEmpty()) {
+            return;
+        }
+        for (ICurioStacksHandler stacksHandler : inv.get().getCurios().values()) {
+            IDynamicStackHandler stacks = stacksHandler.getStacks();
+            for (int i = 0; i < stacks.getSlots(); i++) {
+                stacks.setStackInSlot(i, ItemStack.EMPTY);
+            }
+            IDynamicStackHandler cosmetic = stacksHandler.getCosmeticStacks();
+            for (int i = 0; i < cosmetic.getSlots(); i++) {
+                cosmetic.setStackInSlot(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    /** First curios slot slug that accepts the item (alphabetical for
+     *  determinism; multi-slot items preview in their first one). */
+    private static String curiosWearableSlug(ItemStack stack) {
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        Object cached = CURIOS_WEARABLE_SLUG.get(id);
+        if (cached instanceof String slug) {
+            return slug;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        String slug = null;
+        if (mc.level != null) {
+            Map<String, ISlotType> slots = CuriosApi.getItemStackSlots(stack, mc.level);
+            slug = slots.keySet().stream().sorted().findFirst().orElse(null);
+        }
+        CURIOS_WEARABLE_SLUG.put(id, slug);
+        return slug;
     }
 
     // ===================== Create schematic (蓝图) structure preview =====================
@@ -2158,10 +2613,10 @@ public final class AnimRenderOps {
         return bounds;
     }
 
-    /** Bounds of an armor piece worn by the shared preview stand, cached per
-     *  item id (the stand's entity type is constant but its worn model varies
-     *  per piece). The stand must already be equipped when probing. */
-    private static ModelBounds armorPreviewBounds(ItemStack stack, ArmorStand stand) {
+    /** Bounds of an armor piece worn by the shared preview player, cached
+     *  per item id (the carrier is constant but its worn model varies per
+     *  piece). The carrier must already be equipped when probing. */
+    private static ModelBounds armorPreviewBounds(ItemStack stack, Entity carrier) {
         String cacheKey = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         Object cached = ARMOR_PREVIEW_BOUNDS.get(cacheKey);
         if (cached instanceof ModelBounds bounds) {
@@ -2170,8 +2625,35 @@ public final class AnimRenderOps {
         if (cached == NO_CENTER) {
             return NO_BOUNDS;
         }
-        ModelBounds bounds = probeEntityBounds(stand);
+        ModelBounds bounds = probeEntityBounds(carrier);
+        if (bounds == NO_BOUNDS) {
+            LOGGER.info("[csgobox] armor preview: {} probe empty; staying on the flat icon", cacheKey);
+        } else {
+            LOGGER.info("[csgobox] armor preview: {} span={} (player-carrier fit)", cacheKey, bounds.span());
+        }
         ARMOR_PREVIEW_BOUNDS.put(cacheKey, bounds == NO_BOUNDS ? NO_CENTER : bounds);
+        return bounds;
+    }
+
+    /** Bounds of the player carrier wearing {@code stack}, cached per item
+     *  id — a one-shot INFO records the fit the first time each piece is
+     *  probed (same diagnostic shape as the entity previews). */
+    private static ModelBounds curiosPreviewBounds(ItemStack stack, Entity carrier) {
+        String cacheKey = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        Object cached = CURIOS_PREVIEW_BOUNDS.get(cacheKey);
+        if (cached instanceof ModelBounds bounds) {
+            return bounds;
+        }
+        if (cached == NO_CENTER) {
+            return NO_BOUNDS;
+        }
+        ModelBounds bounds = probeEntityBounds(carrier);
+        if (bounds == NO_BOUNDS) {
+            LOGGER.info("[csgobox] curios preview: {} probe empty; staying on the flat icon", cacheKey);
+        } else {
+            LOGGER.info("[csgobox] curios preview: {} span={} (player-carrier fit)", cacheKey, bounds.span());
+        }
+        CURIOS_PREVIEW_BOUNDS.put(cacheKey, bounds == NO_BOUNDS ? NO_CENTER : bounds);
         return bounds;
     }
 
@@ -2543,6 +3025,30 @@ public final class AnimRenderOps {
         return new Vector3f(0.0F, entity.getBbHeight() * 0.5F, 0.0F);
     }
 
+    /** Axis-aligned box of an item's rendered geometry in a display context
+     *  ({@code {minX, minY, minZ, maxX, maxY, maxZ}}, block units): the same
+     *  probe render as {@link #fixedContextBounds}, uncached, in the
+     *  display-transform space that context's {@code ItemRenderer.render}
+     *  call consumes — so a caller that poses the item with its own matrix
+     *  afterwards (Epic Fight hangs the held item on a joint) can carry the
+     *  eight corners through that matrix. Null when the probe drew nothing
+     *  or threw. Render thread only (the probe sink is shared). */
+    static float[] displayContextBox(ItemStack item, BakedModel model, ItemDisplayContext context,
+                                     boolean leftHand) {
+        FIXED_CONTEXT_PROBE.reset();
+        try {
+            Minecraft.getInstance().getItemRenderer().render(item, context, leftHand,
+                    new PoseStack(), FIXED_CONTEXT_PROBE, 0, OverlayTexture.NO_OVERLAY, model);
+        } catch (Throwable t) {
+            return null;
+        }
+        if (!FIXED_CONTEXT_PROBE.any) {
+            return null;
+        }
+        return new float[]{FIXED_CONTEXT_PROBE.minX, FIXED_CONTEXT_PROBE.minY, FIXED_CONTEXT_PROBE.minZ,
+                FIXED_CONTEXT_PROBE.maxX, FIXED_CONTEXT_PROBE.maxY, FIXED_CONTEXT_PROBE.maxZ};
+    }
+
     /** The vehicle icon texture for a Superb Warfare EntityType id, or null
      *  when SBW ships none. Path mirrors SBW's ContainerItemDecorator: the
      *  entity id's path under {@code textures/vehicle_icon/container/},
@@ -2812,66 +3318,96 @@ public final class AnimRenderOps {
     static void renderGunModel3D(GuiGraphics gg, ItemStack item, int cx, int cy,
                                          Quat rotation, float scale,
                                          BedrockGunModel gunModel, GunDisplayInstance display) {
-        // The bedrock model is a singleton shared with TACZ's own renderers
-        // (hand, ground, TACZ UI): their animation state machine writes bone
-        // offsets/quaternions/scales in place and only resets them after each
-        // of its own renders. Measuring the envelope on such a residue caches
-        // a posed centre that then disagrees with every later frame (our
-        // renders run on the cleaned state and re-clean after drawing) — the
-        // gun visibly sits off-centre (2026-11-22 fabric report). Reset to
-        // the default pose first so the cached envelope always matches what
-        // this render — and every later one — draws.
+        // One-shot INFO per gun id (2026-11-22 fabric centre report): the
+        // computed envelope of the first preview of each gun, so a wrong
+        // centre/scale runtime report carries hard numbers to compare with
+        // the offline model walk. Measured on the cleaned pose — the clean
+        // must precede any measure, see renderBedrockModel3D.
         gunModel.cleanAnimationTransform();
-        // Auto-fit: gun models routinely span 2-3 blocks; shrink so the
-        // largest axis stays inside the preview square (normal guns keep
-        // their tuned look via the same PREVIEW_FILL rule as vanilla items).
-        float fitScale = fitScaleFor(gunModelSpan(gunModel), scale);
-        Vector3f logCenter = gunModelCenter(gunModel);
         IGun gunApi = IGun.getIGunOrNull(item);
         String gunId = gunApi != null && gunApi.getGunId(item) != null
                 ? gunApi.getGunId(item).toString() : "unknown";
         if (GUN_PREVIEW_LOGGED.add(gunId)) {
+            Vector3f logCenter = bedrockModelCenter(gunModel);
             LOGGER.info("[csgobox] tacz gun preview: gun={} center=({}, {}, {}) span={} fitScale={}",
                     gunId,
                     String.format("%.3f", logCenter.x), String.format("%.3f", logCenter.y),
                     String.format("%.3f", logCenter.z),
-                    String.format("%.3f", GUN_MODEL_SPANS.getOrDefault(gunModel, 0.0F)),
-                    String.format("%.3f", fitScale));
+                    String.format("%.3f", bedrockModelSpan(gunModel)),
+                    String.format("%.3f", fitScaleFor(bedrockModelSpan(gunModel), scale)));
         }
+        renderBedrockModel3D(gg, item, cx, cy, rotation, scale, gunModel,
+                display.getModelTexture(), display.enablesTransparency(),
+                gunModel.getFixedOriginPath());
+    }
+
+    /** Shared 3D preview body for every TACZ bedrock model — guns, ammo and
+     *  attachments (2026-11-25 Daffa's Arsenal terminal report: ammo and
+     *  attachment stacks are not {@code IGun}, so they fell to the generic
+     *  BEWLR reroute whose FIXED probe TACZ's global-bufferSource renderers
+     *  bypass, and drew at native model scale — the ammo box overflowed the
+     *  preview square several times over). Auto-fit and centring come from
+     *  {@link #bedrockBounds}, so off-model staging bones cannot inflate the
+     *  fit (mg338 parks its belt-link copy 24 blocks from the gun); {@code
+     *  fixedOriginPath} stacks the FIXED/item-frame positioning-node bone
+     *  rotations (gun and ammo models carry one, attachment models none).
+     *  Gun models keep their item-aware render overload (TACZ functional
+     *  renderers: shells, text shows); ammo/attachment models render their
+     *  static mesh through the base overload. */
+    static void renderBedrockModel3D(GuiGraphics gg, ItemStack item, int cx, int cy,
+                                     Quat rotation, float scale, BedrockModel model,
+                                     ResourceLocation texture, boolean translucent,
+                                     List<BedrockPart> fixedOriginPath) {
+        // The bedrock model is a singleton shared with TACZ's own renderers
+        // (hand, ground, TACZ UI): their animation state machine writes bone
+        // offsets/quaternions/scales in place and only resets them after each
+        // of its own renders. Measuring or drawing on such a residue caches a
+        // posed centre that then disagrees with every later frame (our
+        // renders run on the cleaned state and re-clean after drawing; 2026-
+        // 11-22 fabric report). Reset to the default pose first. Ammo models
+        // are never animated (plain BedrockModel), so only animated bases
+        // need the clean.
+        if (model instanceof BedrockAnimatedModel animated) {
+            animated.cleanAnimationTransform();
+        }
+        // Auto-fit: gun-pack models routinely span 2-3 blocks; shrink so the
+        // largest axis stays inside the preview square (normal items keep
+        // their tuned look via the same PREVIEW_FILL rule as vanilla items).
+        float fitScale = fitScaleFor(bedrockModelSpan(model), scale);
         PoseStack pose = gg.pose();
         pose.pushPose();
         pose.translate(cx + 8.0F * scale, cy + 8.0F * scale, 100.0F);
         pose.scale(1.0F, -1.0F, 1.0F);
         // Mirror-conjugated drag (negate the quat's x/z components) to pair
         // with the cancelling flip below: without it every drag would spin
-        // the gun inverted relative to every other preview item.
+        // the model inverted relative to every other preview item.
         SCRATCH_QUAT.set(-rotation.x(), rotation.y(), -rotation.z(), rotation.w()).normalize();
         pose.mulPose(SCRATCH_QUAT);
         // Cancel the GUI y-flip for the bedrock mesh. Vanilla-baked item quads
         // and entity models arrive pre-flipped for the GUI convention, but
-        // TACZ's bedrock gun content does not — the outer flip alone rendered
-        // the vertical mirror of TACZ's item-frame pose (grip up, 2026-11-21
+        // TACZ's bedrock content does not — the outer flip alone rendered the
+        // vertical mirror of TACZ's item-frame pose (grip up, 2026-11-21
         // report). With the flip pair the net image is exactly the walk's own
         // result: grip down, item-frame orientation.
         pose.scale(1.0F, -1.0F, 1.0F);
-        // TACZ lays the gun out per display context with a "positioning node"
-        // bone inside the bedrock model: GunItemRendererWrapper's
-        // applyPositioningNodeTransform walks that bone path (leaf -> root)
-        // stacking its rotations for the FIXED/item-frame perspective — that
-        // is what makes guns sit horizontal in item frames. Drawing the model
-        // directly skipped it, so the 3D preview showed the raw authored pose
-        // (muzzle up, 2026-11-20 report). Replicate the same rotation walk
-        // under the drag rotation; the walk's translations and the display's
-        // fixed scale are skipped — this preview re-centres on the envelope
-        // centre and rescales via fitScaleFor, so only the orientation
-        // matters (a translation never contributes rotation, and the uniform
-        // fixed scale is absorbed by the fit).
-        applyGunOriginPathRotation(pose, gunModel);
+        // TACZ lays the model out per display context with a "positioning
+        // node" bone path inside the bedrock model: its renderers walk that
+        // path (leaf -> root) stacking its rotations for the FIXED/item-frame
+        // perspective — that is what makes guns sit horizontal in item
+        // frames. Drawing the model directly skips it, so the preview would
+        // show the raw authored pose (muzzle up, 2026-11-20 report).
+        // Replicate the same rotation walk under the drag rotation; the
+        // walk's translations and the display's fixed scale are skipped —
+        // this preview re-centres on the envelope centre and rescales via
+        // fitScaleFor, so only the orientation matters (a translation never
+        // contributes rotation, and the uniform fixed scale is absorbed by
+        // the fit).
+        applyOriginPathRotation(pose, fixedOriginPath);
         pose.scale(16.0F * fitScale, 16.0F * fitScale, 16.0F * fitScale);
         // Rotate around the model's geometric centre, not the model origin:
-        // the gun's root node sits far from its geometry, so a pivot at the
-        // origin would swing the gun around a point outside the model.
-        Vector3f center = gunModelCenter(gunModel);
+        // the root node sits far from its geometry, so a pivot at the origin
+        // would swing the model around a point outside the model.
+        Vector3f center = bedrockModelCenter(model);
         pose.translate(-center.x, -center.y, -center.z);
         Lighting.setupForEntityInInventory();
         Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
@@ -2879,17 +3415,43 @@ public final class AnimRenderOps {
         modelViewStack.mul(pose.last().pose());
         RenderSystem.applyModelViewMatrix();
         REUSABLE_POSE_STACK.setIdentity();
-        RenderType renderType = display.enablesTransparency()
-                ? RenderType.entityTranslucent(display.getModelTexture())
-                : RenderType.entityCutout(display.getModelTexture());
+        // Hide the pruned staging parts around the draw (mg338's 24-block
+        // belt park would float mid-air beside the fitted gun): TACZ's own
+        // renders keep them off-camera only by running its animation state
+        // machine, which this preview does not. Render-thread flag save/
+        // restore, always restored in the finally.
+        List<BedrockPart> staging = bedrockStaging(model);
+        boolean[] savedVisibility = null;
+        if (!staging.isEmpty()) {
+            savedVisibility = new boolean[staging.size()];
+            for (int i = 0; i < staging.size(); i++) {
+                savedVisibility[i] = staging.get(i).visible;
+                staging.get(i).visible = false;
+            }
+        }
+        RenderType renderType = translucent
+                ? RenderType.entityTranslucent(texture)
+                : RenderType.entityCutout(texture);
         try {
-            gunModel.render(REUSABLE_POSE_STACK, item, ItemDisplayContext.GUI, renderType,
-                    0xF000F0, OverlayTexture.NO_OVERLAY);
-            gunModel.cleanAnimationTransform();
+            if (model instanceof BedrockGunModel gun) {
+                gun.render(REUSABLE_POSE_STACK, item, ItemDisplayContext.GUI, renderType,
+                        0xF000F0, OverlayTexture.NO_OVERLAY);
+            } else {
+                model.render(REUSABLE_POSE_STACK, ItemDisplayContext.GUI, renderType,
+                        0xF000F0, OverlayTexture.NO_OVERLAY);
+            }
+            if (model instanceof BedrockAnimatedModel animated) {
+                animated.cleanAnimationTransform();
+            }
             Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
         } catch (Throwable t) {
-            LOGGER.warn("TACZ gun model render failed in 3D preview", t);
+            LOGGER.warn("TACZ bedrock model render failed in 3D preview", t);
         } finally {
+            if (savedVisibility != null) {
+                for (int i = 0; i < staging.size(); i++) {
+                    staging.get(i).visible = savedVisibility[i];
+                }
+            }
             modelViewStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.enableDepthTest();
@@ -2897,17 +3459,16 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Stacks the gun's FIXED-context positioning-node bone rotations
-     *  (leaf -> root, negative-axis quaternions) exactly like TACZ's
-     *  {@code GunItemRendererWrapper.applyPositioningNodeTransform} does for
-     *  the item-frame perspective. The walk's translations are skipped: they
+    /** Stacks the model's FIXED-context positioning-node bone rotations
+     *  (leaf -> root, negative-axis quaternions) exactly like TACZ's own
+     *  renderers' {@code applyPositioningNodeTransform} does for the
+     *  item-frame perspective. The walk's translations are skipped: they
      *  only place the model relative to the node origin, which this preview
      *  replaces with its own envelope-centre centring — and a translation
-     *  never contributes rotation. Guns whose bedrock model defines no
-     *  positioning node keep the raw authored pose (same as TACZ's own
-     *  null guard). */
-    private static void applyGunOriginPathRotation(PoseStack pose, BedrockGunModel gunModel) {
-        List<BedrockPart> originPath = gunModel.getFixedOriginPath();
+     *  never contributes rotation. Models whose bedrock content defines no
+     *  positioning node ({@code null} path — attachments) keep the raw
+     *  authored pose (same as TACZ's own null guard). */
+    private static void applyOriginPathRotation(PoseStack pose, List<BedrockPart> originPath) {
         if (originPath == null) {
             return;
         }
@@ -2919,33 +3480,55 @@ public final class AnimRenderOps {
         }
     }
 
-    /** Model-space centre of the gun's default-pose bounding box (block
-     *  units), computed once per model by walking the part tree with the base
-     *  bone rotations ({@code cleanAnimationTransform} does not reset these). */
-    public static Vector3f gunModelCenter(BedrockGunModel model) {
-        return gunBounds(model).center();
+    static Vector3f bedrockModelCenter(BedrockModel model) {
+        return bedrockBounds(model).center();
     }
 
-    /** Largest-axis span (block units) of the gun's default-pose bounding
-     *  box, used by {@link #fitScaleFor} to auto-shrink oversized gun models
-     *  so they stay inside the preview square. */
-    private static float gunModelSpan(BedrockGunModel model) {
-        return gunBounds(model).span();
+    /** Largest-axis span (block units) of a TACZ bedrock model's
+     *  default-pose bounding box, used by {@link #fitScaleFor} to auto-shrink
+     *  oversized models so they stay inside the preview square. */
+    static float bedrockModelSpan(BedrockModel model) {
+        return bedrockBounds(model).span();
     }
 
-    /** Centre + span of the gun's default-pose bounding box, computed once
-     *  per model by walking the part tree with the base bone rotations
-     *  ({@code cleanAnimationTransform} does not reset these). */
-    private static ModelBounds gunBounds(BedrockGunModel model) {
+    /** Parent→child transformed-pivot distance above which a bone subtree is
+     *  excluded from the envelope: gun-pack authors park staging copies of
+     *  animated parts far off the model (Daffa's Arsenal mg338 keeps its
+     *  belt-link copy at z=388.5px = 24.3 blocks, and 43 of its 57 guns
+     *  carry such bones), and TACZ's own renders keep them off-camera only
+     *  through animation state. Every legit bone in the checked packs stays
+     *  within ~1.5 blocks of its parent pivot, so 4 gives both sides margin.
+     *  Only the bounds prune — the render still draws whatever the model
+     *  draws; pruned geometry lands far outside the fitted preview square. */
+    private static final float STAGING_BONE_STEP = 4.0F;
+
+    /** Centre + span of a TACZ bedrock model's default-pose bounding box,
+     *  computed once per model by walking the bone tree with the base bone
+     *  rotations ({@code cleanAnimationTransform} does not reset these).
+     *  Walk roots are reconstructed from the bone index instead of a root
+     *  node: gun/attachment models expose {@code getRootNode}, but the ammo
+     *  models (plain BedrockModel) do not, and a single named root would
+     *  also miss sibling subtrees. Bones parked beyond {@link
+     *  #STAGING_BONE_STEP} from their parent are pruned and remembered in
+     *  {@link #GUN_MODEL_STAGING} so the preview render can hide them. */
+    private static ModelBounds bedrockBounds(BedrockModel model) {
         Vector3f cached = GUN_MODEL_CENTERS.get(model);
         if (cached instanceof Vector3f) {
             return ModelBounds.of(cached, GUN_MODEL_SPANS.getOrDefault(model, 1.0F));
         }
         float[] min = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
         float[] max = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
-        BedrockPart root = model.getRootNode();
-        if (root != null) {
-            collectPartBounds(root, new Matrix4f(), min, max);
+        Map<String, BonesItem> bones = model.getIndexBones();
+        List<BedrockPart> staging = null;
+        for (Map.Entry<String, BonesItem> bone : bones.entrySet()) {
+            String parent = bone.getValue().getParent();
+            if (parent != null && bones.containsKey(parent)) {
+                continue; // reached through its parent
+            }
+            BedrockPart part = model.getNode(bone.getKey());
+            if (part != null) {
+                staging = collectPartBounds(part, new Matrix4f(), min, max, staging);
+            }
         }
         ModelBounds bounds;
         if (min[0] == Float.MAX_VALUE) {
@@ -2957,12 +3540,23 @@ public final class AnimRenderOps {
         }
         GUN_MODEL_CENTERS.put(model, bounds.center());
         GUN_MODEL_SPANS.put(model, bounds.span());
+        GUN_MODEL_STAGING.put(model, staging == null ? List.of() : staging);
         return bounds;
     }
 
-    private static void collectPartBounds(BedrockPart part, Matrix4f parent, float[] min, float[] max) {
+    /** Pruned staging parts of a model, per {@link #bedrockBounds}. */
+    private static List<BedrockPart> bedrockStaging(BedrockModel model) {
+        return GUN_MODEL_STAGING.getOrDefault(model, List.of());
+    }
+
+    /** Accumulates {@code part}'s default-pose envelope into {@code min}/
+     *  {@code max}, recursing the subtree; prunes staging subtrees ({@link
+     *  #STAGING_BONE_STEP}) into {@code staging} instead of measuring them. */
+    private static List<BedrockPart> collectPartBounds(BedrockPart part, Matrix4f parent,
+                                                       float[] min, float[] max,
+                                                       List<BedrockPart> staging) {
         if (!part.visible) {
-            return;
+            return staging;
         }
         // Mirrors BedrockPart.translateAndRotateAndScale with the animation
         // state cleared (offset/quaternion/scales are identity by default).
@@ -2990,6 +3584,21 @@ public final class AnimRenderOps {
             m.rotate(part.additionalQuaternion);
         }
         m.scale(part.xScale, part.yScale, part.zScale);
+        // Staging-bone pruning ({@link #STAGING_BONE_STEP}): the matrix
+        // translation is the bone's transformed pivot (rotations never move
+        // it), so the jump from the parent pivot is a plain distance check.
+        // The whole subtree goes with it — the park position is per assembly.
+        Vector3f pivot = new Vector3f();
+        m.getTranslation(pivot);
+        Vector3f parentPivot = new Vector3f();
+        parent.getTranslation(parentPivot);
+        if (pivot.distance(parentPivot) > STAGING_BONE_STEP) {
+            if (staging == null) {
+                staging = new ArrayList<>();
+            }
+            addStagingSubtree(part, staging);
+            return staging;
+        }
         for (BedrockCube cube : part.cubes) {
             // Cube coordinates are in 1/16-block pixels; all 8 corners are
             // needed because the base bone rotations turn boxes into OBBs.
@@ -3000,7 +3609,15 @@ public final class AnimRenderOps {
             }
         }
         for (BedrockPart child : part.children) {
-            collectPartBounds(child, m, min, max);
+            staging = collectPartBounds(child, m, min, max, staging);
+        }
+        return staging;
+    }
+
+    private static void addStagingSubtree(BedrockPart root, List<BedrockPart> out) {
+        out.add(root);
+        for (BedrockPart child : root.children) {
+            addStagingSubtree(child, out);
         }
     }
 

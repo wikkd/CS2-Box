@@ -29,10 +29,6 @@ norm() {
     | sort
 }
 
-# gunModelCenter is a v1_21_1-only TACZ op (compileOnly dependency; the
-# decoupled platforms have no TACZ integration and cannot implement the same
-# signature), so it is explicitly exempted from the cross-platform shape
-# contract above. Any other op added to one platform must exist on all three.
 
 fail=0
 REF="$(norm v1_21_1/src/main/java/com/reclizer/csgobox/v1_21_1/utils/AnimRenderOps.java)"

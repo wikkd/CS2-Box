@@ -5,12 +5,14 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import com.reclizer.csgobox.utils.Quat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemTransform;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
@@ -44,6 +46,9 @@ import com.mojang.math.Matrix4f;
 import com.mojang.math.Quaternion;
 import com.mojang.math.Vector3f;
 import com.mojang.math.Vector4f;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.RemotePlayer;
 import org.slf4j.Logger;
 
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
@@ -222,12 +227,12 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
                 return;
             }
         }
-        // Armor pieces: humanoid slots on the shared armor stand — the worn
-        // model lives in the humanoid armor layers, never in the GUI item
-        // model; pieces whose mod registers no armor-stand layer render
-        // nothing and degrade to the flat icon.
+        // Armor pieces: humanoid slots on the shared preview player — the
+        // worn model lives in the humanoid armor layers on the player
+        // renderer (2026-11-27: replaced the retired invisible armor stand;
+        // mod armors registered as player layers now come along).
         if (item.getItem() instanceof ArmorItem) {
-            renderArmorStandPreview(pose, item, player, cx, cy, rotation, scale);
+            renderArmorPlayerPreview(pose, item, player, cx, cy, rotation, scale);
             return;
         }
         // Generic summon-container convention: any item whose
@@ -237,6 +242,14 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
         EntityType<?> summon = summonContainerEntityType(item);
         if (summon != null) {
             renderEntityPreviewForType(pose, item, player, cx, cy, rotation, scale, summon, null);
+            return;
+        }
+        // TACZ items (guns / ammo / attachments, all builtin/entity BEWLR):
+        // render the bedrock model directly — TACZ's own renderers draw
+        // through the global bufferSource, so the generic BEWLR reroute's
+        // probe sees nothing and the items drew at native model scale
+        // (2026-11-27 L4 report, same failure the 1.20.1 strategy fixed).
+        if (renderTaczPreview(pose, item, player, cx, cy, rotation, scale)) {
             return;
         }
         BakedModel model = Minecraft.getInstance().getItemRenderer()
@@ -865,12 +878,216 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
                     LOGGER.warn("Entity preview: applying the spawn tag failed; keeping the default look", t);
                 }
             }
-            ModelBounds bounds = entityAabbBounds(entity);
+            ModelBounds bounds = entityPreviewBounds(entity);
             if (bounds != NO_BOUNDS && renderEntityPreview(pose, entity, bounds, cx, cy, rotation, scale)) {
                 return;
             }
         }
         renderItem2D(player, pose, stack, cx, cy, scale);
+    }
+
+    /** Probe-based bounds for a preview entity, cached per entity type id.
+     *  The vertex envelope matches the rendered geometry exactly, which the
+     *  AABB only approximates for decoration entities (painting / item
+     *  frame: 2026-11-27 L4 off-centre report). An empty probe (renderer
+     *  drew nothing or threw) falls back to the entity's own AABB. */
+    private static final java.util.Map<String, Object> ENTITY_PROBE_BOUNDS = new java.util.HashMap<>();
+
+    private static ModelBounds entityPreviewBounds(Entity entity) {
+        String cacheKey = ForgeRegistries.ENTITIES.getKey(entity.getType()).toString();
+        Object cached = ENTITY_PROBE_BOUNDS.get(cacheKey);
+        if (cached instanceof ModelBounds bounds) {
+            return bounds == NO_BOUNDS ? entityAabbBounds(entity) : bounds;
+        }
+        ModelBounds probed = probeEntityBounds(entity);
+        if (probed != NO_BOUNDS) {
+            LOGGER.info("[csgobox] entity preview probe: type={} span={}",
+                    cacheKey, String.format("%.3f", probed.span()));
+        }
+        ENTITY_PROBE_BOUNDS.put(cacheKey, probed);
+        return probed == NO_BOUNDS ? entityAabbBounds(entity) : probed;
+    }
+
+    /** Raw (uncached) probe of an entity's rendered geometry into the shared
+     *  vertex recorder — one probe render on a throwaway stack, nothing is
+     *  drawn and no shared GPU batch is touched. */
+    private static ModelBounds probeEntityBounds(Entity entity) {
+        FIXED_CONTEXT_PROBE.reset();
+        boolean rendered = true;
+        try {
+            PoseStack probeStack = new PoseStack();
+            renderPreviewEntity(entity, probeStack, FIXED_CONTEXT_PROBE);
+        } catch (Throwable t) {
+            LOGGER.warn("Entity preview size probe failed; keeping the AABB approximation", t);
+            rendered = false;
+        }
+        if (rendered && FIXED_CONTEXT_PROBE.any) {
+            return new ModelBounds(
+                    new Vector3f((FIXED_CONTEXT_PROBE.minX + FIXED_CONTEXT_PROBE.maxX) * 0.5F,
+                            (FIXED_CONTEXT_PROBE.minY + FIXED_CONTEXT_PROBE.maxY) * 0.5F,
+                            (FIXED_CONTEXT_PROBE.minZ + FIXED_CONTEXT_PROBE.maxZ) * 0.5F),
+                    Math.max(FIXED_CONTEXT_PROBE.maxX - FIXED_CONTEXT_PROBE.minX,
+                            Math.max(FIXED_CONTEXT_PROBE.maxY - FIXED_CONTEXT_PROBE.minY,
+                                    FIXED_CONTEXT_PROBE.maxZ - FIXED_CONTEXT_PROBE.minZ)));
+        }
+        return NO_BOUNDS;
+    }
+
+    /** Offline probe sink for entity previews (the 1.20.1-era FixedContextProbe):
+     *  hands the probe render one vertex recorder regardless of render type and
+     *  discards everything else. A fresh sibling view per getBuffer call keeps
+     *  VertexMultiConsumer compositing (held-item glint paths) from throwing
+     *  "Duplicate delegates"; every view records into the primary's cloud. */
+    private static final class FixedContextProbe implements MultiBufferSource, VertexConsumer {
+        private float minX, minY, minZ, maxX, maxY, maxZ;
+        private boolean any;
+        private final FixedContextProbe shared;
+
+        private FixedContextProbe() {
+            this.shared = null;
+        }
+
+        private FixedContextProbe(FixedContextProbe shared) {
+            this.shared = shared;
+        }
+
+        void reset() {
+            minX = minY = minZ = Float.MAX_VALUE;
+            maxX = maxY = maxZ = -Float.MAX_VALUE;
+            any = false;
+        }
+
+        @Override
+        public VertexConsumer getBuffer(RenderType renderType) {
+            if (shared != null) {
+                return shared.getBuffer(renderType);
+            }
+            return new FixedContextProbe(this);
+        }
+
+        @Override
+        public VertexConsumer vertex(double x, double y, double z) {
+            if (shared != null) {
+                return shared.vertex(x, y, z);
+            }
+            float fx = (float) x, fy = (float) y, fz = (float) z;
+            minX = Math.min(minX, fx);
+            minY = Math.min(minY, fy);
+            minZ = Math.min(minZ, fz);
+            maxX = Math.max(maxX, fx);
+            maxY = Math.max(maxY, fy);
+            maxZ = Math.max(maxZ, fz);
+            any = true;
+            return this;
+        }
+
+        @Override
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer overlayCoords(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer normal(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public void endVertex() {
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) {
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+        }
+    }
+
+    private static final FixedContextProbe FIXED_CONTEXT_PROBE = new FixedContextProbe();
+
+    /** A light-forcing view over the real buffer source: every VertexConsumer
+     *  handed out reports the full-bright light map ({@code uv2(240, 240)} =
+     *  {@code 0xF000F0}) no matter what the renderer packed. Self-lighting
+     *  renderers (vanilla {@code PaintingRenderer} samples the world at the
+     *  parked position) are the target; every other renderer already emits
+     *  the passed packed light, so their output is unchanged. */
+    private static MultiBufferSource fullbrightView(MultiBufferSource source) {
+        return renderType -> new FullbrightConsumer(source.getBuffer(renderType));
+    }
+
+    private static final class FullbrightConsumer implements VertexConsumer {
+        private final VertexConsumer inner;
+
+        private FullbrightConsumer(VertexConsumer inner) {
+            this.inner = inner;
+        }
+
+        @Override
+        public VertexConsumer vertex(double x, double y, double z) {
+            inner.vertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            inner.color(red, green, blue, alpha);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv(float u, float v) {
+            inner.uv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer overlayCoords(int u, int v) {
+            inner.overlayCoords(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv2(int u, int v) {
+            inner.uv2(240, 240);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer normal(float x, float y, float z) {
+            inner.normal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public void endVertex() {
+            inner.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) {
+            inner.defaultColor(red, green, blue, alpha);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            inner.unsetDefaultColor();
+        }
     }
 
     /** The real 3D entity draw: same pose convention as every other 3D
@@ -899,6 +1116,14 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
         Vector3f center = bounds.center();
         pose.translate(-center.x(), -center.y(), -center.z());
         MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
+        // Self-lighting renderers ignore the dispatcher's packed-light param
+        // and sample the world at the parked position instead (vanilla
+        // PaintingRenderer is the known case) — a night scene painted the
+        // preview black (2026-11-27 L4). The wrapper forces the light-map
+        // coordinate back to full bright on every vertex; renderers that
+        // already use the param emit exactly the same value, so nothing
+        // else changes visually.
+        MultiBufferSource fullbrightSource = fullbrightView(bufferSource);
         PoseStack modelViewStack = RenderSystem.getModelViewStack();
         modelViewStack.pushPose();
         modelViewStack.mulPoseMatrix(pose.last().pose());
@@ -906,7 +1131,7 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
         PoseStack renderStack = REUSABLE_POSE_STACK;
         renderStack.setIdentity();
         try {
-            renderPreviewEntity(entity, renderStack, bufferSource);
+            renderPreviewEntity(entity, renderStack, fullbrightSource);
             bufferSource.endBatch();
             return true;
         } catch (Throwable t) {
@@ -1333,29 +1558,107 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
         }
     }
 
-    /** Armor preview on the shared armor stand: equip the piece (its
-     *  {@code ArmorItem} slot), fit the stand AABB, draw, and degrade to the
-     *  flat icon. GUI never draws the worn model — it lives in the humanoid
-     *  armor layers, which the stand's renderer carries; pieces whose mod
-     *  registers no armor-stand layer render nothing and degrade visually.
-     *  Animal armor (wolf/horse) uses its own renderer and is not covered. */
-    private static void renderArmorStandPreview(PoseStack pose, ItemStack stack, LivingEntity player,
-                                                int cx, int cy, Quat rotation, float scale) {
-        Entity entity = entityPreviewInstance(EntityType.ARMOR_STAND, player.level);
-        if (entity instanceof ArmorStand stand) {
-            // The stand instance is cached and shared across inspections:
-            // wipe every equipment slot first, or the previously inspected
-            // pieces keep rendering alongside the new one.
-            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
-                stand.setItemSlot(clearSlot, ItemStack.EMPTY);
-            }
-            stand.setItemSlot(((ArmorItem) stack.getItem()).getSlot(), stack);
-            ModelBounds bounds = entityAabbBounds(stand);
-            if (bounds != NO_BOUNDS && renderEntityPreview(pose, stand, bounds, cx, cy, rotation, scale)) {
+    /** Armor preview on the shared preview player: equip the piece (its
+     *  {@code ArmorItem} slot) and render the player wearing it — the worn
+     *  look on the viewer's own skin (2026-11-27: replaced the retired
+     *  invisible armor stand; armor layers registered on the player
+     *  renderer, the common shape for modded armors, now come along).
+     *  Degrades to the flat icon when the carrier or the install fails.
+     *  Animal armor (wolf/horse) is not an {@code ArmorItem} and stays
+     *  uncovered. */
+    private static void renderArmorPlayerPreview(PoseStack pose, ItemStack stack, LivingEntity player,
+                                                 int cx, int cy, Quat rotation, float scale) {
+        LivingEntity carrier = armorPlayerInstance(player.level);
+        if (carrier != null && armorInstallOnPreview(carrier, stack)) {
+            ModelBounds bounds = armorPreviewBounds(stack, carrier);
+            if (bounds != NO_BOUNDS && renderEntityPreview(pose, carrier, bounds, cx, cy, rotation, scale)) {
                 return;
             }
         }
         renderItem2D(player, pose, stack, cx, cy, scale);
+    }
+
+    /** Cache key slot for the armor player carrier inside its own holder
+     *  (not {@link #ENTITY_PREVIEW_INSTANCES} — the animation tick must
+     *  never drive the carrier: it would strut in place behind armor). */
+    private static RemotePlayer armorPlayerCarrier;
+    private static Level armorPlayerCarrierLevel;
+
+    /** The shared preview player (viewer's own skin), parked at y=64 facing
+     *  the camera; rebuilt when the world changes. */
+    private static LivingEntity armorPlayerInstance(Level level) {
+        if (armorPlayerCarrier != null && armorPlayerCarrierLevel == level) {
+            return armorPlayerCarrier;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !(level instanceof ClientLevel clientLevel)) {
+            return null;
+        }
+        try {
+            RemotePlayer carrier = new PreviewPlayer(clientLevel, mc.player.getGameProfile());
+            carrier.setPos(0.0D, 64.0D, 0.0D);
+            carrier.setYRot(180.0F);
+            carrier.setXRot(0.0F);
+            armorPlayerCarrier = carrier;
+            armorPlayerCarrierLevel = level;
+            LOGGER.info("[csgobox] armor preview: player carrier ready");
+            return carrier;
+        } catch (Throwable t) {
+            LOGGER.warn("Armor preview player creation failed", t);
+            return null;
+        }
+    }
+
+    /** RemotePlayer subclass so modded player layers run untouched; the
+     *  name plate is suppressed at the entity level. */
+    private static final class PreviewPlayer extends RemotePlayer {
+        private PreviewPlayer(ClientLevel level, GameProfile profile) {
+            super(level, profile);
+        }
+
+        @Override
+        public boolean shouldShowName() {
+            return false;
+        }
+    }
+
+    /** Equips {@code stack} into its {@code ArmorItem} slot on the shared
+     *  carrier: every equipment slot is wiped first (the carrier is shared
+     *  across inspections — stale pieces must not linger). */
+    private static boolean armorInstallOnPreview(LivingEntity carrier, ItemStack stack) {
+        try {
+            EquipmentSlot slot = ((ArmorItem) stack.getItem()).getSlot();
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            carrier.setItemSlot(slot, stack);
+            return true;
+        } catch (Throwable t) {
+            LOGGER.warn("Armor preview install failed for {}",
+                    ForgeRegistries.ITEMS.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
+    /** Bounds of an armor piece worn by the shared preview player, cached
+     *  per item id (the carrier is constant but its worn model varies per
+     *  piece). The carrier must already be equipped when probing. */
+    private static final java.util.Map<String, Object> ARMOR_PROBE_BOUNDS = new java.util.HashMap<>();
+
+    private static ModelBounds armorPreviewBounds(ItemStack stack, Entity carrier) {
+        String cacheKey = ForgeRegistries.ITEMS.getKey(stack.getItem()).toString();
+        Object cached = ARMOR_PROBE_BOUNDS.get(cacheKey);
+        if (cached instanceof ModelBounds bounds) {
+            return bounds;
+        }
+        ModelBounds bounds = probeEntityBounds(carrier);
+        if (bounds == NO_BOUNDS) {
+            LOGGER.info("[csgobox] armor preview: {} probe empty; staying on the flat icon", cacheKey);
+        } else {
+            LOGGER.info("[csgobox] armor preview: {} span={} (player-carrier fit)", cacheKey, bounds.span());
+        }
+        ARMOR_PROBE_BOUNDS.put(cacheKey, bounds);
+        return bounds;
     }
 
     /** The dispatcher's private shadow switch ({@code shouldRenderShadow}),
@@ -1402,5 +1705,509 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
                 }
             }
         }
+    }
+
+    // ===================== TACZ bedrock preview (zero compile refs) =====================
+
+    /** TACZ item namespace — the namespace check alone proves the mod is
+     *  loaded (same gate style as the SBW previews); the client classes
+     *  below resolve only after the gate, so nothing TACZ is ever touched
+     *  without the mod. */
+    private static final String TACZ_MOD_ID = "tacz";
+
+    private static final Class<?> TACZ_TIMELESS_API = resolveTaczClass("com.tacz.guns.api.TimelessAPI");
+    private static final Class<?> TACZ_GUN_API = resolveTaczClass("com.tacz.guns.api.item.IGun");
+    private static final Class<?> TACZ_AMMO_API = resolveTaczClass("com.tacz.guns.api.item.IAmmo");
+    private static final Class<?> TACZ_ATTACHMENT_API = resolveTaczClass("com.tacz.guns.api.item.IAttachment");
+    private static final Class<?> TACZ_ANIMATED_MODEL =
+            resolveTaczClass("com.tacz.guns.client.model.BedrockAnimatedModel");
+    private static final Class<?> TACZ_CUBE_BOX =
+            resolveTaczClass("com.tacz.guns.client.model.bedrock.BedrockCubeBox");
+    private static final Class<?> TACZ_CUBE_PER_FACE =
+            resolveTaczClass("com.tacz.guns.client.model.bedrock.BedrockCubePerFace");
+
+    private static Class<?> resolveTaczClass(String name) {
+        try {
+            return Class.forName(name);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** Reflection accessor caches (all members are public on TACZ 1.1.4;
+     *  javap-verified 2026-11-27). */
+    private static final java.util.Map<String, Field> TACZ_FIELDS = new java.util.HashMap<>();
+    private static final java.util.Map<String, Method> TACZ_METHODS = new java.util.HashMap<>();
+
+    private static Field taczField(Class<?> owner, String name) {
+        String key = owner.getName() + '#' + name;
+        Field cached = TACZ_FIELDS.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            Field field = owner.getField(name);
+            field.setAccessible(true);
+            TACZ_FIELDS.put(key, field);
+            return field;
+        } catch (Throwable t) {
+            TACZ_FIELDS.put(key, null);
+            return null;
+        }
+    }
+
+    private static Method taczMethod(Class<?> owner, String name, Class<?>... params) {
+        String key = owner.getName() + '#' + name + Arrays.toString(params);
+        Method cached = TACZ_METHODS.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            Method method = owner.getMethod(name, params);
+            method.setAccessible(true);
+            TACZ_METHODS.put(key, method);
+            return method;
+        } catch (Throwable t) {
+            TACZ_METHODS.put(key, null);
+            return null;
+        }
+    }
+
+    private static float floatField(Object obj, String name) {
+        Field field = obj == null ? null : taczField(obj.getClass(), name);
+        if (field == null) {
+            return 0.0F;
+        }
+        try {
+            return field.getFloat(obj);
+        } catch (Throwable t) {
+            return 0.0F;
+        }
+    }
+
+    private static boolean boolField(Object obj, String name) {
+        Field field = obj == null ? null : taczField(obj.getClass(), name);
+        if (field == null) {
+            return false;
+        }
+        try {
+            return field.getBoolean(obj);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T objectField(Object obj, String name) {
+        Field field = obj == null ? null : taczField(obj.getClass(), name);
+        if (field == null) {
+            return null;
+        }
+        try {
+            return (T) field.get(obj);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Fallback for TACZ stacks whose pack ships no bedrock model/uv texture
+     *  (default-pack extended magazines are slot-only): draw the inventory
+     *  icon the way TACZ's own renderer does, so a 3D preview is never blank.
+     *  One INFO line per stack kind/id keeps the diagnosis visible without
+     *  spamming the frame loop. */
+    private static final java.util.Set<String> TACZ_FLAT_ICON_LOGGED = new java.util.HashSet<>();
+
+    private static void drawTaczFlatIcon(LivingEntity player, PoseStack pose, ItemStack item,
+                                         int cx, int cy, float scale, String kind, Object id) {
+        if (TACZ_FLAT_ICON_LOGGED.add(kind + ":" + id)) {
+            LOGGER.info("[csgobox] TACZ {} '{}' ships no bedrock model; preview uses the slot icon",
+                    kind, id);
+        }
+        renderItem2D(player, pose, item, cx, cy, scale);
+    }
+
+    /** The 3D pass for TACZ items. Returns true when the item is a TACZ
+     *  gun/ammo/attachment and the preview handled it (possibly drawing
+     *  nothing while the gun pack content is still loading — the generic
+     *  path would paint the missing-texture checkerboard); false falls
+     *  through to the vanilla flow (non-gun TACZ items like workbenches
+     *  render there). */
+    static boolean renderTaczPreview(PoseStack pose, ItemStack item, LivingEntity player,
+                                     int cx, int cy, Quat rotation, float scale) {
+        if (TACZ_TIMELESS_API == null
+                || !TACZ_MOD_ID.equals(item.getItem().getRegistryName().getNamespace())) {
+            return false;
+        }
+        try {
+            if (TACZ_GUN_API != null && TACZ_GUN_API.isInstance(item.getItem())) {
+                Object gunApi = taczMethod(TACZ_GUN_API, "getIGunOrNull", ItemStack.class)
+                        .invoke(null, item);
+                Object gunId = gunApi == null ? null
+                        : taczMethod(TACZ_GUN_API, "getGunId", ItemStack.class).invoke(gunApi, item);
+                if (gunId == null) {
+                    return true;
+                }
+                java.util.Optional<?> index = (java.util.Optional<?>) taczMethod(
+                        TACZ_TIMELESS_API, "getClientGunIndex", ResourceLocation.class).invoke(null, gunId);
+                if (index.isEmpty()) {
+                    return true;
+                }
+                Object display = taczMethod(index.get().getClass(), "getDefaultDisplay").invoke(index.get());
+                Object model = display == null ? null
+                        : taczMethod(display.getClass(), "getGunModel").invoke(display);
+                Object texture = display == null ? null
+                        : taczMethod(display.getClass(), "getModelTexture").invoke(display);
+                if (model == null || texture == null) {
+                    return true;
+                }
+                renderTaczBedrockModel3D(pose, item, cx, cy, rotation, scale, model,
+                        (ResourceLocation) texture,
+                        (List<Object>) taczMethod(model.getClass(), "getFixedOriginPath").invoke(model),
+                        true);
+                return true;
+            }
+            Object api;
+            Object id;
+            if (TACZ_AMMO_API != null && TACZ_AMMO_API.isInstance(item.getItem())) {
+                api = taczMethod(TACZ_AMMO_API, "getIAmmoOrNull", ItemStack.class).invoke(null, item);
+                id = api == null ? null
+                        : taczMethod(TACZ_AMMO_API, "getAmmoId", ItemStack.class).invoke(api, item);
+                if (id == null) {
+                    return true;
+                }
+                java.util.Optional<?> index = (java.util.Optional<?>) taczMethod(
+                        TACZ_TIMELESS_API, "getClientAmmoIndex", ResourceLocation.class).invoke(null, id);
+                if (index.isEmpty()) {
+                    return true;
+                }
+                Object model = taczMethod(index.get().getClass(), "getAmmoModel").invoke(index.get());
+                Object texture = taczMethod(index.get().getClass(), "getModelTextureLocation").invoke(index.get());
+                if (model == null || texture == null) {
+                    // No bedrock model in the pack: TACZ's own renderer falls
+                    // back to the flat slot icon (it does so for ammo even in
+                    // GUI). Draw the same icon instead of a blank preview.
+                    drawTaczFlatIcon(player, pose, item, cx, cy, scale, "ammo", id);
+                    return true;
+                }
+                renderTaczBedrockModel3D(pose, item, cx, cy, rotation, scale, model,
+                        (ResourceLocation) texture,
+                        (List<Object>) taczMethod(model.getClass(), "getFixedOriginPath").invoke(model),
+                        false);
+                return true;
+            }
+            if (TACZ_ATTACHMENT_API != null && TACZ_ATTACHMENT_API.isInstance(item.getItem())) {
+                api = taczMethod(TACZ_ATTACHMENT_API, "getIAttachmentOrNull", ItemStack.class).invoke(null, item);
+                id = api == null ? null
+                        : taczMethod(TACZ_ATTACHMENT_API, "getAttachmentId", ItemStack.class).invoke(api, item);
+                if (id == null) {
+                    return true;
+                }
+                java.util.Optional<?> index = (java.util.Optional<?>) taczMethod(
+                        TACZ_TIMELESS_API, "getClientAttachmentIndex", ResourceLocation.class).invoke(null, id);
+                if (index.isEmpty()) {
+                    return true;
+                }
+                Object model = taczMethod(index.get().getClass(), "getAttachmentModel").invoke(index.get());
+                Object texture = taczMethod(index.get().getClass(), "getModelTexture").invoke(index.get());
+                if (model == null || texture == null) {
+                    // Attachments may ship only a slot texture (default-pack
+                    // extended magazines have no bedrock model at all).
+                    // TACZ's own renderer draws a flat slot quad for those;
+                    // draw the same icon so the preview is not blank.
+                    drawTaczFlatIcon(player, pose, item, cx, cy, scale, "attachment", id);
+                    return true;
+                }
+                // Attachment models define no positioning node (null path —
+                // same as TACZ's own renderer guard): raw authored pose.
+                renderTaczBedrockModel3D(pose, item, cx, cy, rotation, scale, model,
+                        (ResourceLocation) texture, null, false);
+                return true;
+            }
+        } catch (Throwable t) {
+            LOGGER.warn("TACZ preview render failed; falling through to the generic path", t);
+        }
+        return false;
+    }
+
+    /** Shared 3D body for every TACZ bedrock model (1.20.1-era strategy
+     *  port, reflection edition): walk-based auto-fit with staging-bone
+     *  pruning, the FIXED positioning-node rotation walk, envelope-centre
+     *  pivoting and the mirror-conjugated drag. */
+    private static void renderTaczBedrockModel3D(PoseStack pose, ItemStack item, int cx, int cy,
+                                                 Quat rotation, float scale, Object model,
+                                                 ResourceLocation texture, List<Object> fixedOriginPath,
+                                                 boolean gunOverload) {
+        if (TACZ_ANIMATED_MODEL != null && TACZ_ANIMATED_MODEL.isInstance(model)) {
+            try {
+                taczMethod(model.getClass(), "cleanAnimationTransform").invoke(model);
+            } catch (Throwable ignored) {
+            }
+        }
+        ModelBounds bounds = bedrockBoundsReflect(model);
+        float fitScale = fitScaleFor(bounds.span(), scale);
+        pose.pushPose();
+        pose.translate(cx + 8.0F * scale, cy + 8.0F * scale, 100.0F);
+        pose.scale(1.0F, -1.0F, 1.0F);
+        // Mirror-conjugated drag to pair with the cancelling flip below
+        // (same convention as the 1.20.1 strategy — 2026-11-21 grip-up report).
+        float qx = rotation.x(), qy = rotation.y(), qz = rotation.z(), qw = rotation.w();
+        float qlen = (float) Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+        if (qlen > 1.0E-6F) {
+            qx /= qlen; qy /= qlen; qz /= qlen; qw /= qlen;
+        }
+        pose.mulPose(new Quaternion(-qx, qy, -qz, qw));
+        // Cancel the GUI y-flip: TACZ's bedrock content arrives unflipped and
+        // the outer flip alone rendered the vertical mirror of the item-frame
+        // pose (grip up).
+        pose.scale(1.0F, -1.0F, 1.0F);
+        applyOriginPathRotation(pose, fixedOriginPath);
+        pose.scale(16.0F * fitScale, 16.0F * fitScale, 16.0F * fitScale);
+        Vector3f center = bounds.center();
+        pose.translate(-center.x(), -center.y(), -center.z());
+        Lighting.setupForEntityInInventory();
+        PoseStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushPose();
+        modelViewStack.mulPoseMatrix(pose.last().pose());
+        RenderSystem.applyModelViewMatrix();
+        PoseStack renderStack = REUSABLE_POSE_STACK;
+        renderStack.setIdentity();
+        // Hide the pruned staging bones around the draw (parked belt-link
+        // copies would float mid-air beside the fitted gun).
+        List<Object> staging = bedrockStagingReflect(model);
+        boolean[] savedVisibility = null;
+        if (!staging.isEmpty()) {
+            savedVisibility = new boolean[staging.size()];
+            for (int i = 0; i < staging.size(); i++) {
+                savedVisibility[i] = boolField(staging.get(i), "visible");
+                try {
+                    taczField(staging.get(i).getClass(), "visible").set(staging.get(i), false);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        RenderType renderType = RenderType.entityCutout(texture);
+        try {
+            if (gunOverload) {
+                taczMethod(model.getClass(), "render", PoseStack.class, ItemStack.class,
+                        ItemTransforms.TransformType.class, RenderType.class, int.class, int.class)
+                        .invoke(model, renderStack, item, ItemTransforms.TransformType.GUI,
+                                renderType, 0xF000F0, OverlayTexture.NO_OVERLAY);
+            } else {
+                taczMethod(model.getClass(), "render", PoseStack.class,
+                        ItemTransforms.TransformType.class, RenderType.class, int.class, int.class)
+                        .invoke(model, renderStack, ItemTransforms.TransformType.GUI,
+                                renderType, 0xF000F0, OverlayTexture.NO_OVERLAY);
+            }
+            if (TACZ_ANIMATED_MODEL != null && TACZ_ANIMATED_MODEL.isInstance(model)) {
+                try {
+                    taczMethod(model.getClass(), "cleanAnimationTransform").invoke(model);
+                } catch (Throwable ignored) {
+                }
+            }
+            Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
+        } catch (Throwable t) {
+            LOGGER.warn("TACZ bedrock model render failed in 3D preview", t);
+        } finally {
+            if (savedVisibility != null) {
+                for (int i = 0; i < staging.size(); i++) {
+                    try {
+                        taczField(staging.get(i).getClass(), "visible").set(staging.get(i), savedVisibility[i]);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            modelViewStack.popPose();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.enableDepthTest();
+            pose.popPose();
+        }
+    }
+
+    private static void applyOriginPathRotation(PoseStack pose, List<Object> originPath) {
+        if (originPath == null) {
+            return;
+        }
+        for (int i = originPath.size() - 1; i >= 0; i--) {
+            Object bone = originPath.get(i);
+            pose.mulPose(Vector3f.XN.rotation(floatField(bone, "xRot")));
+            pose.mulPose(Vector3f.YN.rotation(floatField(bone, "yRot")));
+            pose.mulPose(Vector3f.ZN.rotation(floatField(bone, "zRot")));
+        }
+    }
+
+    /** Parent→child transformed-pivot distance above which a bone subtree is
+     *  excluded from the envelope (staging copies parked far off the model;
+     *  same constant as the 1.20.1 walk). */
+    private static final float STAGING_BONE_STEP = 4.0F;
+
+    private static final java.util.Map<Object, ModelBounds> TACZ_MODEL_BOUNDS = new java.util.HashMap<>();
+    private static final java.util.Map<Object, List<Object>> TACZ_MODEL_STAGING = new java.util.HashMap<>();
+
+    /** Centre + span of a TACZ bedrock model's default-pose bounding box
+     *  (block units), walked once per model via the bone index with base
+     *  bone rotations. Cache keyed by the model singleton itself. */
+    private static ModelBounds bedrockBoundsReflect(Object model) {
+        Object cached = TACZ_MODEL_BOUNDS.get(model);
+        if (cached instanceof ModelBounds bounds) {
+            return bounds;
+        }
+        float[] min = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE};
+        float[] max = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        List<Object> staging = null;
+        try {
+            java.util.Map<String, Object> indexBones =
+                    (java.util.Map<String, Object>) taczMethod(model.getClass(), "getIndexBones").invoke(model);
+            if (indexBones != null) {
+                for (java.util.Map.Entry<String, Object> bone : indexBones.entrySet()) {
+                    String parent = (String) taczMethod(bone.getValue().getClass(), "getParent")
+                            .invoke(bone.getValue());
+                    if (parent != null && indexBones.containsKey(parent)) {
+                        continue; // reached through its parent
+                    }
+                    Object part = taczMethod(model.getClass(), "getNode", String.class)
+                            .invoke(model, bone.getKey());
+                    if (part != null) {
+                        staging = collectPartBoundsReflect(part, new PoseStack(), new Vector3f(0.0F, 0.0F, 0.0F),
+                                min, max, staging);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            LOGGER.warn("TACZ bedrock model walk failed for {}", model.getClass().getSimpleName(), t);
+        }
+        ModelBounds bounds;
+        if (min[0] == Float.MAX_VALUE) {
+            bounds = NO_BOUNDS;
+        } else {
+            bounds = new ModelBounds(
+                    new Vector3f((min[0] + max[0]) / 2.0F, (min[1] + max[1]) / 2.0F, (min[2] + max[2]) / 2.0F),
+                    Math.max(max[0] - min[0], Math.max(max[1] - min[1], max[2] - min[2])));
+        }
+        TACZ_MODEL_BOUNDS.put(model, bounds);
+        TACZ_MODEL_STAGING.put(model, staging == null ? java.util.List.of() : staging);
+        return bounds;
+    }
+
+    private static List<Object> bedrockStagingReflect(Object model) {
+        List<Object> staging = TACZ_MODEL_STAGING.get(model);
+        return staging == null ? java.util.List.of() : staging;
+    }
+
+    /** Accumulates {@code part}'s default-pose envelope (PoseStack-era walk:
+     *  the 1.18.2 Matrix4f has no per-axis rotate, so the recursion carries a
+     *  PoseStack and mirrors BedrockPart.translateAndRotateAndScale with the
+     *  animation state cleared); prunes staging subtrees instead of
+     *  measuring them. {@code parentPivot} is the caller's transformed pivot
+     *  (block units, walk space). */
+    private static List<Object> collectPartBoundsReflect(Object part, PoseStack walk, Vector3f parentPivot,
+                                                         float[] min, float[] max,
+                                                         List<Object> staging) {
+        if (!boolField(part, "visible")) {
+            return staging;
+        }
+        walk.pushPose();
+        walk.translate(floatField(part, "offsetX") + floatField(part, "x") / 16.0F,
+                floatField(part, "offsetY") + floatField(part, "y") / 16.0F,
+                floatField(part, "offsetZ") + floatField(part, "z") / 16.0F);
+        float zRot = floatField(part, "zRot");
+        float yRot = floatField(part, "yRot");
+        float xRot = floatField(part, "xRot");
+        if (zRot != 0.0F) {
+            walk.mulPose(Vector3f.ZP.rotation(zRot));
+        }
+        if (yRot != 0.0F) {
+            walk.mulPose(Vector3f.YP.rotation(yRot));
+        }
+        if (xRot != 0.0F) {
+            walk.mulPose(Vector3f.XP.rotation(xRot));
+        }
+        Quaternion addQuat = objectField(part, "additionalQuaternion");
+        if (addQuat != null && (addQuat.r() != 1.0F || addQuat.i() != 0.0F
+                || addQuat.j() != 0.0F || addQuat.k() != 0.0F)) {
+            walk.mulPose(addQuat);
+        }
+        walk.scale(floatField(part, "xScale"), floatField(part, "yScale"), floatField(part, "zScale"));
+        Vector3f pivot = new Vector3f(0.0F, 0.0F, 0.0F);
+        transformPoint(walk.last().pose(), pivot);
+        float dx = pivot.x() - parentPivot.x();
+        float dy = pivot.y() - parentPivot.y();
+        float dz = pivot.z() - parentPivot.z();
+        if ((float) Math.sqrt(dx * dx + dy * dy + dz * dz) > STAGING_BONE_STEP) {
+            staging = addStagingSubtreeReflect(part, staging);
+            walk.popPose();
+            return staging;
+        }
+        List<Object> cubes = objectField(part, "cubes");
+        if (cubes != null) {
+            Matrix4f poseMatrix = walk.last().pose();
+            for (Object cube : cubes) {
+                addBoxCornersReflect(poseMatrix,
+                        floatField(cube, "minX") / 16.0F, floatField(cube, "minY") / 16.0F,
+                        floatField(cube, "minZ") / 16.0F,
+                        floatField(cube, "maxX") / 16.0F, floatField(cube, "maxY") / 16.0F,
+                        floatField(cube, "maxZ") / 16.0F, min, max);
+            }
+        }
+        List<Object> children = objectField(part, "children");
+        if (children != null) {
+            for (Object child : children) {
+                staging = collectPartBoundsReflect(child, walk, pivot, min, max, staging);
+            }
+        }
+        walk.popPose();
+        return staging;
+    }
+
+    private static List<Object> addStagingSubtreeReflect(Object root, List<Object> out) {
+        if (out == null) {
+            out = new java.util.ArrayList<>();
+        }
+        out.add(root);
+        List<Object> children = objectField(root, "children");
+        if (children != null) {
+            for (Object child : children) {
+                addStagingSubtreeReflect(child, out);
+            }
+        }
+        return out;
+    }
+
+    private static void addBoxCornersReflect(Matrix4f m, float mnX, float mnY, float mnZ,
+                                             float mxX, float mxY, float mxZ,
+                                             float[] min, float[] max) {
+        Vector3f v = new Vector3f(0.0F, 0.0F, 0.0F);
+        v.set(mnX, mnY, mnZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+        v.set(mnX, mnY, mxZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+        v.set(mnX, mxY, mnZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+        v.set(mnX, mxY, mxZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+        v.set(mxX, mnY, mnZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+        v.set(mxX, mnY, mxZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+        v.set(mxX, mxY, mnZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+        v.set(mxX, mxY, mxZ);
+        transformPoint(m, v);
+        accumulateCorner(v, min, max);
+    }
+
+    private static void accumulateCorner(Vector3f v, float[] min, float[] max) {
+        min[0] = Math.min(min[0], v.x());
+        min[1] = Math.min(min[1], v.y());
+        min[2] = Math.min(min[2], v.z());
+        max[0] = Math.max(max[0], v.x());
+        max[1] = Math.max(max[1], v.y());
+        max[2] = Math.max(max[2], v.z());
     }
 }

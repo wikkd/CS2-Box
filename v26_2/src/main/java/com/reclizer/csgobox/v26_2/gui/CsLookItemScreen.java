@@ -7,6 +7,7 @@ import com.reclizer.csgobox.utils.ColorTools;
 import com.reclizer.csgobox.utils.Easing;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.v26_2.utils.AnimRenderOps;
+import com.reclizer.csgobox.v26_2.utils.DiscInspect;
 import com.reclizer.csgobox.v26_2.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -353,7 +354,7 @@ public class CsLookItemScreen extends Screen {
             // Inspect (index 0) is the single inspect entry: always on as the
             // default mode (own 3D drag preview); its underline turns green
             // while the mob-animation inspect mode is active.
-            boolean specialInspect = this.mobAnimMode;
+            boolean specialInspect = this.mobAnimMode || DiscInspect.isPlaying();
             boolean active = i == 0 || (i == 1 && this.showInfoPanel);
             int outer = 0xFF2B2B31;
             int inner = active ? 0xFF33333B : 0xFF232328;
@@ -574,6 +575,14 @@ public class CsLookItemScreen extends Screen {
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), inspectX, inspectY, infoSize, infoSize)) {
+            // Records (and inspect-audio SPI/declaration items) have no
+            // special inspect mode of their own: the inspect button doubles
+            // as the music switch (play/stop), checked before every other
+            // branch below.
+            if (DiscInspect.isAudioItem(this.openItem)) {
+                DiscInspect.toggle(this.openItem);
+                return true;
+            }
             if (AnimRenderOps.hasPreviewMobInstance()) {
                 this.mobAnimMode = !this.mobAnimMode;
             }
@@ -794,6 +803,7 @@ public class CsLookItemScreen extends Screen {
         // setScreen() -> Screen.removed(), which would otherwise leave the HUD
         // hidden permanently.
         HudVisibility.show();
+        DiscInspect.stop();
         if (this.sceneryRig != null) {
             // Hand the render camera back to the player and drop the rig.
             if (this.minecraft != null && this.minecraft.getCameraEntity() == this.sceneryRig) {
