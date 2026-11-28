@@ -34,6 +34,9 @@
 | `2026-09-13-随机抽奖算法审查与修复报告.md` | `docs/tech-analysis/` | 2026-10-30 | 抽奖/保底算法审查修复报告（修复已并入 OddsCalculator / PityTracker） |
 | `优化与死代码审计-2026-08-13.md` | `docs/tech-analysis/` | 2026-10-30 | 体积/内存优化审计与死代码扫描报告 |
 | `EMI与信息显示模组调研.md` | `docs/tech-analysis/` | 2026-10-30 | EMI 与信息显示模组生态调研（现接入现状见 AGENTS.md 差异矩阵） |
+| `player-changelogs/`（6 个文件） | `docs/` | 2026-11-29 | 2.0.3 及更早的玩家向更新说明 + 2.0.4 早期草稿（`CHANGELOG-2.0.4-player-draft.md`）；现行玩家说明 = `docs/PLAYER-CHANGELOG-2.0.4.md` |
+| `DESIGN-jade-wthit-integration.md` | `docs/` | 2026-11-29 | Jade/WTHIT 集成设计（已全平台落地，README 索引行同步移除） |
+| `reports/`（2 个文件） | `docs/reports/` | 2026-11-29 | 文档体系总结报告 docx + box-editor 审计 html（历史产物） |
 
 
 ## 归档子目录

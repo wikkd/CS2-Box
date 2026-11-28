@@ -11,7 +11,10 @@
     },
     "type": {
       "type": "string",
-      "enum": ["csbox", "terminal"],
+      "enum": [
+        "csbox",
+        "terminal"
+      ],
       "description": "csbox = regular crate (default), terminal = terminal machine. Terminals must NOT declare a key field."
     },
     "key": {
@@ -28,15 +31,25 @@
       "type": "array",
       "minItems": 5,
       "maxItems": 5,
-      "items": { "type": "integer", "minimum": 0, "maximum": 10000 },
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000
+      },
       "description": "Five grade weights ordered grade1(common)..grade5(rare). An explicit 0 keeps that tier out of the roll; absent slots use the default weight; negative values fall back to the default with an error; >10000 clamps."
     },
     "entity": {
       "type": "array",
       "items": {
         "oneOf": [
-          { "type": "string" },
-          { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+          {
+            "type": "string"
+          },
+          {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          }
         ]
       },
       "description": "Entity ids that drop this box, or alternating id/rate pairs."
@@ -48,13 +61,22 @@
     },
     "requires": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "v2.0.1: list of mod ids that must be loaded; the box is skipped with an error when any is missing."
     },
     "icon": {
       "oneOf": [
-        { "type": "string", "description": "Item-model id (26.x renders directly; other versions warn)" },
-        { "type": "integer", "minimum": 0, "description": "CustomModelData value (pair with a resource pack)" }
+        {
+          "type": "string",
+          "description": "Item-model id (26.x renders directly; other versions warn)"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "description": "CustomModelData value (pair with a resource pack)"
+        }
       ],
       "description": "v2.0.1: per-box icon override."
     },
@@ -115,35 +137,117 @@
           "description": "v2.x: also force the target grade on the player's first-ever open of this box (never-opened players count; in-memory, resets on restart)."
         }
       },
-      "required": ["grade", "every"],
+      "required": [
+        "grade",
+        "every"
+      ],
       "additionalProperties": false,
       "description": "v2.0.1: pity (保底) policy. Invalid grade ids or every < 2 degrade to no pity (schema validator reports the mistake)."
     },
-    "grade1": { "$ref": "#/$defs/grade" },
-    "grade2": { "$ref": "#/$defs/grade" },
-    "grade3": { "$ref": "#/$defs/grade" },
-    "grade4": { "$ref": "#/$defs/grade" },
-    "grade5": { "$ref": "#/$defs/grade" },
+    "grade1": {
+      "$ref": "#/$defs/grade"
+    },
+    "grade2": {
+      "$ref": "#/$defs/grade"
+    },
+    "grade3": {
+      "$ref": "#/$defs/grade"
+    },
+    "grade4": {
+      "$ref": "#/$defs/grade"
+    },
+    "grade5": {
+      "$ref": "#/$defs/grade"
+    },
     "sound": {
       "type": "string",
       "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
       "description": "v2.x: custom open sound event id (e.g. minecraft:block.note_block.pling) played instead of the default open sound; unknown ids fall back to the default at play time."
     },
-    "hide_odds": { "type": "boolean", "default": false, "description": "v2.x: hide all probability lines (tooltips/JEI/REI/EMI) — mystery box." },
-    "allow_bulk": { "type": "boolean", "default": true, "description": "v2.x: false disables Shift+right-click bulk opening for this box." },
-    "keys": { "type": "array", "items": { "type": "string" }, "description": "v2.x: additional accepted key item ids (any-of together with 'key'). Max 8." },
-    "wear": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "v2.x: [min, max] wear fraction for damageable items (default [0,1])." },
-    "bonus": { "type": "object", "properties": { "chance": { "type": "number", "minimum": 0, "maximum": 1 }, "mode": { "type": "string", "enum": ["double", "box"] } }, "description": "v2.x: chance-gated extra grant on single opens — duplicate the winner or an extra box of the same id." },
-    "announce_above": { "type": "string", "description": "v2.x: tier id or 1-based level; opens at/above it are broadcast server-wide." },
-    "available_from": { "type": "string", "description": "v2.x: ISO-8601 date-time; opens before it are rejected." },
-    "available_until": { "type": "string", "description": "v2.x: ISO-8601 date-time; opens after it are rejected." },
-    "open_cost": { "type": "integer", "minimum": 0, "default": 0, "description": "v2.x: Armory Points charged per open (creative exempt)." },
+    "hide_odds": {
+      "type": "boolean",
+      "default": false,
+      "description": "v2.x: hide all probability lines (tooltips/JEI/REI/EMI) — mystery box."
+    },
+    "allow_bulk": {
+      "type": "boolean",
+      "default": true,
+      "description": "v2.x: false disables Shift+right-click bulk opening for this box."
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "v2.x: additional accepted key item ids (any-of together with 'key'). Max 8."
+    },
+    "wear": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "description": "v2.x: [min, max] wear fraction for damageable items (default [0,1])."
+    },
+    "bonus": {
+      "type": "object",
+      "properties": {
+        "chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "double",
+            "box"
+          ]
+        }
+      },
+      "description": "v2.x: chance-gated extra grant on single opens — duplicate the winner or an extra box of the same id."
+    },
+    "announce_above": {
+      "type": "string",
+      "description": "v2.x: tier id or 1-based level; opens at/above it are broadcast server-wide."
+    },
+    "available_from": {
+      "type": "string",
+      "description": "v2.x: ISO-8601 date-time; opens before it are rejected."
+    },
+    "available_until": {
+      "type": "string",
+      "description": "v2.x: ISO-8601 date-time; opens after it are rejected."
+    },
+    "open_cost": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "v2.x: Armory Points charged per open (creative exempt)."
+    },
     "negotiation": {
       "type": "object",
       "properties": {
-        "rounds": { "type": "integer", "minimum": 1, "maximum": 5, "description": "v2.x: terminal negotiation rounds (1..5, default 5)." },
-        "timeout_minutes": { "type": "integer", "minimum": 1, "description": "v2.x: negotiation countdown in minutes (default 180)." },
-        "price_bias": { "type": "number", "minimum": -0.9, "maximum": 9.0, "description": "v2.x: terminal offer price multiplier offset (0 = table price; -0.5 = half price; 1 = double)." }
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "v2.x: terminal negotiation rounds (1..5, default 5)."
+        },
+        "timeout_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "v2.x: negotiation countdown in minutes (default 180)."
+        },
+        "price_bias": {
+          "type": "number",
+          "minimum": -0.9,
+          "maximum": 9.0,
+          "description": "v2.x: terminal offer price multiplier offset (0 = table price; -0.5 = half price; 1 = double)."
+        }
       },
       "additionalProperties": false,
       "description": "v2.x: terminal negotiation tuning; absent = built-in defaults. Server-side only."
@@ -151,10 +255,21 @@
     "upgrade": {
       "type": "object",
       "properties": {
-        "target": { "type": "string", "description": "v2.x: box id this box upgrades into (must be a loaded definition at command time)." },
-        "consume": { "type": "integer", "minimum": 1, "default": 1, "description": "v2.x: copies of this box consumed per upgrade." }
+        "target": {
+          "type": "string",
+          "description": "v2.x: box id this box upgrades into (must be a loaded definition at command time)."
+        },
+        "consume": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1,
+          "description": "v2.x: copies of this box consumed per upgrade."
+        }
       },
-      "required": ["target", "consume"],
+      "required": [
+        "target",
+        "consume"
+      ],
       "additionalProperties": false,
       "description": "v2.x: enables /csbox upgrade with the held box (all players, no OP)."
     },
@@ -162,14 +277,18 @@
       "type": "array",
       "minItems": 1,
       "maxItems": 64,
-      "items": { "$ref": "#/$defs/tier" },
+      "items": {
+        "$ref": "#/$defs/tier"
+      },
       "description": "v2.x: custom tier list, LOWEST tier first (position 1 = most common). Replaces random/grade1..5 entirely when present (those keys are then ignored and reported); absent = the default 5 legacy tiers. Each tier: id (unique, referenced by pity.grade), optional name (defaults to id) and color (#RRGGBB, defaults to white), optional weight (default 1, 0 = tier never rolls), items."
     }
   },
   "$defs": {
     "grade": {
       "type": "array",
-      "items": { "$ref": "#/$defs/item" },
+      "items": {
+        "$ref": "#/$defs/item"
+      },
       "description": "Items in this grade tier (grade1 lowest rarity .. grade5 highest)."
     },
     "tier": {
@@ -198,7 +317,9 @@
         },
         "items": {
           "type": "array",
-          "items": { "$ref": "#/$defs/item" },
+          "items": {
+            "$ref": "#/$defs/item"
+          },
           "description": "Items in this tier. An empty tier falls back to lower tiers when rolled."
         },
         "stock": {
@@ -207,7 +328,10 @@
           "description": "v2.x: per-tier terminal stock (custom grades only); -1/absent = unlimited. In-memory, resets on restart."
         }
       },
-      "required": ["id", "items"],
+      "required": [
+        "id",
+        "items"
+      ],
       "additionalProperties": false
     },
     "item": {
@@ -228,8 +352,19 @@
         },
         "count": {
           "oneOf": [
-            { "type": "integer", "minimum": 1 },
-            { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } }
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           ],
           "description": "Item count, or [min,max] rolled at open time (v2.0.1)."
         },
@@ -241,15 +376,31 @@
         },
         "enchant": {
           "oneOf": [
-            { "type": "boolean" },
+            {
+              "type": "boolean"
+            },
             {
               "type": "object",
               "properties": {
-                "id": { "type": "string", "description": "Enchantment id, e.g. minecraft:sharpness" },
+                "id": {
+                  "type": "string",
+                  "description": "Enchantment id, e.g. minecraft:sharpness"
+                },
                 "level": {
                   "oneOf": [
-                    { "type": "integer", "minimum": 1 },
-                    { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } }
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
                   ],
                   "description": "Fixed level or [min,max] range."
                 }
@@ -261,7 +412,7 @@
         },
         "price": {
           "not": {},
-          "description": "REMOVED — do not use. Terminal prices are centrally managed in config/csbox/_prices.json (see prices.schema.json). A leftover price here is reported by the in-game validator; the item is treated as unpriced (terminal never sells it, recycler pays 0) until migrated."
+          "description": "REMOVED — do not use. Terminal prices are centrally managed in config/csbox/_prices.json (see prices.schema.json). A leftover price here is reported by the in-game validator and auto-migrated into the price table on the next load/reload; prices that cannot be migrated (invalid value, #tag / loot_table entry) leave the item unpriced, which rejects the whole box on load."
         },
         "components": {
           "type": "object",
@@ -269,9 +420,21 @@
         }
       },
       "oneOf": [
-        { "required": ["id"] },
-        { "required": ["tag"] },
-        { "required": ["loot_table"] }
+        {
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "tag"
+          ]
+        },
+        {
+          "required": [
+            "loot_table"
+          ]
+        }
       ]
     }
   },

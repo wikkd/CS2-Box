@@ -286,8 +286,7 @@ Crate data lives in `config/csbox/<boxId>.json` — **the file name is the box I
 |---|---|
 | [docs/PLAYER-INTRO.md](./docs/PLAYER-INTRO.md) | Player-facing introduction and gameplay guide |
 | [docs/PLAYER-CHANGELOG-2.0.4.md](./docs/PLAYER-CHANGELOG-2.0.4.md) | Player-facing 2.0.4 release notes |
-| [docs/PLAYER-CHANGELOG-2.0.3.md](./docs/PLAYER-CHANGELOG-2.0.3.md) | Player-facing 2.0.3 release notes |
-| [docs/PLAYER-CHANGELOG-2.0.2.md](./docs/PLAYER-CHANGELOG-2.0.2.md) | Player-facing 2.0.2 release notes |
+| [docs/archive/player-changelogs/](./docs/archive/player-changelogs/) | Player-facing release notes up to 2.0.3 (archived) |
 | [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md) | Full installation and first-run steps |
 | [docs/CONFIGURATION.md](./docs/CONFIGURATION.md) | TOML / JSON config reference (all v2.0.1 fields + [JSON Schema](./docs/box-schema/box.schema.json)) |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Eight-platform module topology, core abstractions, data flow, GUI rendering pipeline (legacy/decoupled eras), terminal subsystem and engineering gates |
@@ -306,7 +305,6 @@ Crate data lives in `config/csbox/<boxId>.json` — **the file name is the box I
 <details>
 <summary><strong>Design docs (RFCs / drafts)</strong></summary>
 
-- [docs/DESIGN-jade-wthit-integration.md](./docs/DESIGN-jade-wthit-integration.md) — Jade/WTHIT integration design (pending wiring)
 - [docs/DESIGN-rarity-mapping.md](./docs/DESIGN-rarity-mapping.md) — Rarity mapping protocol RFC (draft)
 - [docs/DESIGN-terminal-protocol.md](./docs/DESIGN-terminal-protocol.md) — Terminal negotiation generalization design (draft)
 

@@ -1,3 +1,5 @@
+> ⚠️ **已归档（历史快照 · 2026-11-29）**：原位于 `docs/DESIGN-jade-wthit-integration.md`，2026-11-29 文档整理时移入 `docs/archive/DESIGN-jade-wthit-integration.md`。本文档为当时状态的快照，**不再随项目更新**；权威信息以 `README.md` 与 `docs/` 为准。
+
 # 设计：Jade / WTHIT 开箱信息显示（P5 批次 B）
 
 > 状态：**设计定稿，待联网接线**。核心可查性已由 P1（物品 tooltip 概率行）承担；

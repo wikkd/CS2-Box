@@ -286,8 +286,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 |---|---|
 | [docs/PLAYER-INTRO.md](./docs/PLAYER-INTRO.md) | 面向玩家的模组介绍与玩法说明 |
 | [docs/PLAYER-CHANGELOG-2.0.4.md](./docs/PLAYER-CHANGELOG-2.0.4.md) | 玩家向 2.0.4 更新说明 |
-| [docs/PLAYER-CHANGELOG-2.0.3.md](./docs/PLAYER-CHANGELOG-2.0.3.md) | 玩家向 2.0.3 更新说明 |
-| [docs/PLAYER-CHANGELOG-2.0.2.md](./docs/PLAYER-CHANGELOG-2.0.2.md) | 玩家向 2.0.2 更新说明 |
+| [docs/archive/player-changelogs/](./docs/archive/player-changelogs/) | 2.0.3 及更早的玩家向更新说明（已归档） |
 | [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md) | 完整安装与首次运行步骤 |
 | [docs/CONFIGURATION.md](./docs/CONFIGURATION.md) | TOML / JSON 配置参考（v2.0.1 全字段 + [JSON Schema](./docs/box-schema/box.schema.json)） |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 八平台模块拓扑、核心抽象、数据流、GUI 渲染管线（legacy/decoupled 双 era）、终端机子系统与工程门禁 |
@@ -306,7 +305,6 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 <details>
 <summary><strong>设计文档（RFC / 草案）</strong></summary>
 
-- [docs/DESIGN-jade-wthit-integration.md](./docs/DESIGN-jade-wthit-integration.md) — Jade/WTHIT 信息显示集成设计（待联网接线）
 - [docs/DESIGN-rarity-mapping.md](./docs/DESIGN-rarity-mapping.md) — 稀有度映射协议 RFC（草案）
 - [docs/DESIGN-terminal-protocol.md](./docs/DESIGN-terminal-protocol.md) — 终端机谈判通用化设计（草案）
 

@@ -170,7 +170,7 @@
 > 全项目体检修复批次：批量开箱约束、拆解台大额产出两大功能性缺陷修复，**移除终端机补货设定**（`restock_minutes`，六平台同步），
 > 以及四项优化——同步包容量护栏、保底进度 UI 可见化、未知字段警告 + format_version、tooltip 缓存与行数上限，
 > 连同 2.0.1 之后堆积的 Unreleased 批次（村民动态定价、报价上限动态档位、Create 机械手官方 API 等）一并发行。
-> 玩家向更新说明见 `docs/PLAYER-CHANGELOG-2.0.2.md`。
+> 玩家向更新说明见 `docs/archive/player-changelogs/PLAYER-CHANGELOG-2.0.2.md`（已归档）。
 
 ### 移除（破坏性配置变更，六平台）
 
@@ -218,7 +218,7 @@
 > ④ **帮助与教程入口**——/csbox help 全员可用、可点击教程/配置目录链接、网页配置工具入口。六平台同步
 > （v1_21_1 / v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2 / forge_1_20_1）。
 >
-> 玩家向更新说明见 `docs/PLAYER-CHANGELOG-2.0.1.md`。
+> 玩家向更新说明见 `docs/archive/player-changelogs/PLAYER-CHANGELOG-2.0.1.md`（已归档）。
 
 > 抽奖算法收尾批次：显示层概率对齐档内权重、全零权重语义修正（拒开而非静默掉 1 档）、
 > 开箱保底（pity）机制。六平台同步。

@@ -1,3 +1,5 @@
+> ⚠️ **已归档（历史快照 · 2026-11-29）**：原位于 `docs/CHANGELOG-2.0.4-player.md`，2026-11-29 文档整理时移入 `docs/archive/player-changelogs/CHANGELOG-2.0.4-player-draft.md`。本文档为当时状态的快照，**不再随项目更新**；权威信息以 `README.md` 与 `docs/` 为准。
+
 # CS2-Box v2.0.4 更新日志
 
 发布日期：2026-11-08

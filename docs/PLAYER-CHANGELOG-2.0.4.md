@@ -68,4 +68,4 @@
 - 2.0.2 引入的开箱保底（pity）本版扩展出 `pity.first_open`（首开必出）。
 - 内部去重：Cloth Config 配置屏的八平台重复实现合并为一份共享实现（配置界面入口与读写行为不变，仍只存 TOML/JSON）。
 
-> 2.0.3 及更早的发布文件与说明见 [PLAYER-CHANGELOG-2.0.3.md](./PLAYER-CHANGELOG-2.0.3.md)。
+> 2.0.3 及更早的发布文件与说明见 [PLAYER-CHANGELOG-2.0.3.md](./archive/player-changelogs/PLAYER-CHANGELOG-2.0.3.md)（已归档）。
