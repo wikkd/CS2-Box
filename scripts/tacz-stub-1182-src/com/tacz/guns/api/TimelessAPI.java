@@ -1,9 +1,11 @@
 package com.tacz.guns.api;
 
+import com.tacz.guns.client.resource.GunDisplayInstance;
 import com.tacz.guns.resource.index.CommonAmmoIndex;
 import com.tacz.guns.resource.index.CommonAttachmentIndex;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +34,10 @@ public final class TimelessAPI {
 
     public static Set<Map.Entry<ResourceLocation, CommonAttachmentIndex>> getAllCommonAttachmentIndex() {
         return null;
+    }
+
+    public static Optional<GunDisplayInstance> getGunDisplay(ItemStack stack) {
+        return Optional.empty();
     }
 
     public static Optional<CommonGunIndex> getCommonGunIndex(ResourceLocation id) {

@@ -231,8 +231,13 @@ dependencies {
     compileOnly "curse.maven:jade-324717:5079263"  // Jade-1.18.2-forge-5.3.2 (cursemaven; Modrinth CDN unreachable here)
 
     // Cloth Config 6.x (optional client config GUI over ForgeConfigSpec).
+    // compileOnly only: the published jar is SRG-mapped, so putting it on the
+    // dev runtime classpath unremapped breaks every consumer of its API at
+    // CONSTRUCT (REI 8.4.737 died on InputConstants$Key.m_84868_ ->
+    // NoSuchMethodError, 2026-11-26). The dev copy is the remapped
+    // cloth-config-forge-6.4.87-official.jar deployed by scripts/remap-1182.sh
+    // (manifest), exactly like forge_1_20_1's dev mods folder.
     compileOnly "me.shedaniel.cloth:cloth-config-forge:${cloth_config_version_forge_1_18_2}"
-    runtimeOnly "me.shedaniel.cloth:cloth-config-forge:${cloth_config_version_forge_1_18_2}"
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -37,7 +37,9 @@ local-repo/com/kaleidoscope/1.20.1/kaleidoscopetavern__1.20.1-forge.jar	kaleidos
 # ===== 前置/库（dev 测试环境依赖）=====
 # architectury 9.0.7 → 9.2.14（2026-11-20：SimplySwords 1.70.2 强制 [9.2.14,)）
 local-repo/dev/architectury/architectury-forge/9.2.14/architectury-forge-9.2.14.jar	architectury-9.2.14-official.jar	-
-local-repo/me/shedaniel/cloth/cloth-config-forge/11.0.99/cloth-config-forge-11.0.99.jar	cloth-config-11.0.99-official.jar	-
+# 2026-11-26 起 ! 前缀=只构建不部署：SBW 0.8.9.2 硬要求 cloth_config ≥11.1.0，
+# run/mods 改用 SBW jarjar 抽出的 11.1.106（手工投放），旧 11.0.99 不再进 mods 目录
+local-repo/me/shedaniel/cloth/cloth-config-forge/11.0.99/cloth-config-forge-11.0.99.jar	!cloth-config-11.0.99-official.jar	-
 local-repo/com/kaleidoscope/1.20.1/curios-forge-5.14.1+1.20.1.jar	curios-forge-5.14.1+1.20.1-official.jar	-
 local-repo/me/shedaniel/rei/12.1.785/RoughlyEnoughItems-forge-12.1.785.jar	rei-1.20.1-12.1.785-official.jar	-
 
@@ -98,3 +100,9 @@ local-repo/dev-mods-staging/badpackets-forge-0.4.3.jar	badpackets-forge-0.4.3-of
 # has to go through this pipeline like every other 1.20.1 Forge jar.
 local-repo/_probe/jade-1201.jar	jade-11.13.3+forge-official.jar	-
 local-repo/dev-mods-staging/player-animation-lib-forge-1.0.2-rc1+1.20.jar	player-animation-lib-forge-1.0.2-rc1+1.20-official.jar	-
+# ===== Superb Warfare 0.8.9.2 (Forge 1.20.1) + Kotlin for Forge 4.12.0（SBW 的 dev 运行时前置）=====
+local-repo/dev-mods-staging/superbwarfare-0.8.9.2-mc1.20.1.jar	superbwarfare-0.8.9.2-1.20.1-official.jar	META-INF/jarjar/Ponder-Forge-1.20.1-1.0.91.jar;META-INF/jarjar/cloth-config-forge-11.1.106.jar;META-INF/jarjar/curios-forge-5.14.1+1.20.1.jar;META-INF/jarjar/flywheel-forge-1.20.1-1.0.5.jar;META-INF/jarjar/geckolib-forge-1.20.1-4.4.6.jar;META-INF/jarjar/rhino-1.8.1-SNAPSHOT.jar;META-INF/jarjar/simplebedrockmodel-2.5.1-forge-mc1.20.1.jar
+# ===== GeckoLib 4.4.9（2026-11-26：SBW 的 GeoModelAccessor 硬编码 GeoModel.animTime 等 4.4.x 字段，
+# 4.8.5（Point Blank 11-22 批次装的）在 4.7 重构里删了该字段 → 客户端 mixin apply 崩；
+# 4.4.9 同时满足 PB 的 mandatory [4.4.7,) 与 SBW 全部 accessor 目标，版本排序压过 SBW jarjar 内 4.4.6）=====
+local-repo/dev-mods-staging/geckolib-forge-1.20.1-4.4.9.jar	geckolib-forge-1.20.1-4.4.9-official.jar	-
