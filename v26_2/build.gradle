@@ -143,7 +143,15 @@ dependencies {
     // transitively), runtimeOnly so dev runs ship the REI jar. Discovery is
     // @REIPluginClient annotation scanning (covers MEI, a REI fork, too).
     compileOnly "me.shedaniel:RoughlyEnoughItems-api-neoforge:${rei_version_26_2}"
-    runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version_26_2}"
+    // Dev-run blocker (2026-11-26): REI 26.2.821 transitively pulls
+    // Architectury 21.0.2, which links ContainerScreenEvent.Render.Foreground
+    // — a class added after the pinned NeoForge 26.2.0.59 (that build only has
+    // ScreenEvent.Render.Foreground). Loading both kills the client during mod
+    // construction. Keep REI out of dev runs until the NeoForge pin moves past
+    // that rename; pass -Pcsbox_rei_runtime=true to opt back in for a check.
+    if (providers.gradleProperty('csbox_rei_runtime').getOrNull() == 'true') {
+        runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version_26_2}"
+    }
 
     // Cloth Config (optional client config GUI). The screen is a thin
     // wrapper over the existing ModConfigSpec bindings — no storage change.
