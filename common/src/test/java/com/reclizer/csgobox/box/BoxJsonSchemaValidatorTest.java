@@ -493,6 +493,24 @@ final class BoxJsonSchemaValidatorTest {
                     { "grade1": [ { "id": "x" } ] }
                     """).isEmpty(), "item without price must be skipped");
         }
+
+        @Test
+        @DisplayName("leftover price inside custom grades[] tiers is reported too")
+        void customGradesPriceReported() {
+            List<BoxJsonSchemaValidator.SchemaIssue> issues = validate("""
+                    { "grades": [ { "id": "common", "items": [ { "id": "x", "price": 12 } ] } ] }
+                    """);
+            assertTrue(issues.stream().anyMatch(i -> i.field().equals("grades[0].items[0].price")),
+                    "grades[] price must be flagged: " + issues);
+        }
+
+        @Test
+        @DisplayName("custom grades[] tier without price is clean")
+        void customGradesWithoutPriceClean() {
+            assertTrue(validate("""
+                    { "grades": [ { "id": "common", "items": [ { "id": "x" } ] } ] }
+                    """).isEmpty(), "grades[] items without price must be skipped");
+        }
     }
 
 // ---- v2.0.1 field validation ----

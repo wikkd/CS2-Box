@@ -412,7 +412,7 @@
         },
         "price": {
           "not": {},
-          "description": "REMOVED — do not use. Terminal prices are centrally managed in config/csbox/_prices.json (see prices.schema.json). A leftover price here is reported by the in-game validator; the item is treated as unpriced (terminal never sells it, recycler pays 0) until migrated."
+          "description": "REMOVED — do not use. Terminal prices are centrally managed in config/csbox/_prices.json (see prices.schema.json). A leftover price here is reported by the in-game validator and auto-migrated into the price table on the next load/reload; prices that cannot be migrated (invalid value, #tag / loot_table entry) leave the item unpriced, which rejects the whole box on load."
         },
         "components": {
           "type": "object",

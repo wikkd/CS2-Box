@@ -577,11 +577,14 @@ public final class BoxJsonSchemaValidator {
      * v2.0.1+: the per-item {@code price} field is removed from box JSON —
      * terminal prices are centrally managed in {@code config/csbox/}
      * {@link PriceTable#FILE_NAME} (keyed by item id, optional {@code
-     * #variant}). A leftover {@code price} is reported; on the next
-     * load/reload it is auto-migrated into the table (conflicting prices are
-     * averaged, existing table entries win) and stripped from the box file.
-     * Until then the item loads with the grade default price (schema issues
-     * are diagnostic, not load-blocking).
+     * #variant}). A leftover {@code price} is reported (in the legacy
+     * {@code grade1..5} arrays and in custom {@code grades[]} tiers alike);
+     * on the next load/reload it is auto-migrated into the table (conflicting
+     * prices are averaged, existing table entries win) and stripped from the
+     * box file. Prices that cannot be migrated (invalid value, {@code #tag} /
+     * {@code loot_table} entries) leave the item without a table price, which
+     * makes {@code BoxJsonCore} reject the whole box on load (schema issues
+     * themselves are diagnostic, not load-blocking).
      */
     private static void validateRemovedPriceField(JsonObject json, List<SchemaIssue> issues) {
         for (int g = 1; g <= 5; g++) {
@@ -595,15 +598,37 @@ public final class BoxJsonSchemaValidator {
                 if (!e.isJsonObject()) continue;
                 JsonObject item = e.getAsJsonObject();
                 if (item.has("price")) {
-                    issues.add(new SchemaIssue(key + "[" + i + "].price",
-                            "The 'price' field is removed — it is auto-migrated into "
-                                    + PriceTable.FILE_NAME + " on the next load/reload "
-                                    + "(conflicting prices are averaged, existing table entries "
-                                    + "win; this field is then stripped from the box file). "
-                                    + "Until then this item falls back to the grade default price."));
+                    issues.add(new SchemaIssue(key + "[" + i + "].price", removedPriceMessage()));
                 }
             }
         }
+        if (json.has("grades") && json.get("grades").isJsonArray()) {
+            JsonArray tiers = json.getAsJsonArray("grades");
+            for (int t = 0; t < tiers.size(); t++) {
+                JsonElement tier = tiers.get(t);
+                if (!tier.isJsonObject()) continue;
+                JsonObject tierObj = tier.getAsJsonObject();
+                if (!tierObj.has("items") || !tierObj.get("items").isJsonArray()) continue;
+                JsonArray items = tierObj.getAsJsonArray("items");
+                for (int i = 0; i < items.size(); i++) {
+                    JsonElement e = items.get(i);
+                    if (!e.isJsonObject()) continue;
+                    if (e.getAsJsonObject().has("price")) {
+                        issues.add(new SchemaIssue("grades[" + t + "].items[" + i + "].price",
+                                removedPriceMessage()));
+                    }
+                }
+            }
+        }
+    }
+
+    private static String removedPriceMessage() {
+        return "The 'price' field is removed — it is auto-migrated into "
+                + PriceTable.FILE_NAME + " on the next load/reload "
+                + "(conflicting prices are averaged, existing table entries "
+                + "win; this field is then stripped from the box file). If it "
+                + "cannot be migrated (invalid value, #tag / loot_table entry) "
+                + "the item has no table price and the box is rejected on load.";
     }
 
 

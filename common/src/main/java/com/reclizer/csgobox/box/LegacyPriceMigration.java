@@ -25,7 +25,8 @@ import java.util.TreeMap;
 /**
  * One-time legacy migration for the terminal price system (v2.0.1):
  * pre-price-table box configs still carry a per-item {@code price} field
- * inside the grade arrays. This migrator is the "old-version adapter" that
+ * inside the legacy grade arrays and (since the 2026-11-29 audit fix) custom
+ * {@code grades[]} tiers. This migrator is the "old-version adapter" that
  * transfers those prices into {@code config/csbox/_prices.json} and strips
  * them from the box files, so the removed field stops producing schema
  * errors and every terminal keeps its old pricing.
@@ -75,6 +76,13 @@ public final class LegacyPriceMigration {
     private LegacyPriceMigration() {
     }
 
+    /** Points at one legacy {@code price} cell inside a box file:
+     *  {@code tier < 0} = legacy {@code grade1..5} array (container is the
+     *  grade key), {@code tier >= 0} = custom {@code grades[]} tier (container
+     *  is the tier's {@code items} array). */
+    private record StripRef(String container, int tier, int index) {
+    }
+
     /**
      * Scans {@code boxesDir} for legacy {@code price} fields and transfers
      * them into {@code config/csbox/_prices.json} (missing keys only, conflict
@@ -90,7 +98,7 @@ public final class LegacyPriceMigration {
 
         // 1) collect legacy prices and remember which item cells to strip.
         Map<String, List<Integer>> pricesByKey = new TreeMap<>();
-        Map<Path, List<int[]>> stripRefsByFile = new LinkedHashMap<>();
+        Map<Path, List<StripRef>> stripRefsByFile = new LinkedHashMap<>();
         List<Path> scanned = scanBoxFiles(boxesDir);
         for (Path file : scanned) {
             collectLegacyPrices(file, pricesByKey, stripRefsByFile, warnings);
@@ -152,7 +160,7 @@ public final class LegacyPriceMigration {
 
         // 5) rewrite the boxes that contributed valid prices.
         int boxesRewritten = 0;
-        for (Map.Entry<Path, List<int[]>> e : stripRefsByFile.entrySet()) {
+        for (Map.Entry<Path, List<StripRef>> e : stripRefsByFile.entrySet()) {
             if (stripLegacyPrices(e.getKey(), e.getValue(), warnings)) {
                 boxesRewritten++;
             }
@@ -189,7 +197,7 @@ public final class LegacyPriceMigration {
      */
     private static void collectLegacyPrices(Path file,
                                             Map<String, List<Integer>> pricesByKey,
-                                            Map<Path, List<int[]>> stripRefsByFile,
+                                            Map<Path, List<StripRef>> stripRefsByFile,
                                             List<String> warnings) {
         JsonObject json;
         try {
@@ -209,7 +217,7 @@ public final class LegacyPriceMigration {
             return;
         }
 
-        List<int[]> stripRefs = null;
+        List<StripRef> stripRefs = null;
         for (int g = 1; g <= 5; g++) {
             String gradeKey = "grade" + g;
             if (!json.has(gradeKey) || !json.get(gradeKey).isJsonArray()) {
@@ -222,11 +230,12 @@ public final class LegacyPriceMigration {
                     continue;
                 }
                 JsonObject item = elem.getAsJsonObject();
-                Integer price = parseValidPrice(item.get("price"), file, gradeKey, i, warnings);
+                String label = gradeKey + "[" + i + "]";
+                Integer price = parseValidPrice(item.get("price"), file, label, warnings);
                 if (price == null) {
                     continue;
                 }
-                String key = tableKey(item, file, gradeKey, i, warnings);
+                String key = tableKey(item, file, label, warnings);
                 if (key == null) {
                     continue;
                 }
@@ -235,23 +244,62 @@ public final class LegacyPriceMigration {
                     stripRefs = new ArrayList<>();
                     stripRefsByFile.put(file, stripRefs);
                 }
-                stripRefs.add(new int[]{g, i});
+                stripRefs.add(new StripRef(gradeKey, -1, i));
+            }
+        }
+        // custom grades[] tiers (v2.x) — same treatment, label points into the
+        // tier's items array.
+        if (!json.has("grades") || !json.get("grades").isJsonArray()) {
+            return;
+        }
+        JsonArray tiers = json.getAsJsonArray("grades");
+        for (int t = 0; t < tiers.size(); t++) {
+            JsonElement tier = tiers.get(t);
+            if (!tier.isJsonObject()) {
+                continue;
+            }
+            JsonObject tierObj = tier.getAsJsonObject();
+            if (!tierObj.has("items") || !tierObj.get("items").isJsonArray()) {
+                continue;
+            }
+            JsonArray items = tierObj.getAsJsonArray("items");
+            for (int i = 0; i < items.size(); i++) {
+                JsonElement elem = items.get(i);
+                if (!elem.isJsonObject() || !elem.getAsJsonObject().has("price")) {
+                    continue;
+                }
+                JsonObject item = elem.getAsJsonObject();
+                String label = "grades[" + t + "].items[" + i + "]";
+                Integer price = parseValidPrice(item.get("price"), file, label, warnings);
+                if (price == null) {
+                    continue;
+                }
+                String key = tableKey(item, file, label, warnings);
+                if (key == null) {
+                    continue;
+                }
+                pricesByKey.computeIfAbsent(key, k -> new ArrayList<>()).add(price);
+                if (stripRefs == null) {
+                    stripRefs = new ArrayList<>();
+                    stripRefsByFile.put(file, stripRefs);
+                }
+                stripRefs.add(new StripRef("grades", t, i));
             }
         }
     }
 
     /** Legacy price must be a non-negative integer; anything else stays put. */
     private static Integer parseValidPrice(JsonElement price, Path file,
-                                           String gradeKey, int index,
+                                           String label,
                                            List<String> warnings) {
         if (!price.isJsonPrimitive() || !price.getAsJsonPrimitive().isNumber()) {
-            warnings.add(file + ": " + gradeKey + "[" + index + "].price 非数字，"
+            warnings.add(file + ": " + label + ".price 非数字，"
                     + "无法自动迁移（保留原位，需手动处理）");
             return null;
         }
         double v = price.getAsDouble();
         if (v < 0 || v > (double) Integer.MAX_VALUE || v != Math.floor(v)) {
-            warnings.add(file + ": " + gradeKey + "[" + index + "].price=" + v
+            warnings.add(file + ": " + label + ".price=" + v
                     + " 非法（需非负整数），无法自动迁移（保留原位）");
             return null;
         }
@@ -265,12 +313,12 @@ public final class LegacyPriceMigration {
      * cannot be keyed and are left in place.
      */
     private static String tableKey(JsonObject item, Path file,
-                                   String gradeKey, int index,
+                                   String label,
                                    List<String> warnings) {
         JsonElement idElem = item.get("id");
         if (idElem == null || !idElem.isJsonPrimitive() || !idElem.getAsJsonPrimitive().isString()) {
-            warnings.add(file + ": " + gradeKey + "[" + index
-                    + "] 无唯一物品 id（#tag / loot_table / 非法 id），无法自动迁移其 price");
+            warnings.add(file + ": " + label
+                    + " 无唯一物品 id（#tag / loot_table / 非法 id），无法自动迁移其 price");
             return null;
         }
         String id = idElem.getAsString();
@@ -335,7 +383,7 @@ public final class LegacyPriceMigration {
     }
 
     /** Re-reads the box file and removes the previously located price cells. */
-    private static boolean stripLegacyPrices(Path file, List<int[]> stripRefs,
+    private static boolean stripLegacyPrices(Path file, List<StripRef> stripRefs,
                                              List<String> warnings) {
         try {
             JsonObject json = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8),
@@ -345,16 +393,9 @@ public final class LegacyPriceMigration {
                 return false;
             }
             int removed = 0;
-            for (int[] ref : stripRefs) {
-                String gradeKey = "grade" + ref[0];
-                if (!json.has(gradeKey) || !json.get(gradeKey).isJsonArray()) {
-                    continue;
-                }
-                JsonArray items = json.getAsJsonArray(gradeKey);
-                if (ref[1] >= items.size() || !items.get(ref[1]).isJsonObject()) {
-                    continue;
-                }
-                if (items.get(ref[1]).getAsJsonObject().remove("price") != null) {
+            for (StripRef ref : stripRefs) {
+                JsonObject item = locateItem(json, ref);
+                if (item != null && item.remove("price") != null) {
                     removed++;
                 }
             }
@@ -372,6 +413,37 @@ public final class LegacyPriceMigration {
                     + e.getMessage());
             return false;
         }
+    }
+
+    /** Resolves a {@link StripRef} against the freshly re-read JSON; null when
+     *  the shape changed between the two reads (skip, don't crash). */
+    private static JsonObject locateItem(JsonObject json, StripRef ref) {
+        if (ref.tier() < 0) {
+            if (!json.has(ref.container()) || !json.get(ref.container()).isJsonArray()) {
+                return null;
+            }
+            JsonArray items = json.getAsJsonArray(ref.container());
+            if (ref.index() >= items.size() || !items.get(ref.index()).isJsonObject()) {
+                return null;
+            }
+            return items.get(ref.index()).getAsJsonObject();
+        }
+        if (!json.has("grades") || !json.get("grades").isJsonArray()) {
+            return null;
+        }
+        JsonArray tiers = json.getAsJsonArray("grades");
+        if (ref.tier() >= tiers.size() || !tiers.get(ref.tier()).isJsonObject()) {
+            return null;
+        }
+        JsonObject tierObj = tiers.get(ref.tier()).getAsJsonObject();
+        if (!tierObj.has("items") || !tierObj.get("items").isJsonArray()) {
+            return null;
+        }
+        JsonArray items = tierObj.getAsJsonArray("items");
+        if (ref.index() >= items.size() || !items.get(ref.index()).isJsonObject()) {
+            return null;
+        }
+        return items.get(ref.index()).getAsJsonObject();
     }
 
     /** Temp-file + atomic (or fallback replace) write; never leaves a *.tmp. */

@@ -192,6 +192,31 @@ final class LegacyPriceMigrationTest {
     }
 
     @Test
+    @DisplayName("custom grades[] tiers: leftover item prices migrate and strip too")
+    void customGradesTiersMigrate() throws Exception {
+        box("g.json", """
+                {"name": "g",
+                 "grades": [
+                   {"id": "common", "items": [{"id": "minecraft:iron_ingot", "price": 40}]},
+                   {"id": "rare", "items": [{"id": "minecraft:diamond", "price": 900}]}
+                 ]}
+                """);
+
+        LegacyPriceMigration.Result r = LegacyPriceMigration.migrateLegacyPrices(tmp);
+
+        assertEquals(2, r.migratedKeys(), "one key per priced tier item");
+        assertEquals(1, r.boxesRewritten());
+        JsonObject table = readTable();
+        assertEquals(40, priceInTable(table, "minecraft:iron_ingot").intValue());
+        assertEquals(900, priceInTable(table, "minecraft:diamond").intValue());
+        JsonObject json = readJson(tmp.resolve("g.json"));
+        assertFalse(json.getAsJsonArray("grades").get(0).getAsJsonObject()
+                .getAsJsonArray("items").get(0).getAsJsonObject().has("price"));
+        assertFalse(json.getAsJsonArray("grades").get(1).getAsJsonObject()
+                .getAsJsonArray("items").get(0).getAsJsonObject().has("price"));
+    }
+
+    @Test
     @DisplayName("empty or missing directory is a harmless no-op")
     void noDir() {
         LegacyPriceMigration.Result r = LegacyPriceMigration.migrateLegacyPrices(tmp.resolve("nope"));

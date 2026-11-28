@@ -417,7 +417,7 @@ window.CSBDATA = {
             },
             "price": {
               "not": {},
-              "description": "REMOVED — do not use. Terminal prices are centrally managed in config/csbox/_prices.json (see prices.schema.json). A leftover price here is reported by the in-game validator; the item is treated as unpriced (terminal never sells it, recycler pays 0) until migrated."
+              "description": "REMOVED — do not use. Terminal prices are centrally managed in config/csbox/_prices.json (see prices.schema.json). A leftover price here is reported by the in-game validator and auto-migrated into the price table on the next load/reload; prices that cannot be migrated (invalid value, #tag / loot_table entry) leave the item unpriced, which rejects the whole box on load."
             },
             "components": {
               "type": "object",
@@ -2649,6 +2649,7 @@ window.CSBDATA = {
       },
       "prices": {
         "minecraft:gunpowder": 100,
+        "minecraft:iron_nugget": 10,
         "tacz:ammo#tacz:12g": 1500,
         "tacz:ammo#tacz:45acp": 150,
         "tacz:ammo#tacz:556x45": 400,
@@ -2901,6 +2902,719 @@ window.CSBDATA = {
   ],
   "compatPacks": [
     {
+      "key": "alexs-pack",
+      "name": {
+        "en": "alexs-pack",
+        "zh": "alexs-pack"
+      },
+      "files": {
+        "alexs_caves_crate.json": {
+          "name": "#8F5FBF 亚历克斯洞穴秘藏箱",
+          "requires": [
+            "alexscaves",
+            "citadel"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "alexscaves:spawn_egg_trilocaris",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_lanternfish",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_sea_pig",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_candicorn",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_gummy_bear",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_ferrouslime",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_deep_one",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_subterranodon",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_grottoceratops",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_vallumraptor",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_relicheirus",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:amber",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:limestone_spear",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:frostmint",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "alexscaves:hazmat_mask",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:hazmat_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:hazmat_boots",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:gingerbread_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:gingerbread_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:gingerbread_boots",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:cave_map_filled",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:ambersol",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:frostmint_spear",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:dark_tatters",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "alexscaves:galena_gauntlet",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:resistor_shield",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:beholder",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:amber_curiosity",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:primordial_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:diving_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:diving_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:diving_boots",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:heart_of_iron",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "alexscaves:extinction_spear",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:dreadbow",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:telecore",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:sea_staff",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:totem_of_possession",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_tremorsaurus",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "alexscaves:spawn_egg_tremorzilla",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_luxtructosaurus",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:raygun",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:cloak_of_darkness",
+              "count": 1
+            }
+          ]
+        },
+        "alexs_crate.json": {
+          "name": "#3F7FBF 亚历克斯生物赏金箱",
+          "requires": [
+            "alexsmobs",
+            "citadel"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "alexsmobs:banana",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:blobfish",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:ambergris",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:bone_serpent_tooth",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:cachalot_whale_tooth",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:cosmic_cod",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:centipede_leg",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:cockroach_wing",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:bear_fur",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:crocodile_scute",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:bison_fur",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_mimicube",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_rattlesnake",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_gorilla",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "alexsmobs:tarantula_hawk_wing",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_flying_fish",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_orca",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_elephant",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_rhinoceros",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_tiger",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_warped_toad",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_skelewag",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spawn_egg_banana_slug",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:animal_dictionary",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:leafcutter_ant_chamber",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:rocky_chestplate",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "alexsmobs:falconry_hood",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:flying_fish_boots",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:roadrunner_boots",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:froststalker_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:straddle_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spectre_sail",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:void_worm_effigy",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:centipede_leggings",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:blood_sprayer",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:crocodile_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:capsid",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "alexsmobs:skelewag_sword",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:shield_of_the_deep",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:dimensional_carver",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:end_pirate_anchor",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:falconry_glove",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:mysterious_worm",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:tarantula_hawk_elytra",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "alexsmobs:spawn_egg_void_worm",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:void_worm_eye",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:void_worm_mandible",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:end_pirate_ship_wheel",
+              "count": 1
+            }
+          ]
+        },
+        "alexs_terminal.json": {
+          "name": "#3F7FBF 生物图鉴黑市终端机",
+          "requires": [
+            "alexsmobs",
+            "alexscaves",
+            "citadel"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "type": "terminal",
+          "drop": 0.05,
+          "grade1": [
+            {
+              "id": "alexsmobs:animal_dictionary",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:crocodile_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:falconry_glove",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:falconry_hood",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:flying_fish_boots",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:roadrunner_boots",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:froststalker_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:straddle_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:rocky_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:centipede_leggings",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:ambergris",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:cave_map_filled",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:diving_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:diving_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:diving_boots",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:hazmat_chestplate",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:galena_gauntlet",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:resistor_shield",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:beholder",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:amber_curiosity",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "alexsmobs:skelewag_sword",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:shield_of_the_deep",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:dimensional_carver",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:end_pirate_anchor",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:spectre_sail",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:blood_sprayer",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:dreadbow",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:extinction_spear",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:sea_staff",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:telecore",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:totem_of_possession",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:primordial_helmet",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:ambersol",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "alexscaves:raygun",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:cloak_of_darkness",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:tarantula_hawk_elytra",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:mysterious_worm",
+              "count": 1
+            },
+            {
+              "id": "alexsmobs:end_pirate_ship_wheel",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "alexscaves:spawn_egg_tremorsaurus",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "alexsmobs:spawn_egg_void_worm",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_tremorzilla",
+              "count": 1
+            },
+            {
+              "id": "alexscaves:spawn_egg_luxtructosaurus",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "alexscaves:amber": 200,
+        "alexscaves:amber_curiosity": 1500,
+        "alexscaves:ambersol": 1200,
+        "alexscaves:beholder": 1500,
+        "alexscaves:cave_map_filled": 400,
+        "alexscaves:cloak_of_darkness": 8000,
+        "alexscaves:dark_tatters": 800,
+        "alexscaves:diving_boots": 1000,
+        "alexscaves:diving_chestplate": 1500,
+        "alexscaves:diving_helmet": 1200,
+        "alexscaves:dreadbow": 5000,
+        "alexscaves:extinction_spear": 6000,
+        "alexscaves:frostmint": 100,
+        "alexscaves:frostmint_spear": 1800,
+        "alexscaves:galena_gauntlet": 3000,
+        "alexscaves:gingerbread_boots": 500,
+        "alexscaves:gingerbread_chestplate": 600,
+        "alexscaves:gingerbread_helmet": 500,
+        "alexscaves:hazmat_boots": 800,
+        "alexscaves:hazmat_chestplate": 1000,
+        "alexscaves:hazmat_mask": 800,
+        "alexscaves:heart_of_iron": 2000,
+        "alexscaves:limestone_spear": 600,
+        "alexscaves:primordial_helmet": 2500,
+        "alexscaves:raygun": 18000,
+        "alexscaves:resistor_shield": 2500,
+        "alexscaves:sea_staff": 4000,
+        "alexscaves:spawn_egg_candicorn": 600,
+        "alexscaves:spawn_egg_deep_one": 1000,
+        "alexscaves:spawn_egg_ferrouslime": 800,
+        "alexscaves:spawn_egg_grottoceratops": 1000,
+        "alexscaves:spawn_egg_gummy_bear": 400,
+        "alexscaves:spawn_egg_lanternfish": 400,
+        "alexscaves:spawn_egg_luxtructosaurus": 30000,
+        "alexscaves:spawn_egg_relicheirus": 1500,
+        "alexscaves:spawn_egg_sea_pig": 400,
+        "alexscaves:spawn_egg_subterranodon": 800,
+        "alexscaves:spawn_egg_tremorsaurus": 12000,
+        "alexscaves:spawn_egg_tremorzilla": 45000,
+        "alexscaves:spawn_egg_trilocaris": 500,
+        "alexscaves:spawn_egg_vallumraptor": 1200,
+        "alexscaves:telecore": 3000,
+        "alexscaves:totem_of_possession": 3500,
+        "alexsmobs:ambergris": 900,
+        "alexsmobs:animal_dictionary": 600,
+        "alexsmobs:banana": 30,
+        "alexsmobs:bear_fur": 150,
+        "alexsmobs:bison_fur": 150,
+        "alexsmobs:blobfish": 200,
+        "alexsmobs:blood_sprayer": 2800,
+        "alexsmobs:bone_serpent_tooth": 500,
+        "alexsmobs:cachalot_whale_tooth": 600,
+        "alexsmobs:capsid": 3000,
+        "alexsmobs:centipede_leg": 400,
+        "alexsmobs:centipede_leggings": 2400,
+        "alexsmobs:cockroach_wing": 200,
+        "alexsmobs:cosmic_cod": 300,
+        "alexsmobs:crocodile_chestplate": 3500,
+        "alexsmobs:crocodile_scute": 300,
+        "alexsmobs:dimensional_carver": 9000,
+        "alexsmobs:end_pirate_anchor": 7000,
+        "alexsmobs:end_pirate_ship_wheel": 9000,
+        "alexsmobs:falconry_glove": 5000,
+        "alexsmobs:falconry_hood": 2500,
+        "alexsmobs:flying_fish_boots": 2000,
+        "alexsmobs:froststalker_helmet": 2200,
+        "alexsmobs:leafcutter_ant_chamber": 800,
+        "alexsmobs:mysterious_worm": 15000,
+        "alexsmobs:roadrunner_boots": 2000,
+        "alexsmobs:rocky_chestplate": 2200,
+        "alexsmobs:shield_of_the_deep": 8000,
+        "alexsmobs:skelewag_sword": 8000,
+        "alexsmobs:spawn_egg_banana_slug": 400,
+        "alexsmobs:spawn_egg_elephant": 1200,
+        "alexsmobs:spawn_egg_flying_fish": 700,
+        "alexsmobs:spawn_egg_gorilla": 1000,
+        "alexsmobs:spawn_egg_mimicube": 600,
+        "alexsmobs:spawn_egg_orca": 1200,
+        "alexsmobs:spawn_egg_rattlesnake": 500,
+        "alexsmobs:spawn_egg_rhinoceros": 1200,
+        "alexsmobs:spawn_egg_skelewag": 900,
+        "alexsmobs:spawn_egg_tiger": 1500,
+        "alexsmobs:spawn_egg_void_worm": 40000,
+        "alexsmobs:spawn_egg_warped_toad": 1000,
+        "alexsmobs:spectre_sail": 3000,
+        "alexsmobs:straddle_helmet": 2600,
+        "alexsmobs:tarantula_hawk_elytra": 12000,
+        "alexsmobs:tarantula_hawk_wing": 900,
+        "alexsmobs:void_worm_effigy": 3500,
+        "alexsmobs:void_worm_eye": 8000,
+        "alexsmobs:void_worm_mandible": 6000
+      }
+    },
+    {
       "key": "apotheosis-pack",
       "name": {
         "en": "Apotheosis compat pack",
@@ -2996,6 +3710,1588 @@ window.CSBDATA = {
         }
       },
       "prices": null
+    },
+    {
+      "key": "artifacts-pack",
+      "name": {
+        "en": "artifacts-pack",
+        "zh": "artifacts-pack"
+      },
+      "files": {
+        "artifacts_crate.json": {
+          "name": "#BF5F5F 神秘饰品藏宝箱",
+          "requires": [
+            "artifacts",
+            "curios"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "artifacts:snorkel",
+              "count": 1
+            },
+            {
+              "id": "artifacts:flippers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:plastic_drinking_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:whoopee_cushion",
+              "count": 1
+            },
+            {
+              "id": "artifacts:umbrella",
+              "count": 1
+            },
+            {
+              "id": "artifacts:villager_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:kitty_slippers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:snowshoes",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "artifacts:antidote_vessel",
+              "count": 1
+            },
+            {
+              "id": "artifacts:obsidian_skull",
+              "count": 1
+            },
+            {
+              "id": "artifacts:night_vision_goggles",
+              "count": 1
+            },
+            {
+              "id": "artifacts:lucky_scarf",
+              "count": 1
+            },
+            {
+              "id": "artifacts:digging_claws",
+              "count": 1
+            },
+            {
+              "id": "artifacts:pickaxe_heater",
+              "count": 1
+            },
+            {
+              "id": "artifacts:rooted_boots",
+              "count": 1
+            },
+            {
+              "id": "artifacts:running_shoes",
+              "count": 1
+            },
+            {
+              "id": "artifacts:cowboy_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:anglers_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:superstitious_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:onion_ring",
+              "count": 1
+            },
+            {
+              "id": "artifacts:everlasting_beef",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "artifacts:cloud_in_a_bottle",
+              "count": 1
+            },
+            {
+              "id": "artifacts:bunny_hoppers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:aqua_dashers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:panic_necklace",
+              "count": 1
+            },
+            {
+              "id": "artifacts:shock_pendant",
+              "count": 1
+            },
+            {
+              "id": "artifacts:thorn_pendant",
+              "count": 1
+            },
+            {
+              "id": "artifacts:flame_pendant",
+              "count": 1
+            },
+            {
+              "id": "artifacts:pocket_piston",
+              "count": 1
+            },
+            {
+              "id": "artifacts:steadfast_spikes",
+              "count": 1
+            },
+            {
+              "id": "artifacts:charm_of_sinking",
+              "count": 1
+            },
+            {
+              "id": "artifacts:mimic_spawn_egg",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "artifacts:fire_gauntlet",
+              "count": 1
+            },
+            {
+              "id": "artifacts:feral_claws",
+              "count": 1
+            },
+            {
+              "id": "artifacts:golden_hook",
+              "count": 1
+            },
+            {
+              "id": "artifacts:cross_necklace",
+              "count": 1
+            },
+            {
+              "id": "artifacts:vampiric_glove",
+              "count": 1
+            },
+            {
+              "id": "artifacts:power_glove",
+              "count": 1
+            },
+            {
+              "id": "artifacts:helium_flamingo",
+              "count": 1
+            },
+            {
+              "id": "artifacts:crystal_heart",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "artifacts:universal_attractor",
+              "count": 1
+            },
+            {
+              "id": "artifacts:eternal_steak",
+              "count": 1
+            },
+            {
+              "id": "artifacts:novelty_drinking_hat",
+              "count": 1
+            }
+          ]
+        },
+        "artifacts_terminal.json": {
+          "name": "#BF5F5F 神秘饰品当铺终端机",
+          "requires": [
+            "artifacts",
+            "curios"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "type": "terminal",
+          "drop": 0.05,
+          "grade1": [
+            {
+              "id": "artifacts:snorkel",
+              "count": 1
+            },
+            {
+              "id": "artifacts:flippers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:plastic_drinking_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:umbrella",
+              "count": 1
+            },
+            {
+              "id": "artifacts:cowboy_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:anglers_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:villager_hat",
+              "count": 1
+            },
+            {
+              "id": "artifacts:kitty_slippers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:snowshoes",
+              "count": 1
+            },
+            {
+              "id": "artifacts:digging_claws",
+              "count": 1
+            },
+            {
+              "id": "artifacts:pickaxe_heater",
+              "count": 1
+            },
+            {
+              "id": "artifacts:rooted_boots",
+              "count": 1
+            },
+            {
+              "id": "artifacts:running_shoes",
+              "count": 1
+            },
+            {
+              "id": "artifacts:onion_ring",
+              "count": 1
+            },
+            {
+              "id": "artifacts:everlasting_beef",
+              "count": 1
+            },
+            {
+              "id": "artifacts:whoopee_cushion",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "artifacts:antidote_vessel",
+              "count": 1
+            },
+            {
+              "id": "artifacts:obsidian_skull",
+              "count": 1
+            },
+            {
+              "id": "artifacts:night_vision_goggles",
+              "count": 1
+            },
+            {
+              "id": "artifacts:lucky_scarf",
+              "count": 1
+            },
+            {
+              "id": "artifacts:cloud_in_a_bottle",
+              "count": 1
+            },
+            {
+              "id": "artifacts:bunny_hoppers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:aqua_dashers",
+              "count": 1
+            },
+            {
+              "id": "artifacts:panic_necklace",
+              "count": 1
+            },
+            {
+              "id": "artifacts:shock_pendant",
+              "count": 1
+            },
+            {
+              "id": "artifacts:thorn_pendant",
+              "count": 1
+            },
+            {
+              "id": "artifacts:flame_pendant",
+              "count": 1
+            },
+            {
+              "id": "artifacts:pocket_piston",
+              "count": 1
+            },
+            {
+              "id": "artifacts:steadfast_spikes",
+              "count": 1
+            },
+            {
+              "id": "artifacts:charm_of_sinking",
+              "count": 1
+            },
+            {
+              "id": "artifacts:mimic_spawn_egg",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "artifacts:fire_gauntlet",
+              "count": 1
+            },
+            {
+              "id": "artifacts:feral_claws",
+              "count": 1
+            },
+            {
+              "id": "artifacts:golden_hook",
+              "count": 1
+            },
+            {
+              "id": "artifacts:cross_necklace",
+              "count": 1
+            },
+            {
+              "id": "artifacts:vampiric_glove",
+              "count": 1
+            },
+            {
+              "id": "artifacts:power_glove",
+              "count": 1
+            },
+            {
+              "id": "artifacts:helium_flamingo",
+              "count": 1
+            },
+            {
+              "id": "artifacts:crystal_heart",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "artifacts:eternal_steak",
+              "count": 1
+            },
+            {
+              "id": "artifacts:universal_attractor",
+              "count": 1
+            },
+            {
+              "id": "artifacts:novelty_drinking_hat",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "artifacts:universal_attractor",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "artifacts:anglers_hat": 600,
+        "artifacts:antidote_vessel": 1200,
+        "artifacts:aqua_dashers": 3000,
+        "artifacts:bunny_hoppers": 3000,
+        "artifacts:charm_of_sinking": 3000,
+        "artifacts:cloud_in_a_bottle": 3000,
+        "artifacts:cowboy_hat": 600,
+        "artifacts:cross_necklace": 5000,
+        "artifacts:crystal_heart": 8000,
+        "artifacts:digging_claws": 800,
+        "artifacts:eternal_steak": 8000,
+        "artifacts:everlasting_beef": 600,
+        "artifacts:feral_claws": 6000,
+        "artifacts:fire_gauntlet": 6000,
+        "artifacts:flame_pendant": 2500,
+        "artifacts:flippers": 500,
+        "artifacts:golden_hook": 5000,
+        "artifacts:helium_flamingo": 4000,
+        "artifacts:kitty_slippers": 600,
+        "artifacts:lucky_scarf": 1200,
+        "artifacts:mimic_spawn_egg": 2500,
+        "artifacts:night_vision_goggles": 1200,
+        "artifacts:novelty_drinking_hat": 4000,
+        "artifacts:obsidian_skull": 1500,
+        "artifacts:onion_ring": 800,
+        "artifacts:panic_necklace": 2500,
+        "artifacts:pickaxe_heater": 800,
+        "artifacts:plastic_drinking_hat": 500,
+        "artifacts:pocket_piston": 2500,
+        "artifacts:power_glove": 5000,
+        "artifacts:rooted_boots": 800,
+        "artifacts:running_shoes": 800,
+        "artifacts:shock_pendant": 2500,
+        "artifacts:snorkel": 500,
+        "artifacts:snowshoes": 600,
+        "artifacts:steadfast_spikes": 1500,
+        "artifacts:superstitious_hat": 600,
+        "artifacts:thorn_pendant": 2500,
+        "artifacts:umbrella": 400,
+        "artifacts:universal_attractor": 12000,
+        "artifacts:vampiric_glove": 6000,
+        "artifacts:villager_hat": 400,
+        "artifacts:whoopee_cushion": 400
+      }
+    },
+    {
+      "key": "cataclysm-pack",
+      "name": {
+        "en": "cataclysm-pack",
+        "zh": "cataclysm-pack"
+      },
+      "files": {
+        "cataclysm_crate.json": {
+          "name": "#B33A3A 灾变熔炉军火箱",
+          "requires": [
+            "cataclysm"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "cataclysm:deepling_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:deepling_brute_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:deepling_priest_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:deepling_warlock_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:koboleton_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:draugr_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:urchinkin_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:symbiocto_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:coral_golem_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ender_golem_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:black_steel_sword",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:black_steel_ingot",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:amethyst_crab_meat",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "cataclysm:elite_draugr_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:royal_draugr_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:aptrgangr_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ender_guardian_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:the_harbinger_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:the_prowler_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:the_watcher_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:black_steel_targe",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ancient_spear",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:azure_sea_shield",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:monstrous_helm",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_ingot",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "cataclysm:ignitium_helmet",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_chestplate",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_leggings",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_boots",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:cursed_bow",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:khopesh",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:gauntlet_of_maelstrom",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:tidal_claws",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:bulwark_of_the_flame",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "cataclysm:the_incinerator",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:soul_render",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:laser_gatling",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:the_annihilator",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:meat_shredder",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_elytra_chestplate",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:music_disc_ignis",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "cataclysm:the_leviathan_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:maledictus_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ancient_remnant_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:final_fractal",
+              "count": 1
+            }
+          ]
+        },
+        "cataclysm_terminal.json": {
+          "name": "#B33A3A 灾变黑市终端机",
+          "requires": [
+            "cataclysm"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "type": "terminal",
+          "drop": 0.05,
+          "grade1": [
+            {
+              "id": "cataclysm:black_steel_sword",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:black_steel_ingot",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ancient_metal_ingot",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:azure_seastone",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:lacrima",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:crystallized_coral",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:black_steel_targe",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ancient_spear",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:azure_sea_shield",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:monstrous_helm",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_ingot",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_helmet",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_chestplate",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_leggings",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ignitium_boots",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:cursed_bow",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:khopesh",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:bulwark_of_the_flame",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "cataclysm:kobolediator_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:kobolediator_skull",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:draugr_head",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:remnant_skull",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:the_immolator",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:ceraunus",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:brontes",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:tidal_claws",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:gauntlet_of_maelstrom",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:gauntlet_of_bulwark",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:gauntlet_of_guard",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "cataclysm:the_incinerator",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:laser_gatling",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:the_annihilator",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:meat_shredder",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:soul_render",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "cataclysm:ignitium_elytra_chestplate",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:music_disc_ignis",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:music_disc_the_leviathan",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:music_disc_maledictus",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "cataclysm:final_fractal",
+              "count": 1
+            },
+            {
+              "id": "cataclysm:boss_respawner",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "cataclysm:amethyst_crab_meat": 80,
+        "cataclysm:ancient_metal_ingot": 1200,
+        "cataclysm:ancient_remnant_spawn_egg": 30000,
+        "cataclysm:ancient_spear": 3500,
+        "cataclysm:aptrgangr_spawn_egg": 1600,
+        "cataclysm:azure_sea_shield": 2500,
+        "cataclysm:azure_seastone": 600,
+        "cataclysm:black_steel_ingot": 350,
+        "cataclysm:black_steel_sword": 1500,
+        "cataclysm:black_steel_targe": 1800,
+        "cataclysm:boss_respawner": 8000,
+        "cataclysm:brontes": 9000,
+        "cataclysm:bulwark_of_the_flame": 8000,
+        "cataclysm:ceraunus": 9000,
+        "cataclysm:coral_golem_spawn_egg": 900,
+        "cataclysm:crystallized_coral": 300,
+        "cataclysm:cursed_bow": 6000,
+        "cataclysm:deepling_brute_spawn_egg": 900,
+        "cataclysm:deepling_priest_spawn_egg": 1000,
+        "cataclysm:deepling_spawn_egg": 800,
+        "cataclysm:deepling_warlock_spawn_egg": 1100,
+        "cataclysm:draugr_head": 700,
+        "cataclysm:draugr_spawn_egg": 600,
+        "cataclysm:elite_draugr_spawn_egg": 1200,
+        "cataclysm:ender_golem_spawn_egg": 700,
+        "cataclysm:ender_guardian_spawn_egg": 5000,
+        "cataclysm:final_fractal": 45000,
+        "cataclysm:gauntlet_of_bulwark": 6000,
+        "cataclysm:gauntlet_of_guard": 6000,
+        "cataclysm:gauntlet_of_maelstrom": 6500,
+        "cataclysm:ignitium_boots": 4500,
+        "cataclysm:ignitium_chestplate": 7000,
+        "cataclysm:ignitium_elytra_chestplate": 20000,
+        "cataclysm:ignitium_helmet": 5000,
+        "cataclysm:ignitium_ingot": 1600,
+        "cataclysm:ignitium_leggings": 6000,
+        "cataclysm:khopesh": 7000,
+        "cataclysm:kobolediator_skull": 900,
+        "cataclysm:kobolediator_spawn_egg": 1500,
+        "cataclysm:koboleton_spawn_egg": 700,
+        "cataclysm:lacrima": 2400,
+        "cataclysm:laser_gatling": 15000,
+        "cataclysm:maledictus_spawn_egg": 30000,
+        "cataclysm:meat_shredder": 14000,
+        "cataclysm:monstrous_helm": 2000,
+        "cataclysm:music_disc_ignis": 1200,
+        "cataclysm:music_disc_maledictus": 1200,
+        "cataclysm:music_disc_the_leviathan": 1200,
+        "cataclysm:remnant_skull": 1200,
+        "cataclysm:royal_draugr_spawn_egg": 1500,
+        "cataclysm:soul_render": 18000,
+        "cataclysm:symbiocto_spawn_egg": 800,
+        "cataclysm:the_annihilator": 16000,
+        "cataclysm:the_harbinger_spawn_egg": 8000,
+        "cataclysm:the_immolator": 9000,
+        "cataclysm:the_incinerator": 16000,
+        "cataclysm:the_leviathan_spawn_egg": 30000,
+        "cataclysm:the_prowler_spawn_egg": 6000,
+        "cataclysm:the_watcher_spawn_egg": 5000,
+        "cataclysm:tidal_claws": 6000,
+        "cataclysm:urchinkin_spawn_egg": 500
+      }
+    },
+    {
+      "key": "cobblemon-pack",
+      "name": {
+        "en": "cobblemon-pack",
+        "zh": "cobblemon-pack"
+      },
+      "files": {
+        "cobblemon_crate.json": {
+          "name": "#2F9F8F 宝可梦精灵球补给箱",
+          "requires": [
+            "cobblemon"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "cobblemon:aguav_berry",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:bluk_berry",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:aspear_berry",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:belue_berry",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:red_apricorn",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:blue_apricorn",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:black_apricorn",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:black_tumblestone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:antidote",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:awakening",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:burn_heal",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:poke_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:premier_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:everstone",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "cobblemon:fire_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:water_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:thunder_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:leaf_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:moon_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ice_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:sun_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:shiny_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dawn_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dusk_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:great_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:azure_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:citrine_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:roseate_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:slate_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:verdant_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:link_cable",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:oval_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:bold_mint",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:adamant_mint",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:blue_mint_leaf",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "cobblemon:ultra_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dusk_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:quick_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:repeat_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:timer_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:net_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dive_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:lure_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:fast_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:level_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:love_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:luxury_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:moon_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:friend_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:heal_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:heavy_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:nest_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:safari_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:sport_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:cherish_ball",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "cobblemon:beast_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dream_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_jet_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_gigaton_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_azure_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_citrine_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_roseate_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_slate_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_verdant_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_leaden_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:gilded_chest",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:blue_gilded_chest",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:green_gilded_chest",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:black_gilded_chest",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:choice_band",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:choice_specs",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:choice_scarf",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:focus_sash",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:eviolite",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ability_shield",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:assault_vest",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:leftovers",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "cobblemon:master_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_origin_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ability_patch",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ability_capsule",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:air_balloon",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:rocky_helmet",
+              "count": 1
+            }
+          ]
+        },
+        "cobblemon_terminal.json": {
+          "name": "#2F9F8F 宝可梦商店终端机",
+          "requires": [
+            "cobblemon"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "type": "terminal",
+          "drop": 0.05,
+          "grade1": [
+            {
+              "id": "cobblemon:poke_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:premier_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:great_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:azure_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:citrine_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:roseate_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:slate_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:verdant_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:heavy_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:fire_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:water_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:thunder_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:leaf_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:moon_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:sun_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:everstone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:oval_stone",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:link_cable",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:metal_coat",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:razor_claw",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "cobblemon:ultra_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dusk_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:quick_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:luxury_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:cherish_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dive_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:net_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:heal_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:choice_band",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:choice_specs",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:choice_scarf",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:focus_sash",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:eviolite",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ability_shield",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:assault_vest",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:leftovers",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:air_balloon",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:rocky_helmet",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "cobblemon:beast_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:dream_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_jet_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_gigaton_ball",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:gilded_chest",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:black_gilded_chest",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "cobblemon:ability_patch",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ability_capsule",
+              "count": 1
+            },
+            {
+              "id": "cobblemon:ancient_origin_ball",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "cobblemon:master_ball",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "cobblemon:ability_capsule": 5000,
+        "cobblemon:ability_patch": 8000,
+        "cobblemon:ability_shield": 3000,
+        "cobblemon:adamant_mint": 400,
+        "cobblemon:aguav_berry": 60,
+        "cobblemon:air_balloon": 2000,
+        "cobblemon:ancient_azure_ball": 5000,
+        "cobblemon:ancient_citrine_ball": 5000,
+        "cobblemon:ancient_gigaton_ball": 6000,
+        "cobblemon:ancient_jet_ball": 6000,
+        "cobblemon:ancient_leaden_ball": 5000,
+        "cobblemon:ancient_origin_ball": 16000,
+        "cobblemon:ancient_roseate_ball": 5000,
+        "cobblemon:ancient_slate_ball": 5000,
+        "cobblemon:ancient_verdant_ball": 5000,
+        "cobblemon:antidote": 50,
+        "cobblemon:aspear_berry": 60,
+        "cobblemon:assault_vest": 3500,
+        "cobblemon:awakening": 60,
+        "cobblemon:azure_ball": 2500,
+        "cobblemon:beast_ball": 9000,
+        "cobblemon:belue_berry": 60,
+        "cobblemon:black_apricorn": 60,
+        "cobblemon:black_gilded_chest": 12000,
+        "cobblemon:black_tumblestone": 30,
+        "cobblemon:blue_apricorn": 40,
+        "cobblemon:blue_gilded_chest": 6000,
+        "cobblemon:blue_mint_leaf": 150,
+        "cobblemon:bluk_berry": 60,
+        "cobblemon:bold_mint": 400,
+        "cobblemon:burn_heal": 60,
+        "cobblemon:cherish_ball": 3000,
+        "cobblemon:choice_band": 3500,
+        "cobblemon:choice_scarf": 3500,
+        "cobblemon:choice_specs": 3500,
+        "cobblemon:citrine_ball": 2500,
+        "cobblemon:dawn_stone": 1500,
+        "cobblemon:dive_ball": 2000,
+        "cobblemon:dream_ball": 8000,
+        "cobblemon:dusk_ball": 2000,
+        "cobblemon:dusk_stone": 1500,
+        "cobblemon:everstone": 300,
+        "cobblemon:eviolite": 3000,
+        "cobblemon:fast_ball": 2000,
+        "cobblemon:fire_stone": 1500,
+        "cobblemon:focus_sash": 3000,
+        "cobblemon:friend_ball": 2000,
+        "cobblemon:gilded_chest": 6000,
+        "cobblemon:great_ball": 2500,
+        "cobblemon:green_gilded_chest": 6000,
+        "cobblemon:heal_ball": 2000,
+        "cobblemon:heavy_ball": 2000,
+        "cobblemon:ice_stone": 1500,
+        "cobblemon:leaf_stone": 1500,
+        "cobblemon:leftovers": 4000,
+        "cobblemon:level_ball": 2000,
+        "cobblemon:link_cable": 2500,
+        "cobblemon:love_ball": 2000,
+        "cobblemon:lure_ball": 2000,
+        "cobblemon:luxury_ball": 2500,
+        "cobblemon:master_ball": 30000,
+        "cobblemon:metal_coat": 2000,
+        "cobblemon:moon_ball": 2000,
+        "cobblemon:moon_stone": 1500,
+        "cobblemon:nest_ball": 1500,
+        "cobblemon:net_ball": 2000,
+        "cobblemon:oval_stone": 400,
+        "cobblemon:poke_ball": 500,
+        "cobblemon:premier_ball": 800,
+        "cobblemon:quick_ball": 2500,
+        "cobblemon:razor_claw": 2500,
+        "cobblemon:red_apricorn": 40,
+        "cobblemon:repeat_ball": 2500,
+        "cobblemon:rocky_helmet": 2000,
+        "cobblemon:roseate_ball": 2500,
+        "cobblemon:safari_ball": 1500,
+        "cobblemon:shiny_stone": 1500,
+        "cobblemon:slate_ball": 2500,
+        "cobblemon:sport_ball": 1500,
+        "cobblemon:sun_stone": 1500,
+        "cobblemon:thunder_stone": 1500,
+        "cobblemon:timer_ball": 2000,
+        "cobblemon:ultra_ball": 5000,
+        "cobblemon:verdant_ball": 2500,
+        "cobblemon:water_stone": 1500
+      }
     },
     {
       "key": "create-aeronautics-pack",
@@ -3412,6 +5708,424 @@ window.CSBDATA = {
         "create:super_glue": 300,
         "create:wrench": 500,
         "create:zinc_ingot": 120
+      }
+    },
+    {
+      "key": "daffasarsenal-pack",
+      "name": {
+        "en": "daffasarsenal-pack",
+        "zh": "daffasarsenal-pack"
+      },
+      "files": {
+        "daffa_crate.json": {
+          "name": "#AA3333 Daffa 军火箱",
+          "key": "csgobox:csgo_key3",
+          "drop": 0.02,
+          "random": [
+            625,
+            125,
+            25,
+            6,
+            4
+          ],
+          "requires": [
+            "tacz",
+            "daffas_arsenal"
+          ],
+          "grade5": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:auxur\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:wawan20002\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:mg338\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:southeastmomssecretweapon3\"}"
+            }
+          ],
+          "grade4": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:ssg69\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:wawan2000\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:rpd\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:hk417\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:ss1_v5g\"}"
+            }
+          ],
+          "grade3": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:hk416\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:scarlalala\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:sg552\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:g36c_commando\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:m79sohrt\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 24,
+              "tag": "{AmmoId:\"daffas_arsenal:500\"}"
+            }
+          ],
+          "grade2": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:ak47\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:g36c\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:mp5k\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:nova6\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:hk45_sup\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 64,
+              "tag": "{AmmoId:\"daffas_arsenal:acp45\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 32,
+              "tag": "{AmmoId:\"daffas_arsenal:daffas_flechette\"}"
+            }
+          ],
+          "grade1": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:welrod\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:makten_single\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:p99_nohak\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 32,
+              "tag": "{AmmoId:\"daffas_arsenal:acp45\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 16,
+              "tag": "{AmmoId:\"daffas_arsenal:water\"}"
+            },
+            {
+              "id": "minecraft:gunpowder",
+              "count": 8
+            }
+          ]
+        },
+        "daffa_terminal.json": {
+          "name": "#AA3333 Daffa 军火终端",
+          "type": "terminal",
+          "drop": 0.05,
+          "random": [
+            625,
+            125,
+            25,
+            6,
+            4
+          ],
+          "requires": [
+            "tacz",
+            "daffas_arsenal"
+          ],
+          "grade5": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:auxur\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:wawan20002\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:southeastmomssecretweapon3\"}"
+            }
+          ],
+          "grade4": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:ssg69s\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:mg338\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:rpd\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:hk417\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 24,
+              "tag": "{AmmoId:\"daffas_arsenal:500\"}"
+            },
+            {
+              "id": "tacz:attachment",
+              "count": 1,
+              "tag": "{AttachmentId:\"daffas_arsenal:scope_wawan2000\"}"
+            }
+          ],
+          "grade3": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:hk416_sup\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:scarhahaha\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:sgputer2\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:samula3\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 8,
+              "tag": "{AmmoId:\"daffas_arsenal:daffas_40mm\"}"
+            },
+            {
+              "id": "tacz:attachment",
+              "count": 1,
+              "tag": "{AttachmentId:\"daffas_arsenal:scope_auxur\"}"
+            }
+          ],
+          "grade2": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:ak472nd\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:g36\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:apacoba9_sup\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:nova9\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 32,
+              "tag": "{AmmoId:\"daffas_arsenal:daffas_flechette\"}"
+            },
+            {
+              "id": "tacz:attachment",
+              "count": 1,
+              "tag": "{AttachmentId:\"daffas_arsenal:reflect_digi_daw\"}"
+            }
+          ],
+          "grade1": [
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:hk45\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:taurus2\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:gerosa\"}"
+            },
+            {
+              "id": "tacz:modern_kinetic_gun",
+              "count": 1,
+              "tag": "{GunId:\"daffas_arsenal:harpa9\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 64,
+              "tag": "{AmmoId:\"daffas_arsenal:acp45\"}"
+            },
+            {
+              "id": "tacz:ammo",
+              "count": 32,
+              "tag": "{AmmoId:\"daffas_arsenal:elektrikal\"}"
+            }
+          ]
+        }
+      },
+      "prices": {
+        "tacz:ammo#daffas_arsenal:500": 900,
+        "tacz:ammo#daffas_arsenal:acp45": 200,
+        "tacz:ammo#daffas_arsenal:daffas_40mm": 800,
+        "tacz:ammo#daffas_arsenal:daffas_flechette": 600,
+        "tacz:ammo#daffas_arsenal:elektrikal": 400,
+        "tacz:ammo#daffas_arsenal:water": 100,
+        "tacz:attachment#daffas_arsenal:knife_skill": 800,
+        "tacz:attachment#daffas_arsenal:laser_only": 600,
+        "tacz:attachment#daffas_arsenal:laser_regular": 600,
+        "tacz:attachment#daffas_arsenal:makten_stock": 400,
+        "tacz:attachment#daffas_arsenal:mgup1": 500,
+        "tacz:attachment#daffas_arsenal:mgup2": 600,
+        "tacz:attachment#daffas_arsenal:muzzle_silencer_bandage": 800,
+        "tacz:attachment#daffas_arsenal:muzzle_silencer_heknah": 800,
+        "tacz:attachment#daffas_arsenal:reflect_digi_daw": 1200,
+        "tacz:attachment#daffas_arsenal:reflect_digi_daw_2nd": 1200,
+        "tacz:attachment#daffas_arsenal:reflect_redot": 1000,
+        "tacz:attachment#daffas_arsenal:scope_auxur": 2400,
+        "tacz:attachment#daffas_arsenal:scope_g36": 2000,
+        "tacz:attachment#daffas_arsenal:scope_g362": 2000,
+        "tacz:attachment#daffas_arsenal:scope_m2ampon": 2200,
+        "tacz:attachment#daffas_arsenal:scope_m2ampon2": 2200,
+        "tacz:attachment#daffas_arsenal:scope_ssg69": 2400,
+        "tacz:attachment#daffas_arsenal:scope_wawan2000": 2600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:ak47": 6000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:ak472nd": 6200,
+        "tacz:modern_kinetic_gun#daffas_arsenal:aksopmod": 6500,
+        "tacz:modern_kinetic_gun#daffas_arsenal:apacoba9": 5200,
+        "tacz:modern_kinetic_gun#daffas_arsenal:apacoba9_sup": 5600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:auxur": 15000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:g36": 6800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:g36c": 6600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:g36c_commando": 7000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:gerosa": 2800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:harpa9": 3000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:hk416": 7500,
+        "tacz:modern_kinetic_gun#daffas_arsenal:hk416_sup": 7800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:hk417": 8000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:hk45": 2600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:hk45_sup": 2800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:m79": 6000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:m79sohrt": 6400,
+        "tacz:modern_kinetic_gun#daffas_arsenal:makten_single": 2400,
+        "tacz:modern_kinetic_gun#daffas_arsenal:makten_single_taktis": 2600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:mg338": 13000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:migraine3": 4800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:mp5k": 5000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:nova": 4500,
+        "tacz:modern_kinetic_gun#daffas_arsenal:nova6": 5000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:nova9": 5400,
+        "tacz:modern_kinetic_gun#daffas_arsenal:p99_hak": 2200,
+        "tacz:modern_kinetic_gun#daffas_arsenal:p99_nohak": 2000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:pego": 2000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:pego762": 2400,
+        "tacz:modern_kinetic_gun#daffas_arsenal:pegomc": 3000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:pegont": 2200,
+        "tacz:modern_kinetic_gun#daffas_arsenal:pegontmc": 2600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:rpd": 10000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:samula3": 5200,
+        "tacz:modern_kinetic_gun#daffas_arsenal:scarhahaha": 7600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:scarlalala": 7600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:sg550": 6800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:sg552": 7000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:sgputer": 7200,
+        "tacz:modern_kinetic_gun#daffas_arsenal:sgputer2": 7400,
+        "tacz:modern_kinetic_gun#daffas_arsenal:sl8": 6000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:southeastmomssecretweapon": 12000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:southeastmomssecretweapon2": 13000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:southeastmomssecretweapon3": 14000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:spasi15": 4800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:ss1_v2": 6400,
+        "tacz:modern_kinetic_gun#daffas_arsenal:ss1_v5": 6600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:ss1_v5g": 6800,
+        "tacz:modern_kinetic_gun#daffas_arsenal:ssg69": 12000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:ssg69s": 12600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:taurus": 2400,
+        "tacz:modern_kinetic_gun#daffas_arsenal:taurus2": 2600,
+        "tacz:modern_kinetic_gun#daffas_arsenal:uji": 2200,
+        "tacz:modern_kinetic_gun#daffas_arsenal:wawan2000": 13000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:wawan20002": 14000,
+        "tacz:modern_kinetic_gun#daffas_arsenal:welrod": 2000
       }
     },
     {
@@ -6721,6 +9435,871 @@ window.CSBDATA = {
       }
     },
     {
+      "key": "pointblank-pack",
+      "name": {
+        "en": "pointblank-pack",
+        "zh": "pointblank-pack"
+      },
+      "files": {
+        "pb_crate.json": {
+          "name": "#AA3333 Point Blank 军火箱",
+          "key": "csgobox:csgo_key3",
+          "drop": 0.02,
+          "random": [
+            625,
+            125,
+            25,
+            6,
+            4
+          ],
+          "requires": [
+            "pointblank"
+          ],
+          "grade5": [
+            {
+              "id": "pointblank:javelin",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m134minigun",
+              "count": 1
+            },
+            {
+              "id": "pointblank:gm6lynx",
+              "count": 1
+            },
+            {
+              "id": "pointblank:xm29",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "pointblank:ballista",
+              "count": 1
+            },
+            {
+              "id": "pointblank:c14",
+              "count": 1
+            },
+            {
+              "id": "pointblank:l96a1",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mk48",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m249",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "pointblank:hk416",
+              "count": 1
+            },
+            {
+              "id": "pointblank:ak12",
+              "count": 1
+            },
+            {
+              "id": "pointblank:scarl",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mk14ebr",
+              "count": 1
+            },
+            {
+              "id": "pointblank:aa12",
+              "count": 1
+            },
+            {
+              "id": "pointblank:uar10",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "pointblank:ak47",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m4a1",
+              "count": 1
+            },
+            {
+              "id": "pointblank:g36c",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mp5",
+              "count": 1
+            },
+            {
+              "id": "pointblank:vector",
+              "count": 1
+            },
+            {
+              "id": "pointblank:p90",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m870",
+              "count": 1
+            }
+          ],
+          "grade1": [
+            {
+              "id": "pointblank:glock17",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m1911a1",
+              "count": 1
+            },
+            {
+              "id": "pointblank:deserteagle",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m590",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mp7",
+              "count": 1
+            },
+            {
+              "id": "pointblank:ammo9mm",
+              "count": 32
+            },
+            {
+              "id": "pointblank:ammo556",
+              "count": 32
+            },
+            {
+              "id": "pointblank:gunmetal_ingot",
+              "count": 4
+            }
+          ]
+        },
+        "pb_terminal.json": {
+          "name": "#AA3333 Point Blank 军火终端",
+          "type": "terminal",
+          "drop": 0.05,
+          "random": [
+            625,
+            125,
+            25,
+            6,
+            4
+          ],
+          "requires": [
+            "pointblank"
+          ],
+          "grade5": [
+            {
+              "id": "pointblank:javelin",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m134minigun",
+              "count": 1
+            },
+            {
+              "id": "pointblank:gm6lynx",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "pointblank:ballista",
+              "count": 1
+            },
+            {
+              "id": "pointblank:c14",
+              "count": 1
+            },
+            {
+              "id": "pointblank:l96a1",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mk48",
+              "count": 1
+            },
+            {
+              "id": "pointblank:ammo50bmg",
+              "count": 32
+            }
+          ],
+          "grade3": [
+            {
+              "id": "pointblank:hk416",
+              "count": 1
+            },
+            {
+              "id": "pointblank:ak12",
+              "count": 1
+            },
+            {
+              "id": "pointblank:scarl",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mk14ebr",
+              "count": 1
+            },
+            {
+              "id": "pointblank:aa12",
+              "count": 1
+            },
+            {
+              "id": "pointblank:ammo762x51",
+              "count": 64
+            }
+          ],
+          "grade2": [
+            {
+              "id": "pointblank:ak47",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m4a1",
+              "count": 1
+            },
+            {
+              "id": "pointblank:g36c",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mp5",
+              "count": 1
+            },
+            {
+              "id": "pointblank:vector",
+              "count": 1
+            },
+            {
+              "id": "pointblank:p90",
+              "count": 1
+            },
+            {
+              "id": "pointblank:ammo556",
+              "count": 64
+            }
+          ],
+          "grade1": [
+            {
+              "id": "pointblank:glock17",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m1911a1",
+              "count": 1
+            },
+            {
+              "id": "pointblank:deserteagle",
+              "count": 1
+            },
+            {
+              "id": "pointblank:m590",
+              "count": 1
+            },
+            {
+              "id": "pointblank:mp7",
+              "count": 1
+            },
+            {
+              "id": "pointblank:ammo9mm",
+              "count": 64
+            },
+            {
+              "id": "pointblank:ammo45acp",
+              "count": 64
+            },
+            {
+              "id": "pointblank:gunmetal_ingot",
+              "count": 4
+            }
+          ]
+        }
+      },
+      "prices": {
+        "pointblank:aa12": 8000,
+        "pointblank:acog": 1500,
+        "pointblank:aimpoint": 1200,
+        "pointblank:aimpoint_t2": 1400,
+        "pointblank:ak12": 7500,
+        "pointblank:ak47": 6000,
+        "pointblank:ak74": 6200,
+        "pointblank:ak_romgrip": 400,
+        "pointblank:ak_suppressor": 800,
+        "pointblank:ammo12gauge": 300,
+        "pointblank:ammo338lapua": 800,
+        "pointblank:ammo357": 250,
+        "pointblank:ammo45acp": 200,
+        "pointblank:ammo46": 300,
+        "pointblank:ammo50ae": 300,
+        "pointblank:ammo50bmg": 900,
+        "pointblank:ammo545": 400,
+        "pointblank:ammo556": 400,
+        "pointblank:ammo57": 400,
+        "pointblank:ammo68": 450,
+        "pointblank:ammo762": 500,
+        "pointblank:ammo762x51": 550,
+        "pointblank:ammo9mm": 150,
+        "pointblank:ammocreative": 5000,
+        "pointblank:ammolasercharge": 600,
+        "pointblank:an94": 8000,
+        "pointblank:ar57": 6500,
+        "pointblank:ar_muzzlebrake": 600,
+        "pointblank:ar_suppressor": 800,
+        "pointblank:ar_suppressor_tan": 800,
+        "pointblank:at4": 18000,
+        "pointblank:at4_rocket": 2000,
+        "pointblank:aug": 7800,
+        "pointblank:aughbar": 11000,
+        "pointblank:ballista": 15000,
+        "pointblank:bullet": 80,
+        "pointblank:c14": 14000,
+        "pointblank:cantedrail": 600,
+        "pointblank:citoricxs": 5000,
+        "pointblank:delta": 1600,
+        "pointblank:deserteagle": 3000,
+        "pointblank:drake_scope": 2000,
+        "pointblank:eaglescope": 2000,
+        "pointblank:fn40": 2000,
+        "pointblank:foregrip": 400,
+        "pointblank:foregrip_tan": 400,
+        "pointblank:g3": 7000,
+        "pointblank:g36c": 7000,
+        "pointblank:g36k": 6800,
+        "pointblank:g41": 7200,
+        "pointblank:glock17": 2000,
+        "pointblank:glock18": 2600,
+        "pointblank:glockstock": 400,
+        "pointblank:gm6lynx": 16000,
+        "pointblank:gp25": 4000,
+        "pointblank:grenade": 600,
+        "pointblank:grenade20mm": 800,
+        "pointblank:grenade40mm": 700,
+        "pointblank:guninternals": 1000,
+        "pointblank:gunmetal_ingot": 300,
+        "pointblank:gunmetal_mesh": 800,
+        "pointblank:gunmetal_nugget": 50,
+        "pointblank:hamr": 2600,
+        "pointblank:hawk_scope": 2200,
+        "pointblank:heragrip": 400,
+        "pointblank:hi_red": 800,
+        "pointblank:hi_red_zoom": 900,
+        "pointblank:hk416": 7500,
+        "pointblank:holographic": 1300,
+        "pointblank:holographic558": 1300,
+        "pointblank:holographic_em": 1400,
+        "pointblank:hp_suppressor": 800,
+        "pointblank:hs12": 5400,
+        "pointblank:javelin": 22000,
+        "pointblank:javelin_rocket": 3000,
+        "pointblank:l96a1": 14000,
+        "pointblank:l96a1_hyperbeast": 3000,
+        "pointblank:lamg": 10000,
+        "pointblank:m1014": 6000,
+        "pointblank:m134minigun": 18000,
+        "pointblank:m16a1": 5000,
+        "pointblank:m1911a1": 2000,
+        "pointblank:m203launcher": 4000,
+        "pointblank:m249": 13000,
+        "pointblank:m32mgl": 14000,
+        "pointblank:m4a1": 6500,
+        "pointblank:m4a1_asiimov": 3000,
+        "pointblank:m4a1_new": 3000,
+        "pointblank:m4a1mod1": 7000,
+        "pointblank:m4sopmodii": 7500,
+        "pointblank:m4sopmodii_bartender": 3000,
+        "pointblank:m4sopmodii_old": 3000,
+        "pointblank:m590": 4500,
+        "pointblank:m590_old": 3000,
+        "pointblank:m870": 4500,
+        "pointblank:m9": 1600,
+        "pointblank:m950": 3400,
+        "pointblank:m9_stock": 500,
+        "pointblank:mk14ebr": 8500,
+        "pointblank:mk48": 12000,
+        "pointblank:moa": 1000,
+        "pointblank:moa_hg": 1000,
+        "pointblank:motor": 1200,
+        "pointblank:mp5": 5000,
+        "pointblank:mp7": 4200,
+        "pointblank:operatorreflex": 1600,
+        "pointblank:p30l": 2200,
+        "pointblank:p30l_compensator": 400,
+        "pointblank:p90": 6800,
+        "pointblank:precision_scope": 2500,
+        "pointblank:printer": 2500,
+        "pointblank:processor": 1500,
+        "pointblank:railriser": 500,
+        "pointblank:rf_suppressor": 900,
+        "pointblank:rhino": 2600,
+        "pointblank:ro635": 3400,
+        "pointblank:rspec": 2400,
+        "pointblank:scarl": 7500,
+        "pointblank:scarl_iss": 3000,
+        "pointblank:sg_suppressor": 800,
+        "pointblank:shortgrip": 400,
+        "pointblank:sl8": 6000,
+        "pointblank:smaw": 18000,
+        "pointblank:smg_muzzlebrake": 600,
+        "pointblank:smg_suppressor": 800,
+        "pointblank:spas12": 6500,
+        "pointblank:spear": 1200,
+        "pointblank:spearblack": 1200,
+        "pointblank:specter": 1500,
+        "pointblank:srs": 2600,
+        "pointblank:star15": 4000,
+        "pointblank:star15mod3receiver": 800,
+        "pointblank:stubbygrip": 400,
+        "pointblank:stubbygriptan": 400,
+        "pointblank:tmp": 3200,
+        "pointblank:tti_viper": 2400,
+        "pointblank:uar10": 9000,
+        "pointblank:ulg99cannon": 3000,
+        "pointblank:ump45": 5200,
+        "pointblank:usp45": 1800,
+        "pointblank:vector": 6000,
+        "pointblank:wa2000": 12000,
+        "pointblank:wolf_scope": 2400,
+        "pointblank:xm29": 15000,
+        "pointblank:xm3": 11000,
+        "pointblank:xm7": 8000,
+        "pointblank:xm7_suppressor": 900
+      }
+    },
+    {
+      "key": "prefab-pack",
+      "name": {
+        "en": "prefab-pack",
+        "zh": "prefab-pack"
+      },
+      "files": {
+        "prefab_crate.json": {
+          "name": "#DDAA55 Prefab 蓝图军火箱",
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "requires": [
+            "prefab"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "grade5": [
+            {
+              "id": "prefab:item_magic_temple",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_saloon",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_wind_mill",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_aqua_base_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_town_hall",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_netherite",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "prefab:item_ski_lodge",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_villager_houses",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_jail",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_watch_tower",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_warehouse_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_modern_buildings_advanced",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_obsidian",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "prefab:item_house_advanced",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_farm_advanced",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_machinery_tower",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_mineshaft_entrance",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_modern_buildings_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_compressed_chest",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_diamond",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_steel",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "prefab:item_house_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_farm",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_farm_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_modern_buildings",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_defense_bunker",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_warehouse",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_wooden_crate",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_diamond",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_iron",
+              "count": 1
+            }
+          ],
+          "grade1": [
+            {
+              "id": "prefab:item_house",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_grassy_plain",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_instant_bridge",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_upgrade",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_wood",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_stone",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_gold",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_iron",
+              "count": 1
+            },
+            {
+              "id": "prefab:block_compressed_stone",
+              "count": 1
+            },
+            {
+              "id": "prefab:block_quartz_crete_chiseled",
+              "count": 1
+            }
+          ]
+        },
+        "prefab_terminal.json": {
+          "name": "#DDAA55 Prefab 蓝图终端",
+          "type": "terminal",
+          "drop": 0.05,
+          "requires": [
+            "prefab"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "grade5": [
+            {
+              "id": "prefab:item_magic_temple",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_saloon",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_wind_mill",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_aqua_base_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_town_hall",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_netherite",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "prefab:item_ski_lodge",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_villager_houses",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_jail",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_watch_tower",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_warehouse_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_modern_buildings_advanced",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_obsidian",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "prefab:item_house_advanced",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_farm_advanced",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_machinery_tower",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_mineshaft_entrance",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_modern_buildings_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_compressed_chest",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_diamond",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_steel",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "prefab:item_house_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_farm",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_farm_improved",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_modern_buildings",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_defense_bunker",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_warehouse",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_wooden_crate",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_diamond",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_swift_blade_iron",
+              "count": 1
+            }
+          ],
+          "grade1": [
+            {
+              "id": "prefab:item_house",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_grassy_plain",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_instant_bridge",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_upgrade",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_wood",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_stone",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_gold",
+              "count": 1
+            },
+            {
+              "id": "prefab:item_sickle_iron",
+              "count": 1
+            },
+            {
+              "id": "prefab:block_compressed_stone",
+              "count": 1
+            },
+            {
+              "id": "prefab:block_quartz_crete_chiseled",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "prefab:block_compressed_stone": 200,
+        "prefab:block_quartz_crete_chiseled": 400,
+        "prefab:item_aqua_base_improved": 18000,
+        "prefab:item_compressed_chest": 1200,
+        "prefab:item_defense_bunker": 2500,
+        "prefab:item_farm": 1500,
+        "prefab:item_farm_advanced": 5500,
+        "prefab:item_farm_improved": 3000,
+        "prefab:item_grassy_plain": 1200,
+        "prefab:item_house": 800,
+        "prefab:item_house_advanced": 4500,
+        "prefab:item_house_improved": 2000,
+        "prefab:item_instant_bridge": 1200,
+        "prefab:item_jail": 4000,
+        "prefab:item_machinery_tower": 5000,
+        "prefab:item_magic_temple": 15000,
+        "prefab:item_mineshaft_entrance": 1800,
+        "prefab:item_modern_buildings": 2500,
+        "prefab:item_modern_buildings_advanced": 8000,
+        "prefab:item_modern_buildings_improved": 5000,
+        "prefab:item_saloon": 12000,
+        "prefab:item_sickle_diamond": 1600,
+        "prefab:item_sickle_gold": 200,
+        "prefab:item_sickle_iron": 400,
+        "prefab:item_sickle_stone": 90,
+        "prefab:item_sickle_wood": 50,
+        "prefab:item_ski_lodge": 6000,
+        "prefab:item_swift_blade_diamond": 2600,
+        "prefab:item_swift_blade_iron": 700,
+        "prefab:item_swift_blade_netherite": 7000,
+        "prefab:item_swift_blade_obsidian": 3200,
+        "prefab:item_swift_blade_steel": 900,
+        "prefab:item_town_hall": 6000,
+        "prefab:item_upgrade": 300,
+        "prefab:item_villager_houses": 4500,
+        "prefab:item_watch_tower": 3500,
+        "prefab:item_warehouse": 3000,
+        "prefab:item_warehouse_improved": 6500,
+        "prefab:item_wind_mill": 12000,
+        "prefab:item_wooden_crate": 500
+      }
+    },
+    {
       "key": "preview-test-pack",
       "name": {
         "en": "preview-test-pack",
@@ -7098,6 +10677,381 @@ window.CSBDATA = {
         "immersive_aircraft:hull": 300,
         "immersive_aircraft:engine": 600,
         "immersive_aircraft:propeller": 400
+      }
+    },
+    {
+      "key": "simply-swords-pack",
+      "name": {
+        "en": "simply-swords-pack",
+        "zh": "simply-swords-pack"
+      },
+      "files": {
+        "ss_crate.json": {
+          "name": "#BF8F2F 简剑传奇军火箱",
+          "requires": [
+            "simplyswords"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "simplyswords:iron_longsword",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_claymore",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_spear",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_katana",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_longsword",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_katana",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_twinblade",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_sai",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_rapier",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_cutlass",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "simplyswords:diamond_longsword",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_katana",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_scythe",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_greataxe",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_halberd",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_twinblade",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_chakram",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_warglaive",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:brimstone_claymore",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:emberlash",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "simplyswords:netherite_longsword",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:netherite_katana",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:netherite_scythe",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:netherite_warglaive",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:netherite_halberd",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:tampered_remnant",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:contained_remnant",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "simplyswords:empowered_remnant",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:bloodwake",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:frostfall",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:emberblade",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:flamewind",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:dreadtide",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:gloampiercer",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:bramblethorn",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:dreadwhisper",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "simplyswords:awakened_lichblade",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:caelestis",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:arcanethyst",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:enigma",
+              "count": 1
+            }
+          ]
+        },
+        "ss_terminal.json": {
+          "name": "#BF8F2F 简剑锻造终端机",
+          "requires": [
+            "simplyswords"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "type": "terminal",
+          "drop": 0.05,
+          "grade1": [
+            {
+              "id": "simplyswords:iron_longsword",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_spear",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_katana",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_claymore",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_cutlass",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:iron_sai",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:brimstone_claymore",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:emberlash",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "simplyswords:diamond_longsword",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_katana",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_scythe",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_halberd",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:diamond_chakram",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "simplyswords:netherite_longsword",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:netherite_katana",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:netherite_scythe",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:tampered_remnant",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:contained_remnant",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:empowered_remnant",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "simplyswords:bloodwake",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:frostfall",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:emberblade",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:flamewind",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:dreadtide",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:gloampiercer",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "simplyswords:awakened_lichblade",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:caelestis",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:arcanethyst",
+              "count": 1
+            },
+            {
+              "id": "simplyswords:enigma",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "simplyswords:arcanethyst": 35000,
+        "simplyswords:awakened_lichblade": 40000,
+        "simplyswords:bloodwake": 18000,
+        "simplyswords:bramblethorn": 12000,
+        "simplyswords:brimstone_claymore": 4000,
+        "simplyswords:caelestis": 35000,
+        "simplyswords:contained_remnant": 8000,
+        "simplyswords:diamond_chakram": 6000,
+        "simplyswords:diamond_greataxe": 6000,
+        "simplyswords:diamond_halberd": 6000,
+        "simplyswords:diamond_katana": 6000,
+        "simplyswords:diamond_longsword": 6000,
+        "simplyswords:diamond_scythe": 6000,
+        "simplyswords:diamond_twinblade": 6000,
+        "simplyswords:diamond_warglaive": 6000,
+        "simplyswords:dreadtide": 16000,
+        "simplyswords:dreadwhisper": 12000,
+        "simplyswords:emberblade": 15000,
+        "simplyswords:emberlash": 4000,
+        "simplyswords:empowered_remnant": 12000,
+        "simplyswords:enigma": 32000,
+        "simplyswords:flamewind": 16000,
+        "simplyswords:frostfall": 16000,
+        "simplyswords:gloampiercer": 14000,
+        "simplyswords:iron_claymore": 800,
+        "simplyswords:iron_cutlass": 800,
+        "simplyswords:iron_katana": 800,
+        "simplyswords:iron_longsword": 800,
+        "simplyswords:iron_rapier": 800,
+        "simplyswords:iron_sai": 800,
+        "simplyswords:iron_spear": 800,
+        "simplyswords:iron_twinblade": 800,
+        "simplyswords:netherite_halberd": 12000,
+        "simplyswords:netherite_katana": 12000,
+        "simplyswords:netherite_longsword": 12000,
+        "simplyswords:netherite_scythe": 12000,
+        "simplyswords:netherite_warglaive": 12000,
+        "simplyswords:tampered_remnant": 8000
       }
     },
     {
@@ -9194,6 +13148,407 @@ window.CSBDATA = {
       }
     },
     {
+      "key": "spartan-pack",
+      "name": {
+        "en": "spartan-pack",
+        "zh": "spartan-pack"
+      },
+      "files": {
+        "spartan_crate.json": {
+          "name": "#5F5FBF 斯巴达军械库",
+          "requires": [
+            "spartanweaponry",
+            "spartanshields"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "spartanweaponry:wooden_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:stone_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:stone_dagger",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:wooden_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:copper_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:golden_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:wooden_tower_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_bolt",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_arrow",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "spartanweaponry:iron_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_katana",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_battleaxe",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_spear",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_warhammer",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_quarterstaff",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:golden_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:golden_katana",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:iron_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:iron_tower_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:obsidian_basic_shield",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "spartanweaponry:diamond_katana",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_saber",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_rapier",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_spear",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_scythe",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_quarterstaff",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_longbow",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_heavy_crossbow",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:diamond_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:diamond_tower_shield",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "spartanweaponry:diamond_halberd",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_lance",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_greatsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_warhammer",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_battleaxe",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_javelin",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:netherite_tower_shield",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "spartanweaponry:netherite_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:netherite_katana",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:netherite_halberd",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:netherite_greatsword",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:netherite_basic_shield",
+              "count": 1
+            }
+          ]
+        },
+        "spartan_terminal.json": {
+          "name": "#5F5FBF 斯巴达武备终端机",
+          "requires": [
+            "spartanweaponry",
+            "spartanshields"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "type": "terminal",
+          "drop": 0.05,
+          "grade1": [
+            {
+              "id": "spartanweaponry:wooden_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:stone_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:wooden_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:copper_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:golden_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:iron_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:iron_tower_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_katana",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_battleaxe",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_spear",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:iron_warhammer",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "spartanweaponry:diamond_katana",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_saber",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_rapier",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_spear",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_scythe",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_longbow",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_heavy_crossbow",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:diamond_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:diamond_tower_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanshields:obsidian_basic_shield",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "spartanweaponry:diamond_halberd",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_greatsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_warhammer",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:diamond_lance",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "spartanshields:netherite_tower_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:netherite_longsword",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:netherite_katana",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "spartanshields:netherite_basic_shield",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:netherite_halberd",
+              "count": 1
+            },
+            {
+              "id": "spartanweaponry:netherite_greatsword",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "spartanshields:copper_basic_shield": 900,
+        "spartanshields:diamond_basic_shield": 6000,
+        "spartanshields:diamond_tower_shield": 7000,
+        "spartanshields:golden_basic_shield": 700,
+        "spartanshields:iron_basic_shield": 1200,
+        "spartanshields:iron_tower_shield": 1800,
+        "spartanshields:netherite_basic_shield": 20000,
+        "spartanshields:netherite_tower_shield": 24000,
+        "spartanshields:obsidian_basic_shield": 3000,
+        "spartanshields:wooden_basic_shield": 200,
+        "spartanshields:wooden_tower_shield": 300,
+        "spartanweaponry:diamond_arrow": 30,
+        "spartanweaponry:diamond_battleaxe": 10000,
+        "spartanweaponry:diamond_bolt": 30,
+        "spartanweaponry:diamond_greatsword": 11000,
+        "spartanweaponry:diamond_halberd": 11000,
+        "spartanweaponry:diamond_heavy_crossbow": 6500,
+        "spartanweaponry:diamond_javelin": 9000,
+        "spartanweaponry:diamond_katana": 7000,
+        "spartanweaponry:diamond_lance": 10000,
+        "spartanweaponry:diamond_longbow": 6000,
+        "spartanweaponry:diamond_quarterstaff": 6500,
+        "spartanweaponry:diamond_rapier": 7000,
+        "spartanweaponry:diamond_saber": 7000,
+        "spartanweaponry:diamond_scythe": 7500,
+        "spartanweaponry:diamond_spear": 7000,
+        "spartanweaponry:diamond_warhammer": 11000,
+        "spartanweaponry:golden_katana": 800,
+        "spartanweaponry:golden_longsword": 800,
+        "spartanweaponry:iron_battleaxe": 1800,
+        "spartanweaponry:iron_katana": 1800,
+        "spartanweaponry:iron_longsword": 1800,
+        "spartanweaponry:iron_quarterstaff": 1500,
+        "spartanweaponry:iron_spear": 1600,
+        "spartanweaponry:iron_warhammer": 2000,
+        "spartanweaponry:netherite_greatsword": 24000,
+        "spartanweaponry:netherite_halberd": 24000,
+        "spartanweaponry:netherite_katana": 22000,
+        "spartanweaponry:netherite_longsword": 22000,
+        "spartanweaponry:stone_dagger": 120,
+        "spartanweaponry:stone_longsword": 150,
+        "spartanweaponry:wooden_longsword": 60
+      }
+    },
+    {
       "key": "superb-warfare-pack",
       "name": {
         "en": "Superb Warfare compat pack",
@@ -10445,6 +14800,7 @@ window.CSBDATA = {
       },
       "prices": {
         "minecraft:gunpowder": 100,
+        "minecraft:iron_nugget": 10,
         "tacz:ammo#tacz:12g": 1500,
         "tacz:ammo#tacz:45acp": 150,
         "tacz:ammo#tacz:556x45": 400,
@@ -10475,6 +14831,464 @@ window.CSBDATA = {
         "tacz:modern_kinetic_gun#tacz:spas_12": 3000,
         "tacz:modern_kinetic_gun#tacz:timeless50": 30000,
         "tacz:modern_kinetic_gun#tacz:ump45": 1500
+      }
+    },
+    {
+      "key": "twilight-forest-pack",
+      "name": {
+        "en": "twilight-forest-pack",
+        "zh": "twilight-forest-pack"
+      },
+      "files": {
+        "tf_crate.json": {
+          "name": "#2F8F5F 暮色森林远征军火箱",
+          "requires": [
+            "twilightforest"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "key": "csgobox:csgo_key0",
+          "drop": 1.0,
+          "grade1": [
+            {
+              "id": "twilightforest:filled_magic_map",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:filled_maze_map",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:filled_ore_map",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:maze_wafer",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:hydra_chop",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:steeleaf_block",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:minotaur_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:naga_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:glass_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:transformation_powder",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "twilightforest:arctic_helmet",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:arctic_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:arctic_leggings",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:arctic_boots",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:steeleaf_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:steeleaf_helmet",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:steeleaf_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:steeleaf_leggings",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:steeleaf_boots",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_keeping_1",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_life_1",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ironwood_sword",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "twilightforest:knightmetal_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knightmetal_helmet",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knightmetal_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knightmetal_leggings",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knightmetal_boots",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knightmetal_shield",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:diamond_minotaur_axe",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_keeping_2",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_life_2",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:moonworm_queen",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ice_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ironwood_chestplate",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "twilightforest:fiery_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fiery_helmet",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fiery_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fiery_leggings",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fiery_boots",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:block_and_chain",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ice_bow",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ender_bow",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:lifedrain_scepter",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fortification_scepter",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_keeping_3",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knight_phantom_spawn_egg",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "twilightforest:lamp_of_cinders",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:mazebreaker_pickaxe",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:hydra_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ur_ghast_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:snow_queen_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:lich_spawn_egg",
+              "count": 1
+            }
+          ]
+        },
+        "tf_terminal.json": {
+          "name": "#2F8F5F 暮色集市终端机",
+          "requires": [
+            "twilightforest"
+          ],
+          "random": [
+            40,
+            30,
+            20,
+            7,
+            3
+          ],
+          "type": "terminal",
+          "drop": 0.05,
+          "grade1": [
+            {
+              "id": "twilightforest:filled_magic_map",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:filled_maze_map",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:filled_ore_map",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:steeleaf_block",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ironwood_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ironwood_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:arctic_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_keeping_1",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_life_1",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_keeping_2",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_life_2",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:charm_of_keeping_3",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ice_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:glass_sword",
+              "count": 1
+            }
+          ],
+          "grade2": [
+            {
+              "id": "twilightforest:knightmetal_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knightmetal_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:knightmetal_shield",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:diamond_minotaur_axe",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fiery_sword",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fiery_chestplate",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:block_and_chain",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ice_bow",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:ender_bow",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:moonworm_queen",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:lifedrain_scepter",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:fortification_scepter",
+              "count": 1
+            }
+          ],
+          "grade3": [
+            {
+              "id": "twilightforest:mazebreaker_pickaxe",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:lamp_of_cinders",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:naga_boss_spawner",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:hydra_chop",
+              "count": 1
+            }
+          ],
+          "grade4": [
+            {
+              "id": "twilightforest:lich_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:hydra_spawn_egg",
+              "count": 1
+            }
+          ],
+          "grade5": [
+            {
+              "id": "twilightforest:ur_ghast_spawn_egg",
+              "count": 1
+            },
+            {
+              "id": "twilightforest:snow_queen_spawn_egg",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "prices": {
+        "twilightforest:arctic_boots": 1200,
+        "twilightforest:arctic_chestplate": 2000,
+        "twilightforest:arctic_helmet": 1200,
+        "twilightforest:arctic_leggings": 1500,
+        "twilightforest:block_and_chain": 6000,
+        "twilightforest:charm_of_keeping_1": 1000,
+        "twilightforest:charm_of_keeping_2": 2000,
+        "twilightforest:charm_of_keeping_3": 3000,
+        "twilightforest:charm_of_life_1": 800,
+        "twilightforest:charm_of_life_2": 1500,
+        "twilightforest:diamond_minotaur_axe": 6000,
+        "twilightforest:ender_bow": 5000,
+        "twilightforest:fiery_boots": 4000,
+        "twilightforest:fiery_chestplate": 6000,
+        "twilightforest:fiery_helmet": 4000,
+        "twilightforest:fiery_leggings": 5000,
+        "twilightforest:fiery_sword": 7000,
+        "twilightforest:filled_magic_map": 600,
+        "twilightforest:filled_maze_map": 500,
+        "twilightforest:filled_ore_map": 500,
+        "twilightforest:fortification_scepter": 5000,
+        "twilightforest:glass_sword": 800,
+        "twilightforest:hydra_chop": 400,
+        "twilightforest:hydra_spawn_egg": 30000,
+        "twilightforest:ice_bow": 5000,
+        "twilightforest:ice_sword": 3500,
+        "twilightforest:ironwood_chestplate": 2000,
+        "twilightforest:ironwood_sword": 900,
+        "twilightforest:knight_phantom_spawn_egg": 9000,
+        "twilightforest:knightmetal_boots": 3000,
+        "twilightforest:knightmetal_chestplate": 4500,
+        "twilightforest:knightmetal_helmet": 3000,
+        "twilightforest:knightmetal_leggings": 3500,
+        "twilightforest:knightmetal_shield": 4000,
+        "twilightforest:knightmetal_sword": 4500,
+        "twilightforest:lamp_of_cinders": 20000,
+        "twilightforest:lich_spawn_egg": 25000,
+        "twilightforest:lifedrain_scepter": 6000,
+        "twilightforest:maze_wafer": 100,
+        "twilightforest:mazebreaker_pickaxe": 12000,
+        "twilightforest:minotaur_spawn_egg": 2000,
+        "twilightforest:moonworm_queen": 4000,
+        "twilightforest:naga_boss_spawner": 6000,
+        "twilightforest:naga_spawn_egg": 2500,
+        "twilightforest:snow_queen_spawn_egg": 30000,
+        "twilightforest:steeleaf_block": 300,
+        "twilightforest:steeleaf_boots": 800,
+        "twilightforest:steeleaf_chestplate": 1200,
+        "twilightforest:steeleaf_helmet": 800,
+        "twilightforest:steeleaf_leggings": 900,
+        "twilightforest:steeleaf_sword": 1000,
+        "twilightforest:transformation_powder": 200,
+        "twilightforest:ur_ghast_spawn_egg": 30000
       }
     }
   ]
