@@ -48,6 +48,7 @@ public final class BoxItemResolver {
         if (stack == null || stack.isEmpty()) {
             return stack;
         }
+        fillTaczGunDefaults(stack);
         String spec = BoxItemCodec.readItemSpec(stack);
         if (spec == null || spec.isBlank()) {
             return stack;
@@ -79,6 +80,34 @@ public final class BoxItemResolver {
             stack.removeTagKey(ItemCsgoBox.TAG_ITEM_SPEC);
             stack.removeTagKey(ItemCsgoBox.TAG_LOOT_TABLE);
             return stack;
+        }
+    }
+
+    /**
+     * Grant-time TACZ gun completeness: box JSON carries only GunId, but a
+     * freshly crafted gun also carries GunFireMode (TACZ's RawGunTableResult
+     * writes fireModeSet[0]). Without it getFireMode reads FireMode.UNKNOWN,
+     * TACZ refuses to shoot ("未知开火模式，无法射击") and the inspect
+     * animation state machine comes up half-initialized. The config loader
+     * already fills it when the gun index happens to be loaded; this retries
+     * at the moment of the grant, when the TACZ data packs are guaranteed up.
+     */
+    private static void fillTaczGunDefaults(ItemStack stack) {
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("tacz") || !stack.hasTag()) {
+            return;
+        }
+        net.minecraft.nbt.CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains("GunId", 8)) {
+            return;
+        }
+        try {
+            net.minecraft.resources.ResourceLocation gunId =
+                    net.minecraft.resources.ResourceLocation.tryParse(tag.getString("GunId").trim());
+            if (gunId != null) {
+                BoxItemCodec.applyDefaultFireMode(stack, gunId);
+            }
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("TACZ grant-time fire-mode fill failed", t);
         }
     }
 

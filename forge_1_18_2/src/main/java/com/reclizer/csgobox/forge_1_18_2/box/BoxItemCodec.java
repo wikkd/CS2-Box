@@ -670,6 +670,34 @@ public final class BoxItemCodec {
      * normalized in place, small NBT type differences are repaired, and an
      * unloaded gun pack is a warning too.
      */
+    /**
+     * Copies the fire mode a freshly crafted gun would carry. TACZ's own
+     * crafting result (RawGunTableResult) writes
+     * {@code GunFireMode = gunData.getFireModeSet().get(0)}; a stack carrying
+     * only GunId reads back {@code FireMode.UNKNOWN}, so TACZ refuses to fire
+     * it ("未知开火模式，无法射击") and the animation state machine starts
+     * half-initialized. Best effort: when the gun index is not loaded yet the
+     * field stays absent (the grant-time fallback retries on open).
+     */
+    static void applyDefaultFireMode(ItemStack stack, ResourceLocation gunId) {
+        try {
+            if (!(stack.getItem() instanceof IGun)) {
+                return;
+            }
+            CompoundTag tag = stack.getOrCreateTag();
+            if (tag.contains(TACZ_FIRE_MODE_TAG, 8)) {
+                return;
+            }
+            TimelessAPI.getCommonGunIndex(gunId)
+                    .map(com.tacz.guns.resource.index.CommonGunIndex::getGunData)
+                    .map(com.tacz.guns.resource.pojo.data.gun.GunData::getFireModeSet)
+                    .filter(modes -> modes != null && !modes.isEmpty())
+                    .ifPresent(modes -> tag.putString(TACZ_FIRE_MODE_TAG, modes.get(0).name()));
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("TACZ default fire-mode fill failed for {}", gunId, t);
+        }
+    }
+
     private static Optional<GunCheckResult> validateTacz(ItemStack stack) {
         try {
             if (!net.minecraftforge.fml.ModList.get().isLoaded(TACZ_MOD_ID)) {
@@ -689,6 +717,9 @@ public final class BoxItemCodec {
             warnings.addAll(normalizeTaczNbt(tag));
             if (check.fireModeCorrection() != null) {
                 tag.putString(TACZ_FIRE_MODE_TAG, check.fireModeCorrection());
+            }
+            if (check.gunId() != null) {
+                applyDefaultFireMode(stack, check.gunId());
             }
             if (ServerLifecycleHooks.getCurrentServer() != null
                     && check.gunId() != null
