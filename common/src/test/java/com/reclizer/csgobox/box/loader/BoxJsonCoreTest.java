@@ -509,4 +509,39 @@ final class BoxJsonCoreTest {
         assertTrue(core.getDiagnostics().isEmpty(), "dry-run diagnostics are rolled back");
         assertFalse(core.hasLoadErrors());
     }
+
+    @Test
+    @DisplayName("a broken file reports a positioned diagnostic, leaves the other boxes loaded, and clears once fixed")
+    void brokenFileIsReportedWithoutBreakingTheRegistry() throws Exception {
+        writePriceTable(boxesDir, PRICES);
+        write(boxesDir, "box_good.json", "{\"name\": \"good\", "
+                + "\"grades\": [{\"id\": \"a\", \"items\": [{\"id\": \"minecraft:stone\"}]}]}");
+        // Truncated mid-object: Gson reports a syntax error with a position.
+        write(boxesDir, "box_broken.json", "{\"name\": \"broken\", \"grades\": [");
+
+        FakeRegistry registry = new FakeRegistry();
+        BoxJsonCore<String, ParsedBox<String>> core =
+                new BoxJsonCore<>(new FakeEra(boxesDir), registry, LOG);
+        core.loadAll();
+
+        assertEquals(Set.of("box_good"), registry.registered.keySet(),
+                "one bad file must not take the valid boxes down with it");
+        assertTrue(core.hasLoadErrors(), "the bad file must surface as a load diagnostic");
+        LoadDiagnostic broken = core.getDiagnostics().stream()
+                .filter(e -> e.file().getFileName().toString().equals("box_broken.json"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no diagnostic for box_broken.json: "
+                        + core.getDiagnostics()));
+        assertTrue(broken.reason().contains("Invalid JSON syntax"),
+                "reason must name the actual problem, got: " + broken.reason());
+        assertTrue(broken.line() > 0, "syntax errors carry a line for the chat click-to-copy entry");
+        assertFalse(broken.warning(), "a parse failure is an error, not a warning");
+
+        // Fixing the file and reloading must clear the diagnostic and register it.
+        write(boxesDir, "box_broken.json", "{\"name\": \"fixed\", "
+                + "\"grades\": [{\"id\": \"a\", \"items\": [{\"id\": \"minecraft:stone\"}]}]}");
+        core.loadAll();
+        assertFalse(core.hasLoadErrors(), "a fixed file must clear the previous diagnostics");
+        assertEquals(Set.of("box_good", "box_broken"), registry.registered.keySet());
+    }
 }

@@ -367,6 +367,25 @@ final class NegotiationModelTest {
     }
 
     @Test
+    @DisplayName("default terminal lifetime is exactly 3 hours and expires on the deadline, not a tick earlier")
+    void threeHourLifetimeBoundary() {
+        assertEquals(3L * 3600L * 1000L, NegotiationModel.COUNT_INITIAL_MS,
+                "the terminal countdown starts at 3 hours (180 minutes)");
+        NegotiationModel m = new NegotiationModel();
+        long start = 1_000_000L;
+        m.start(start);
+        long deadline = start + NegotiationModel.COUNT_INITIAL_MS;
+
+        assertFalse(m.tickServer(deadline - 1), "one millisecond before the deadline still lives");
+        assertNotEquals(NegotiationModel.Status.FAILED, m.status());
+        assertEquals(1, m.countdownRemainingMs(), "countdown keeps the last millisecond");
+
+        assertTrue(m.tickServer(deadline), "the deadline itself expires the negotiation");
+        assertSame(NegotiationModel.Status.FAILED, m.status());
+        assertEquals(0, m.countdownRemainingMs(), "expired countdown clamps to zero");
+    }
+
+    @Test
     @DisplayName("cap round-trips; counter label follows status")
     void capAndCounter() {
         NegotiationModel m = new NegotiationModel();
