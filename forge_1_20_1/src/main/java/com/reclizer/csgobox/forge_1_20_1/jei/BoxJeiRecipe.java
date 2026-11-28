@@ -3,6 +3,7 @@ package com.reclizer.csgobox.forge_1_20_1.jei;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxRegistry;
 import com.reclizer.csgobox.forge_1_20_1.item.ItemCsgoBox;
+import com.reclizer.csgobox.forge_1_20_1.item.ModItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -22,10 +23,12 @@ public record BoxJeiRecipe(BoxDefinition definition, ItemStack boxStack, ItemSta
     public static List<BoxJeiRecipe> fromRegistry() {
         List<BoxJeiRecipe> recipes = new ArrayList<>();
         for (BoxDefinition definition : BoxRegistry.getAll()) {
-            Item boxItem = BuiltInRegistries.ITEM.getOptional(definition.id()).orElse(null);
-            if (boxItem == null) {
-                continue;
-            }
+            // Box items are a fixed set (a box is data, not an item id): since
+            // v2.0.1 there is no per-config csgobox:<box_id> item in the
+            // registry, so a registry lookup by the definition id only finds
+            // the handful of fixedBoxItem crates and silently skips every
+            // config-deployed box (no per-box JEI page).
+            Item boxItem = ModItems.itemForBox(definition.id(), definition.isTerminal());
             ItemStack boxStack = ItemCsgoBox.setBoxId(definition.id(), new ItemStack(boxItem));
             ItemStack keyStack = keyStack(definition);
             recipes.add(new BoxJeiRecipe(definition, boxStack, keyStack));

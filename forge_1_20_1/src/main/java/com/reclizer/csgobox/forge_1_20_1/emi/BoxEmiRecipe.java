@@ -7,6 +7,7 @@ import com.reclizer.csgobox.forge_1_20_1.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxRegistry;
 import com.reclizer.csgobox.forge_1_20_1.box.GradeGroup;
 import com.reclizer.csgobox.forge_1_20_1.item.ItemCsgoBox;
+import com.reclizer.csgobox.forge_1_20_1.item.ModItems;
 import com.reclizer.csgobox.forge_1_20_1.utils.RenderFontTool;
 import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.recipe.EmiRecipeCategory;
@@ -101,10 +102,12 @@ public final class BoxEmiRecipe implements EmiRecipe {
     public static List<BoxEmiRecipe> fromRegistry(EmiRecipeCategory category) {
         List<BoxEmiRecipe> recipes = new ArrayList<>();
         for (BoxDefinition definition : BoxRegistry.getAll()) {
-            Item boxItem = BuiltInRegistries.ITEM.getOptional(definition.id()).orElse(null);
-            if (boxItem == null) {
-                continue;
-            }
+            // Box items are a fixed set (a box is data, not an item id): since
+            // v2.0.1 there is no per-config csgobox:<box_id> item in the
+            // registry, so a registry lookup by the definition id only finds
+            // the handful of fixedBoxItem crates and silently skips every
+            // config-deployed box (no per-box EMI page).
+            Item boxItem = ModItems.itemForBox(definition.id(), definition.isTerminal());
             ItemStack boxStack = ItemCsgoBox.setBoxId(definition.id(), new ItemStack(boxItem));
             ItemStack keyStack = keyStack(definition);
             recipes.add(new BoxEmiRecipe(category, definition, boxStack, keyStack));
