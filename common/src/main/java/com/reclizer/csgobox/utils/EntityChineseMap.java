@@ -26,12 +26,6 @@ public final class EntityChineseMap {
         return entityId.contains(":") ? entityId.substring(entityId.indexOf(":") + 1) : entityId;
     }
 
-    public static String getDisplayNameFull(String entityId) {
-        String zh = ZH_MAP.get(entityId);
-        if (zh != null) return zh + " (" + entityId + ")";
-        return entityId.toString();
-    }
-
     private static void putAll(String[][] entries) {
         for (String[] entry : entries) {
             ZH_MAP.put(entry[0], entry[1]);

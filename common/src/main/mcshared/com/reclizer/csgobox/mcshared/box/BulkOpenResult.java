@@ -28,8 +28,4 @@ public record BulkOpenResult(
     public BulkOpenResult {
         resultItem = resultItem == null ? ItemStack.EMPTY : resultItem.copy();
     }
-
-    public boolean hasAnimation() {
-        return serverSeed != 0L || (animationItems != null && !animationItems.isEmpty());
-    }
 }

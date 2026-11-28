@@ -1,15 +1,11 @@
 package com.tacz.guns.api;
 
 import com.tacz.guns.client.resource.GunDisplayInstance;
-import com.tacz.guns.resource.index.CommonAmmoIndex;
-import com.tacz.guns.resource.index.CommonAttachmentIndex;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * COMPILE-ONLY API STUB for the forge_1_18_2 module (built by the
@@ -19,21 +15,13 @@ import java.util.Set;
  * compiles against these signature stubs instead; at runtime the real mod
  * provides the classes (everything is behind ModList.isLoaded("tacz")).
  * Signatures verified against TACZ's 1.18.2 branch source. Bodies never run.
+ *
+ * <p>Carries only the entry points the module actually calls
+ * (2026-11-29 cleanup: dropped the never-called bulk/ammo/attachment
+ * lookups and their orphan index stubs).</p>
  */
 public final class TimelessAPI {
     public TimelessAPI() {
-    }
-
-    public static Set<Map.Entry<ResourceLocation, CommonGunIndex>> getAllCommonGunIndex() {
-        return null;
-    }
-
-    public static Set<Map.Entry<ResourceLocation, CommonAmmoIndex>> getAllCommonAmmoIndex() {
-        return null;
-    }
-
-    public static Set<Map.Entry<ResourceLocation, CommonAttachmentIndex>> getAllCommonAttachmentIndex() {
-        return null;
     }
 
     public static Optional<GunDisplayInstance> getGunDisplay(ItemStack stack) {
@@ -41,14 +29,6 @@ public final class TimelessAPI {
     }
 
     public static Optional<CommonGunIndex> getCommonGunIndex(ResourceLocation id) {
-        return Optional.empty();
-    }
-
-    public static Optional<CommonAmmoIndex> getCommonAmmoIndex(ResourceLocation id) {
-        return Optional.empty();
-    }
-
-    public static Optional<CommonAttachmentIndex> getCommonAttachmentIndex(ResourceLocation id) {
         return Optional.empty();
     }
 }

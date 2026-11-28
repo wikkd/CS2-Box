@@ -731,7 +731,7 @@ public final class CsgoBoxGameTests {
             helper.assertTrue(shipped.equals(key),
                     "the profession must map level " + level + " to the shipped trade set, got "
                             + key);
-            TradeSet tradeSet = tradeSets.get(shipped).orElse(null);
+            TradeSet tradeSet = tradeSets.get(shipped).map(ref -> ref.value()).orElse(null);
             helper.assertTrue(tradeSet != null,
                     "datapack trade set must have loaded: " + shipped
                             + " (a custom provider/condition decode failure drops the entry)");
@@ -757,7 +757,7 @@ public final class CsgoBoxGameTests {
                 || a.dropRate() != b.dropRate()
                 || !a.dropEntities().equals(b.dropEntities())
                 || a.grades().size() != b.grades().size()
-                || !a.texture().equals(b.texture()) || !a.sound().equals(b.sound())
+                || !a.sound().equals(b.sound())
                 || !a.entityDropRates().equals(b.entityDropRates())
                 || a.enabled() != b.enabled()
                 || !a.requires().equals(b.requires())

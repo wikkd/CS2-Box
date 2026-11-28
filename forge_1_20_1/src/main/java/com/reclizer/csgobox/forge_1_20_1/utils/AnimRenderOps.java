@@ -990,7 +990,7 @@ public final class AnimRenderOps {
      *  EntityType is created once (cached) and dispatched through the vanilla
      *  EntityRenderDispatcher, so SBW's own vehicle renderer draws the
      *  model with no SBW class referenced; size/centring come from the
-     *  probe-measured bounds ({@link #vehicleEntityBounds}) via the shared
+     *  probe-measured bounds ({@link #entityPreviewBounds}) via the shared
      *  fitScaleFor rule (L4 log evidence: modelEntries=1, vertices=true for
      *  freshly created entities). When the entity produces nothing usable
      *  (model resources missing) or the render fails, degrade to SBW's own

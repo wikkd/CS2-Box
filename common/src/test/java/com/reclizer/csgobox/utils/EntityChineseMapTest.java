@@ -30,15 +30,7 @@ final class EntityChineseMapTest {
     }
 
     @Test
-    void displayNameFullKnownIncludesId() {
-        String full = EntityChineseMap.getDisplayNameFull("minecraft:zombie");
-        assertTrue(full.contains("僵尸"), "expected Chinese name in full, got: " + full);
-        assertTrue(full.contains("minecraft:zombie"), "expected id in full, got: " + full);
-    }
-
-    @Test
-    void displayNameFullUnknownReturnsId() {
-        assertEquals("unknown_mod:xyz", EntityChineseMap.getDisplayNameFull("unknown_mod:xyz"));
-        assertEquals("plain", EntityChineseMap.getDisplayNameFull("plain"));
+    void knownEntityReturnsChineseName() {
+        assertEquals("僵尸", EntityChineseMap.getDisplayName("minecraft:zombie"));
     }
 }

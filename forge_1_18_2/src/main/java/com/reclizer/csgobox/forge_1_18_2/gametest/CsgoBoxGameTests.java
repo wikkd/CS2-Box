@@ -837,7 +837,7 @@ public final class CsgoBoxGameTests {
                 || a.dropRate() != b.dropRate()
                 || !a.dropEntities().equals(b.dropEntities())
                 || a.grades().size() != b.grades().size()
-                || !a.texture().equals(b.texture()) || !a.sound().equals(b.sound())
+                || !a.sound().equals(b.sound())
                 || !a.entityDropRates().equals(b.entityDropRates())
                 || a.enabled() != b.enabled()
                 || !a.requires().equals(b.requires())

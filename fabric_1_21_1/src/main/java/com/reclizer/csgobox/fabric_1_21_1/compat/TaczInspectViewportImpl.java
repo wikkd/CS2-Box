@@ -88,19 +88,6 @@ public final class TaczInspectViewportImpl {
         }
         return null;
     }
-
-    private static void exitInternal(ItemStack stack) {
-        SoundPlayManager.stopPlayGunSound();
-        AnimateGeoItemRenderer<?, ?> renderer = taczRenderer(stack);
-        if (renderer == null) {
-            return;
-        }
-        LuaAnimationStateMachine<?> stateMachine = renderer.getStateMachine(stack);
-        if (stateMachine != null && stateMachine.isInitialized()) {
-            stateMachine.exit();
-        }
-    }
-
     /**
      * Start the REAL first-person TACZ inspect: inject the drawn gun into the
      * player's main hand (client-side render only) and trigger TACZ's native

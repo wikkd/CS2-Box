@@ -187,22 +187,6 @@ public final class PriceTable {
     }
 
     /**
-     * v2.0.1 compatibility view: terminal price for an item id as an int —
-     * a random range resolves to its minimum, {@link #UNPRICED} when the
-     * table has no entry. Consumers that need the actual sampled price
-     * should use {@link #lookupRange} + {@link PriceRange#sample}.
-     */
-    public int lookup(String itemId, String variant) {
-        PriceRange range = lookupRange(itemId, variant);
-        return range != null ? range.min() : UNPRICED;
-    }
-
-    /** Plain-id lookup without a variant. */
-    public int lookup(String itemId) {
-        return lookup(itemId, null);
-    }
-
-    /**
      * Extracts the NBT variant id of a box item entry ({@code GunId} /
      * {@code AmmoId} / {@code AttachmentId} for TACZ, generic {@code
      * VariantId} for any mod) from

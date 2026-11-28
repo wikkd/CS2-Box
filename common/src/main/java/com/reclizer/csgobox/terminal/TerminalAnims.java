@@ -111,11 +111,6 @@ public final class TerminalAnims {
         return easeOutCubic((float) (tMs - startMs) / 300F);
     }
 
-    /** Inspect auto-spin angle in degrees at time tMs (0.4°/frame @60fps). */
-    public static float spinDeg(long tMs) {
-        return tMs / 1000F * 24F;
-    }
-
     // ---- random-item slot ----
 
     /** Index of the currently shown item (0..n-1), cycling every 2.5s. */

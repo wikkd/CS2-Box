@@ -50,7 +50,7 @@ class EditorPackTest {
         write("_prices.json", PRICES_JSON);
         write("_notes.md", "not json, must be ignored");
 
-        String url = EditorPack.buildUrl(tempDir, "https://example.test/ed/", "26.2");
+        String url = EditorPack.buildUrl(tempDir, "https://example.test/ed/", "26.2", null, null);
         assertNotNull(url);
         assertTrue(url.startsWith("https://example.test/ed/#pack="));
 
@@ -73,7 +73,7 @@ class EditorPackTest {
         write("broken.json", raw);
         write("prices_broken.json", PRICES_JSON); // control: valid sidecar file stays packed normally
 
-        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.21.1");
+        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.21.1", null, null);
         assertNotNull(url);
         JsonObject manifest = roundtrip(url);
         assertTrue(manifest.getAsJsonObject("files").has("good.json"));
@@ -87,7 +87,7 @@ class EditorPackTest {
         write("box.json", BOX_JSON);
         write("_prices.json", "{already edited mid-save");
 
-        String url = EditorPack.buildUrl(tempDir, "https://e/", "26.2");
+        String url = EditorPack.buildUrl(tempDir, "https://e/", "26.2", null, null);
         assertNotNull(url);
         JsonObject manifest = roundtrip(url);
         assertTrue(manifest.getAsJsonObject("broken").has("_prices.json"));
@@ -97,7 +97,7 @@ class EditorPackTest {
     @Test
     void brokenOnlyPackStillBuilds() throws Exception {
         write("only_broken.json", "{\"oops\":");
-        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.21.1");
+        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.21.1", null, null);
         assertNotNull(url);
         JsonObject manifest = roundtrip(url);
         assertTrue(manifest.getAsJsonObject("files").size() == 0);
@@ -114,7 +114,7 @@ class EditorPackTest {
         sb.append("\""); // unterminated -> always unparseable, and > BROKEN_MAX_CHARS
         write("huge_broken.json", sb.toString());
 
-        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.21.1");
+        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.21.1", null, null);
         // No valid files at all: only the dropped broken one existed -> nothing
         // usable to pack.
         assertNull(url);
@@ -122,15 +122,15 @@ class EditorPackTest {
 
     @Test
     void missingOrEmptyDirReturnsNull() throws Exception {
-        assertNull(EditorPack.buildUrl(tempDir, "https://e/", "1.21.1"));
-        assertNull(EditorPack.buildUrl(tempDir.resolve("nope"), "https://e/", "1.21.1"));
-        assertNull(EditorPack.buildUrl(null, "https://e/", "1.21.1"));
+        assertNull(EditorPack.buildUrl(tempDir, "https://e/", "1.21.1", null, null));
+        assertNull(EditorPack.buildUrl(tempDir.resolve("nope"), "https://e/", "1.21.1", null, null));
+        assertNull(EditorPack.buildUrl(null, "https://e/", "1.21.1", null, null));
     }
 
     @Test
     void pricesOnlyPackIsAllowed() throws Exception {
         write("_prices.json", PRICES_JSON);
-        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.20.1");
+        String url = EditorPack.buildUrl(tempDir, "https://e/", "1.20.1", null, null);
         assertNotNull(url);
         JsonObject manifest = roundtrip(url);
         assertTrue(manifest.getAsJsonObject("files").size() == 0);
@@ -150,7 +150,7 @@ class EditorPackTest {
         sb.append("\"}");
         write("big.json", sb.toString());
 
-        assertNull(EditorPack.buildUrl(tempDir, "https://e/", "1.21.1"));
+        assertNull(EditorPack.buildUrl(tempDir, "https://e/", "1.21.1", null, null));
     }
 
     @Test

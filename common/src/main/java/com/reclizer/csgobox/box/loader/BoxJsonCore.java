@@ -53,10 +53,6 @@ import java.util.regex.Pattern;
  *       registry calls ({@link RegistryOps}),</li>
  * </ul>
  *
- * <p>The forge line additionally keeps {@code saveToFile} platform-side: it
- * serializes live {@code BoxDefinition} objects (Component color round-trip),
- * which does not fit this parse-side core yet.</p>
- *
  * <p>Every method body here is moved verbatim from the platform loaders —
  * only the era touchpoints became hooks. {@code T} is the platform item token
  * (ItemStack on all platforms), {@code D} the platform definition type.</p>

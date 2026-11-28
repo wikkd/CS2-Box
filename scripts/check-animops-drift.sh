@@ -20,7 +20,6 @@ norm() {
   # Note: return/param type regexes include digits (e.g. Vector3f).
   perl -0pe 's/\s+/ /g' "$1" \
     | grep -oE 'public static [A-Za-z0-9<>?]* [A-Za-z0-9_]+\([A-Za-z0-9_, <>?]*\)' \
-    | grep -v ' gunModelCenter(' \
     | perl -pe 's/(\(|, )([A-Za-z0-9<>?]+) [A-Za-z0-9_]+/$1$2/g; s/\([A-Za-z0-9_, <>?]*\)/()/ if /renderBlurredBackground/' \
     | sed -E 's/<[^>]*>//g' \
     | sed -E 's/GuiGraphicsExtractor/GuiGraphics/g' \

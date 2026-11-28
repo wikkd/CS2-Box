@@ -16,6 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  */
 final class PriceTableRegistryTest {
 
+    /** Min-of-range view for these assertions (the production int lookup
+     *  convenience was removed in the 2026-11-29 dead-code sweep). */
+    private static int priceOf(PriceTable t, String id) {
+        PriceRange r = t.lookupRange(id);
+        return r != null ? r.min() : PriceTable.UNPRICED;
+    }
+
     @Test
     @DisplayName("defaults to the empty table and never returns null")
     void defaultsToEmpty() {
@@ -32,7 +39,7 @@ final class PriceTableRegistryTest {
         PriceTableRegistry.set(table);
         try {
             assertSame(table, PriceTableRegistry.get());
-            assertEquals(500, PriceTableRegistry.get().lookup("minecraft:diamond"));
+            assertEquals(500, priceOf(PriceTableRegistry.get(), "minecraft:diamond"));
             PriceTableRegistry.set(null);
             assertSame(PriceTable.EMPTY, PriceTableRegistry.get());
         } finally {

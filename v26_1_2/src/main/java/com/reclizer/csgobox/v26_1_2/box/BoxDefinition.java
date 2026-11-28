@@ -37,7 +37,6 @@ public record BoxDefinition(
         float dropRate,
         List<Identifier> dropEntities,
         List<GradeGroup> grades,
-        Optional<Identifier> texture,
         Optional<Identifier> sound,
         Map<Identifier, Float> entityDropRates,
         boolean enabled,
@@ -98,7 +97,6 @@ public record BoxDefinition(
         dropRate = BoxGrades.clampDropRate(dropRate);
         dropEntities = dropEntities == null ? List.of() : List.copyOf(dropEntities);
         grades = grades == null ? List.of() : List.copyOf(grades);
-        texture = texture == null ? Optional.empty() : texture;
         sound = sound == null ? Optional.empty() : sound;
         entityDropRates = entityDropRates == null ? Map.of() : Map.copyOf(entityDropRates);
         requires = requires == null ? List.of() : List.copyOf(requires);
@@ -132,7 +130,6 @@ public record BoxDefinition(
         buf.writeFloat(def.dropRate());
         Identifier.STREAM_CODEC.apply(ByteBufCodecs.list(BoxGrades.MAX_DROP_ENTITIES)).encode(buf, def.dropEntities());
         GradeGroup.STREAM_CODEC.apply(ByteBufCodecs.list(BoxGrades.MAX_GRADES)).encode(buf, def.grades());
-        ByteBufCodecs.optional(Identifier.STREAM_CODEC).encode(buf, def.texture());
         ByteBufCodecs.optional(Identifier.STREAM_CODEC).encode(buf, def.sound());
 
         Map<Identifier, Float> entityRates = def.entityDropRates();
@@ -195,7 +192,6 @@ public record BoxDefinition(
         List<Identifier> dropEntities = Identifier.STREAM_CODEC
                 .apply(ByteBufCodecs.list(BoxGrades.MAX_DROP_ENTITIES)).decode(buf);
         List<GradeGroup> grades = GradeGroup.STREAM_CODEC.apply(ByteBufCodecs.list(BoxGrades.MAX_GRADES)).decode(buf);
-        Optional<Identifier> texture = ByteBufCodecs.optional(Identifier.STREAM_CODEC).decode(buf);
         Optional<Identifier> sound = ByteBufCodecs.optional(Identifier.STREAM_CODEC).decode(buf);
 
         int entityRatesSize = buf.readVarInt();
@@ -254,7 +250,7 @@ public record BoxDefinition(
         }
 
         return new BoxDefinition(id, name, type, keyItem, dropRate, dropEntities, grades,
-                texture, sound, entityDropRates, enabled, requires, icon, discount,
+                sound, entityDropRates, enabled, requires, icon, discount,
                 stock, maxPerPlayer, cooldownSeconds, permission,
                 hideOdds, allowBulk, extraKeys, wearMin, wearMax, bonusChance,
                 bonusMode, announceLevel, availableFromMs, availableUntilMs, openCost,
@@ -408,16 +404,6 @@ public record BoxDefinition(
         return false;
     }
 
-    /** First missing required mod id, or null when all are loaded. */
-    public String firstMissingRequirement() {
-        for (String modId : requires) {
-            if (!com.reclizer.csgobox.v26_1_2.CsgoBox.isModLoaded(modId)) {
-                return modId;
-            }
-        }
-        return null;
-    }
-
     /** Terminal price after the configured discount (0..1 off). */
     public int discountedPrice(int basePrice) {
         if (discount <= 0F || basePrice <= 0) {
@@ -436,7 +422,6 @@ public record BoxDefinition(
         private float dropRate = 0.12F;
         private final List<Identifier> dropEntities = new ArrayList<>();
         private final List<GradeGroup> grades = new ArrayList<>();
-        private Optional<Identifier> texture = Optional.empty();
         private Optional<Identifier> sound = Optional.empty();
         private final Map<Identifier, Float> entityDropRates = new HashMap<>();
         private boolean enabled = true;
@@ -513,11 +498,6 @@ public record BoxDefinition(
 
         public Builder addGrade(GradeGroup grade) {
             this.grades.add(Objects.requireNonNull(grade, "grade"));
-            return this;
-        }
-
-        public Builder texture(Identifier texture) {
-            this.texture = Optional.ofNullable(texture);
             return this;
         }
 
@@ -639,7 +619,7 @@ public record BoxDefinition(
                 finalName = name.copy().withStyle(s -> s.withColor(argb));
             }
             return new BoxDefinition(id, finalName, type, keyItem, dropRate,
-                    List.copyOf(dropEntities), List.copyOf(grades), texture, sound,
+                    List.copyOf(dropEntities), List.copyOf(grades), sound,
                     Map.copyOf(entityDropRates), enabled, List.copyOf(requires), icon,
                     discount, stock, maxPerPlayer, cooldownSeconds,
                     permission, hideOdds, allowBulk, extraKeys, wearMin, wearMax,

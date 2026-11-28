@@ -21,6 +21,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 final class PriceTableTest {
 
+    /** Min-of-range view for these assertions (the production int lookup
+     *  convenience was removed in the 2026-11-29 dead-code sweep; sampled
+     *  prices go through {@link PriceRange} on {@link PriceTable#lookupRange}). */
+    private static int priceOf(PriceTable t, String id, String variant) {
+        PriceRange r = t.lookupRange(id, variant);
+        return r != null ? r.min() : PriceTable.UNPRICED;
+    }
+
+    private static int priceOf(PriceTable t, String id) {
+        return priceOf(t, id, null);
+    }
+
     private static PriceTable parse(String json, List<String> issues) {
         JsonObject obj = json == null ? null : JsonParser.parseString(json).getAsJsonObject();
         return PriceTable.parse(obj, issues);
@@ -35,10 +47,10 @@ final class PriceTableTest {
                 """, issues);
         assertTrue(issues.isEmpty(), issues.toString());
         assertEquals(2, t.size());
-        assertEquals(1500, t.lookup("minecraft:diamond_sword"));
-        assertEquals(200, t.lookup("minecraft:arrow"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("minecraft:stick"));
-        assertEquals(PriceTable.UNPRICED, t.lookup(null));
+        assertEquals(1500, priceOf(t, "minecraft:diamond_sword"));
+        assertEquals(200, priceOf(t, "minecraft:arrow"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "minecraft:stick"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, null));
     }
 
     @Test
@@ -54,14 +66,14 @@ final class PriceTableTest {
                 """, issues);
         assertTrue(issues.isEmpty(), issues.toString());
         // Variant entry wins for that gun…
-        assertEquals(30000, t.lookup("tacz:modern_kinetic_gun", "tacz:deagle_golden"));
-        assertEquals(30000, t.lookup("tacz:modern_kinetic_gun#tacz:deagle_golden"));
+        assertEquals(30000, priceOf(t, "tacz:modern_kinetic_gun", "tacz:deagle_golden"));
+        assertEquals(30000, priceOf(t, "tacz:modern_kinetic_gun#tacz:deagle_golden"));
         // …other guns fall back to the plain-id price…
-        assertEquals(500, t.lookup("tacz:modern_kinetic_gun", "tacz:ak47"));
+        assertEquals(500, priceOf(t, "tacz:modern_kinetic_gun", "tacz:ak47"));
         // …and a variant-only ammo has no plain fallback.
-        assertEquals(1500, t.lookup("tacz:ammo", "tacz:12g"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("tacz:ammo"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("tacz:ammo", "tacz:9mm"));
+        assertEquals(1500, priceOf(t, "tacz:ammo", "tacz:12g"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "tacz:ammo"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "tacz:ammo", "tacz:9mm"));
     }
 
     @Test
@@ -82,9 +94,9 @@ final class PriceTableTest {
         assertEquals(5, issues.size()); // 1 bad key + 4 bad values
         // The single valid entry survives; every malformed one is dropped.
         assertEquals(1, t.size());
-        assertEquals(1, t.lookup("minecraft:diamond"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("minecraft:stone"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("minecraft:iron"));
+        assertEquals(1, priceOf(t, "minecraft:diamond"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "minecraft:stone"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "minecraft:iron"));
     }
 
     @Test
@@ -95,7 +107,7 @@ final class PriceTableTest {
                 {"minecraft:air": 0}
                 """, issues);
         assertTrue(issues.isEmpty(), issues.toString());
-        assertEquals(0, t.lookup("minecraft:air"));
+        assertEquals(0, priceOf(t, "minecraft:air"));
     }
 
     @Test
@@ -115,9 +127,9 @@ final class PriceTableTest {
         // economy.
         assertEquals(2, issues.size(), issues.toString());
         assertEquals(1, t.size());
-        assertEquals(50, t.lookup("minecraft:gold"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("minecraft:diamond"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("minecraft:iron"));
+        assertEquals(50, priceOf(t, "minecraft:gold"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "minecraft:diamond"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "minecraft:iron"));
     }
 
     @Test
@@ -256,7 +268,7 @@ final class PriceTableTest {
     void emptyTable() {
         assertTrue(PriceTable.EMPTY.isEmpty());
         assertEquals(0, PriceTable.EMPTY.size());
-        assertEquals(PriceTable.UNPRICED, PriceTable.EMPTY.lookup("minecraft:diamond"));
+        assertEquals(PriceTable.UNPRICED, priceOf(PriceTable.EMPTY, "minecraft:diamond"));
     }
 
     @Test
@@ -287,8 +299,8 @@ final class PriceTableTest {
                 t.lookupRange("tacz:modern_kinetic_gun", "tacz:ak47"));
 
         // Compatibility int view resolves a range to its minimum.
-        assertEquals(200, t.lookup("minecraft:arrow"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("minecraft:stick"));
+        assertEquals(200, priceOf(t, "minecraft:arrow"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "minecraft:stick"));
         assertNull(t.lookupRange("minecraft:stone"), "absent entry has no range");
     }
 
@@ -329,7 +341,7 @@ final class PriceTableTest {
         assertEquals(7, issues.size(), issues.toString());
         assertEquals(1, t.size(), "only the valid range survives");
         assertEquals(new PriceRange(10, 20), t.lookupRange("minecraft:good"));
-        assertEquals(PriceTable.UNPRICED, t.lookup("minecraft:reversed"));
+        assertEquals(PriceTable.UNPRICED, priceOf(t, "minecraft:reversed"));
     }
 
     @Test

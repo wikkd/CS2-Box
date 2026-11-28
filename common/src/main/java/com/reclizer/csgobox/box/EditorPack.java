@@ -61,11 +61,6 @@ public final class EditorPack {
     private EditorPack() {
     }
 
-    /** Builds the pack URL, or {@code null} if nothing usable was packed. */
-    public static String buildUrl(Path csboxDir, String baseUrl, String mcVersion) {
-        return buildUrl(csboxDir, baseUrl, mcVersion, null, null);
-    }
-
     /** Builds the pack URL including the instance's item/entity registry ids
      *  (may be {@code null}; over the cap they are dropped before failing). */
     public static String buildUrl(Path csboxDir, String baseUrl, String mcVersion,
