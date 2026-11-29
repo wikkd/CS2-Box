@@ -764,9 +764,19 @@ public final class AnimRenderOps {
         // scissor — overflow overlaps the surrounding UI like the legacy
         // direct-render previews instead of being clipped.
         int pad = textureSize / 4;
+        // Rest yaw (2026-11-29, see the state's field doc): the fresh
+        // painting hangs SOUTH and its artwork quad (cull-on
+        // entitySolidZOffsetForward) loses the PIP winding cull to its
+        // planks back — the L4 preview showed plain planks. A half turn
+        // about the model centre puts the artwork on the winning side of
+        // the cull while it keeps facing the camera (framebuffer shoelace
+        // check: the turned artwork quad lands CCW/front-facing). Cutout
+        // models run cull-off and living keeps the vanilla recipe, so
+        // everything else stays at 0.
+        float restYawDeg = entity instanceof Painting ? 180.0F : 0.0F;
         gg.submitPictureInPictureRenderState(new EntityIcon3DRenderState(
                 state, rotation, textureSize, span,
-                0.0F, previewCenterY, 0.0F,
+                0.0F, previewCenterY, 0.0F, restYawDeg,
                 cx - pad, cy - pad, cx + textureSize + pad, cy + textureSize + pad));
     }
 
@@ -1252,6 +1262,7 @@ public final class AnimRenderOps {
         gg.submitPictureInPictureRenderState(new EntityIcon3DRenderState(
                 state, rotation, textureSize, span,
                 0.0F, (float) bounds.getYsize() * 0.5F, 0.0F,
+                0.0F, // living carrier keeps the vanilla bodyRot-180 recipe — no rest yaw
                 cx - pad, cy - pad, cx + textureSize + pad, cy + textureSize + pad));
     }
 

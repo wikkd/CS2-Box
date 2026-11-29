@@ -100,18 +100,35 @@ public class EntityIcon3DRenderer extends PictureInPictureRenderer<EntityIcon3DR
                 -renderState.modelCenterY(),
                 -renderState.modelCenterZ());
 
+        // Rest yaw (2026-11-29, see the state's field doc): a half turn of
+        // the entity itself about its vertical centre axis, inside the
+        // re-centred frame (the drag above runs on points before this, so
+        // the drag feel is unchanged). The PIP ortho's y flip inverts the
+        // window winding once and the vanilla Rz(PI) + the base's negative
+        // z scale leave the net determinant negative, so a cull-on quad
+        // that geometrically faces the camera still loses the cull to its
+        // opposite face — the fresh SOUTH painting showed its planks back.
+        // Turning the painting around puts the artwork quad on the winning
+        // side of the cull while it keeps facing the camera.
+        if (renderState.restYawDeg() != 0.0F) {
+            poseStack.mulPose(Axis.YP.rotationDegrees(renderState.restYawDeg()));
+        }
+
         // Entity-in-UI lighting (vanilla GuiEntityRenderer's choice).
         Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
 
         // 26.2 API: the parent PictureInPictureRenderer owns the
         //    SubmitNodeStorage and calls renderAllFeatures() on the
         //    FeatureRenderDispatcher itself after this method returns.
-        //    We just submit into the collector supplied as parameter.
+        //    We just submit into the collector supplied as parameter —
+        //    bridged so entity models reach the custom-geometry feature
+        //    path (model submits rasterize nothing in this PIP target; see
+        //    PipModelBridge).
         EntityRenderDispatcher entityDispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
         // Identity camera: the preview entity carries vanilla's rest pose
         // (fresh yaw, living bodyRot 180) and faces the viewer through the
         // same state vanilla's inventory preview renders.
         entityDispatcher.submit(renderState.entityRenderState(), new CameraRenderState(),
-                0.0D, 0.0D, 0.0D, poseStack, submitNodeCollector);
+                0.0D, 0.0D, 0.0D, poseStack, PipModelBridge.bridging(submitNodeCollector));
     }
 }

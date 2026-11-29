@@ -20,6 +20,21 @@ import org.jspecify.annotations.Nullable;
  * drag shares the item path's plumbing; the vertical flip itself follows
  * vanilla's {@code rotateZ(PI)} recipe (see {@link EntityIcon3DRenderer}).</p>
  *
+ * <p><b>{@code restYawDeg} (2026-11-29):</b> an entity-relative half turn
+ * applied inside the re-centred frame, before the entity submit. The PIP
+ * chain composes to a negative determinant against the in-world winding
+ * (the base {@code scale(s, s, -s)} plus the vanilla {@code rotateZ(PI)}
+ * heading and the ortho's y flip), which for a cull-on render type pits the
+ * entity's geometric front against the back-face cull and lets its opposite
+ * face win: a fresh SOUTH painting showed its planks back instead of the
+ * artwork (2026-11-29 forge_26_2 L4 — pre/post pixel-identical, the flip is
+ * a visual no-op for that quad layout). Callers pass {@code 180} to turn
+ * such an entity around (painting — the artwork then wins the cull while
+ * still facing the camera); {@code entityCutout} models don't need it (the
+ * 26.x entity cutout pipeline runs with culling disabled) and living
+ * previews keep the vanilla {@code bodyRot = 180} recipe, so both stay at
+ * {@code 0}.</p>
+ *
  * <p><b>Render-rect sizing contract (2026-11-28):</b> {@code targetPixelSize}
  * is the visible preview square the model is fitted to, while {@code x0..y1}
  * is a deliberately <em>padded</em> rectangle (callers add
@@ -44,6 +59,7 @@ public record EntityIcon3DRenderState(
         float modelCenterX,
         float modelCenterY,
         float modelCenterZ,
+        float restYawDeg,
         int x0,
         int y0,
         int x1,
