@@ -63,7 +63,8 @@ public record BoxDefinition(
         float priceBias,
         Optional<UpgradeRule> upgrade,
         Optional<PityPolicy> pity
-) implements com.reclizer.csgobox.mcshared.terminal.TerminalBoxView {
+) implements com.reclizer.csgobox.mcshared.terminal.TerminalBoxView,
+            com.reclizer.csgobox.mcshared.command.CommandBoxView {
 
     private static final ResourceLocation NO_KEY = new ResourceLocation("minecraft:air");
 
@@ -343,6 +344,28 @@ public record BoxDefinition(
     public Optional<UpgradeRule> upgradeRule() {
         return upgrade;
     }
+
+    /** Command-tree view bridges for the mcshared CsboxCommandCore. */
+    @Override
+    public boolean hasUpgradeRule() {
+        return upgrade.isPresent();
+    }
+
+    @Override
+    public String upgradeTarget() {
+        return upgrade.orElseThrow().target();
+    }
+
+    @Override
+    public int upgradeConsume() {
+        return upgrade.orElseThrow().consume();
+    }
+
+    @Override
+    public String keyItemText() {
+        return keyItem.toString();
+    }
+
 
     /** Upgrade rule: {@code consume} copies of this box grant one
      *  {@code target} box (id + definition validated at command time). */

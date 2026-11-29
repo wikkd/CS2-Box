@@ -33,7 +33,8 @@ import java.util.Objects;
 public record GradeGroup(String id, String displayName, int color, int weight,
                          List<ItemStack> items, List<PriceRange> prices,
                          List<Integer> itemWeights)
-        implements com.reclizer.csgobox.mcshared.terminal.TerminalGradeView {
+        implements com.reclizer.csgobox.mcshared.terminal.TerminalGradeView,
+            com.reclizer.csgobox.mcshared.command.CommandGradeView {
 
     private static final int MAX_ITEMS = NetworkLimits.MAX_ITEMS;
 

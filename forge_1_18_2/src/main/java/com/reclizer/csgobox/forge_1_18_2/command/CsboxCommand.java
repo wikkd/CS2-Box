@@ -2,27 +2,22 @@ package com.reclizer.csgobox.forge_1_18_2.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.ArgumentBuilder;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -30,8 +25,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
@@ -39,43 +34,46 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.reclizer.csgobox.box.BoxDefaults;
-import com.reclizer.csgobox.box.PriceTable;
+import com.reclizer.csgobox.mcshared.command.CommandBoxView;
+import com.reclizer.csgobox.mcshared.command.CsboxCommandCore;
+import com.reclizer.csgobox.mcshared.command.ValidationReport;
 import com.reclizer.csgobox.forge_1_18_2.CsgoBox;
-import com.reclizer.csgobox.forge_1_18_2.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxItemCodec;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxRegistry;
-import com.reclizer.csgobox.forge_1_18_2.box.GradeGroup;
 import com.reclizer.csgobox.forge_1_18_2.box.LoadError;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_1_18_2.item.ModItems;
+import java.net.URI;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.network.chat.BaseComponent;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.registries.ForgeRegistries;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
+/**
+ * Platform shell for the shared command tree (2026-11-29 command-tree sink):
+ * binds the era glue into {@link CsboxCommandCore.Hooks} once — the {@code TranslatableComponent} text factory, the direct {@code sendSuccess} form, {@code hasPermission(2)}, {@code ResourceLocationArgument} and the action-form {@code ClickEvent}s —
+ * and owns the whole {@code /csbox nbt look} body, whose entity/block
+ * serialization slots are era-specific. All tree building and the shared
+ * handlers (help / info / reload / validate / give / upgrade / nbt hand) live
+ * in the core, shared byte-identical by all eight platforms via mcshared.
+ */
 @Mod.EventBusSubscriber(modid = CsgoBox.MODID)
 public final class CsboxCommand {
     private CsboxCommand() {
     }
 
-    private static final DynamicCommandExceptionType BOX_NOT_FOUND = new DynamicCommandExceptionType(
-            id -> new TranslatableComponent("commands.csgobox.info.not_found", id)
-    );
-    private static final SimpleCommandExceptionType NBT_EMPTY = new SimpleCommandExceptionType(
-            new TranslatableComponent("commands.csgobox.nbt.hand.empty")
-    );
+    // --- nbt look (era-specific; the only body kept platform-side) ---
+
+    /** /csbox nbt look ray range — shared by the block pick and the entity
+     *  ray (lang: look.no_target promises "within 6 blocks"). */
+    private static final double LOOK_RANGE = 6.0D;
+
     private static final SimpleCommandExceptionType NBT_LOOK_NO_TARGET = new SimpleCommandExceptionType(
             new TranslatableComponent("commands.csgobox.nbt.look.no_target")
     );
@@ -86,486 +84,203 @@ public final class CsboxCommand {
             new TranslatableComponent("commands.csgobox.nbt.look.no_item")
     );
 
-    private static final int MAX_NBT_CHARS = 20000;
+    // --- Era glue for the shared core (bound once at class load) ---
 
-    /** /csbox nbt look ray range — shared by the block pick and the entity
-     *  ray (lang: look.no_target promises "within 6 blocks"). */
-    private static final double LOOK_RANGE = 6.0D;
+    private static final CsboxCommandCore.Hooks HOOKS = new CsboxCommandCore.Hooks() {
+        @Override
+        public Component text(String key, Object... args) {
+            return new TranslatableComponent(key, args);
+        }
 
-    private static final SuggestionProvider<CommandSourceStack> BOX_SUGGESTIONS = (context, builder) -> {
-        SharedSuggestionProvider.suggestResource(BoxRegistry.getIds(), builder);
-        return builder.buildFuture();
+        @Override
+        public Component literal(String s) {
+            return new TextComponent(s);
+        }
+
+        @Override
+        public Component textAppended(String key, Component tail) {
+            return new TranslatableComponent(key).append(tail);
+        }
+
+        @Override
+        public Component styled(Component body, String... formats) {
+            BaseComponent out = (BaseComponent) body;
+            for (String f : formats) {
+                out = (BaseComponent) out.withStyle(format(f));
+            }
+            return out;
+        }
+
+        @Override
+        public Component copyable(Component body, String clipboard) {
+            return body.copy().withStyle(s -> s
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, clipboard))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                            new TranslatableComponent("commands.csgobox.nbt.hand.click_copy"))));
+        }
+
+        @Override
+        public Component copyableHover(Component body, String clipboard, Component hover) {
+            return body.copy().withStyle(s -> s
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, clipboard))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
+        }
+
+        @Override
+        public Component urlLink(Component body, String url, Component hover) {
+            return body.copy().withStyle(style -> style
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
+        }
+
+        @Override
+        public void success(CommandSourceStack source, Component msg, boolean actionBar) {
+            source.sendSuccess(msg, actionBar);
+        }
+
+        @Override
+        public boolean isGameMaster(CommandSourceStack source) {
+            return source.hasPermission(2);
+        }
+
+        @Override
+        public List<String> boxIds() {
+            List<String> ids = new ArrayList<>();
+            for (ResourceLocation id : BoxRegistry.getIds()) {
+                ids.add(id.toString());
+            }
+            return ids;
+        }
+
+        @Override
+        public CommandBoxView boxView(String boxId) {
+            return BoxRegistry.get(new ResourceLocation(boxId));
+        }
+
+        @Override
+        public ArgumentType<?> boxIdArgument() {
+            return ResourceLocationArgument.id();
+        }
+
+        @Override
+        public String boxIdFrom(CommandContext<CommandSourceStack> ctx, String name) {
+            return ResourceLocationArgument.getId(ctx, name).toString();
+        }
+
+        @Override
+        public SuggestionProvider<CommandSourceStack> boxSuggestions() {
+            return (context, builder) -> {
+                SharedSuggestionProvider.suggestResource(BoxRegistry.getIds(), builder);
+                return builder.buildFuture();
+            };
+        }
+
+        @Override
+        public String itemNamespace(ItemStack stack) {
+            return ForgeRegistries.ITEMS.getKey(stack.getItem()).getNamespace();
+        }
+
+        @Override
+        public ItemStack boxStack(String boxId, boolean terminal, int count) {
+            ResourceLocation id = new ResourceLocation(boxId);
+            ItemStack stack = new ItemStack(ModItems.itemForBox(id, terminal), count);
+            ItemCsgoBox.setBoxId(id, stack);
+            return stack;
+        }
+
+        @Override
+        public String boxIdOf(ItemStack stack) {
+            ResourceLocation id = ItemCsgoBox.getBoxId(stack);
+            return id == null ? null : id.toString();
+        }
+
+        @Override
+        public boolean isBoxStack(ItemStack stack, String boxId) {
+            if (!(stack.getItem() instanceof ItemCsgoBox)) {
+                return false;
+            }
+            ResourceLocation id = ItemCsgoBox.getBoxId(stack);
+            return id != null && id.toString().equals(boxId);
+        }
+
+        @Override
+        public Iterable<ItemStack> inventoryItems(ServerPlayer player) {
+            return player.getInventory().items;
+        }
+
+        @Override
+        public JsonObject serializeItem(ItemStack stack) {
+            return BoxItemCodec.serializeItemStack(stack);
+        }
+
+        @Override
+        public com.google.gson.Gson codecGson() {
+            return BoxItemCodec.gson();
+        }
+
+        @Override
+        public int reloadConfigs() {
+            BoxJsonLoader.reloadPreserving();
+            CsgoBox.broadcastBoxDefinitions();
+            return BoxRegistry.size();
+        }
+
+        @Override
+        public Path configDir() {
+            return net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("csbox");
+        }
+
+        @Override
+        public ValidationReport validateFile(Path file) {
+            BoxJsonLoader.ValidateResult r = BoxJsonLoader.validateFile(file);
+            return new ValidationReport(r.ok(), r.errors().stream().map(LoadError::toChatMessage).toList());
+        }
+
+        @Override
+        public ValidationReport validatePriceTable() {
+            BoxJsonLoader.ValidateResult r = BoxJsonLoader.validatePriceTable();
+            return new ValidationReport(r.ok(), r.errors().stream().map(LoadError::toChatMessage).toList());
+        }
+
+        @Override
+        public List<Component> loadErrors() {
+            return BoxJsonLoader.getLastLoadErrors().stream().map(LoadError::toChatMessage).toList();
+        }
+
+        @Override
+        public Command<CommandSourceStack> lookNbt() {
+            return CsboxCommand::showLookNbt;
+        }
+
+        @Override
+        public String editorUrl() {
+            return EditorCommand.EDITOR_URL;
+        }
     };
+
+    static {
+        CsboxCommandCore.bind(HOOKS);
+    }
+
+    /** ChatFormatting is era-stable (1.18.2 renamed TextFormatting away). */
+    private static ChatFormatting format(String name) {
+        return switch (name) {
+            case "green" -> ChatFormatting.GREEN;
+            case "yellow" -> ChatFormatting.YELLOW;
+            case "aqua" -> ChatFormatting.AQUA;
+            case "underline" -> ChatFormatting.UNDERLINE;
+            default -> throw new IllegalArgumentException("unknown format: " + name);
+        };
+    }
+
+    // --- Loader registration ---
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
-        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
-        LiteralArgumentBuilder<CommandSourceStack> csbox = Commands.literal("csbox")
-                .executes(CsboxCommand::showHelp)
-                .then(Commands.literal("help")
-                        .executes(CsboxCommand::showHelp))
-                .then(Commands.literal("info")
-                        .requires(CsboxCommand::isGameMaster)
-                        .executes(CsboxCommand::showInfoOverview)
-                        .then(Commands.argument("box", ResourceLocationArgument.id())
-                                .suggests(BOX_SUGGESTIONS)
-                                .executes(ctx -> showBoxInfo(ctx, ResourceLocationArgument.getId(ctx, "box"))))
-                        .then(Commands.literal("error")
-                                .executes(ctx -> showLoadErrors(ctx.getSource()))))
-                .then(Commands.literal("reload")
-                        .requires(CsboxCommand::isGameMaster)
-                        .executes(CsboxCommand::reloadBoxes))
-                .then(Commands.literal("validate")
-                        .requires(CsboxCommand::isGameMaster)
-                        .executes(CsboxCommand::validateAll)
-                        .then(Commands.argument("box", ResourceLocationArgument.id())
-                                .suggests(BOX_SUGGESTIONS)
-                                .executes(ctx -> validateBox(ctx, ResourceLocationArgument.getId(ctx, "box")))))
-                .then(Commands.literal("give")
-                        .requires(CsboxCommand::isGameMaster)
-                        .then(Commands.argument("targets", EntityArgument.players())
-                                .then(Commands.argument("box", ResourceLocationArgument.id())
-                                        .suggests(BOX_SUGGESTIONS)
-                                        .executes(ctx -> giveBox(ctx, 1))
-                                        .then(Commands.argument("count", IntegerArgumentType.integer(1, 6400))
-                                                .executes(ctx -> giveBox(ctx, IntegerArgumentType.getInteger(ctx, "count")))))))
-                .then(Commands.literal("upgrade")
-                        .executes(CsboxCommand::upgradeBox))
-                .then(Commands.literal("nbt")
-                        .then(Commands.literal("hand")
-                                .executes(CsboxCommand::showHandNbt))
-                        .then(Commands.literal("look")
-                                .executes(CsboxCommand::showLookNbt)));
-        dispatcher.register(csbox);
+        CsboxCommandCore.register(event.getDispatcher());
     }
 
-    private static boolean isGameMaster(CommandSourceStack source) {
-        return source.hasPermission(2);
-    }
-
-    /**
-     * v2.0.1: hands out a box definition. Registry entries are a fixed set now
-     * (a box is data, not an item id), so this is the supported way to obtain
-     * a box — it picks the fixed item when the id ships with the mod and the
-     * generic {@code csgo_box} / {@code terminal} item otherwise, then stamps
-     * {@code csgobox:box_id} into NBT.
-     */
-
-    /**
-     * v2.x upgrade path: the HELD box must declare an "upgrade" rule
-     * (target + consume); consuming {@code consume} copies of the held box
-     * from the inventory grants one target box. All players (no OP).
-     */
-    private static int upgradeBox(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        CommandSourceStack source = ctx.getSource();
-        ServerPlayer player = source.getPlayerOrException();
-        ItemStack held = player.getMainHandItem();
-        java.util.Optional<BoxDefinition> defOpt = ItemCsgoBox.getDefinition(held);
-        if (defOpt.isEmpty()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.upgrade.need_box"), false);
-            return 0;
-        }
-        BoxDefinition def = defOpt.get();
-        var rule = def.upgradeRule();
-        if (rule.isEmpty()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.upgrade.no_rule"), false);
-            return 0;
-        }
-        String targetId = rule.get().target();
-        int consume = rule.get().consume();
-        BoxDefinition targetDef = BoxRegistry.get(new ResourceLocation(targetId));
-        if (targetDef == null) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.upgrade.target_missing", targetId), false);
-            return 0;
-        }
-        boolean creative = player.getAbilities().instabuild;
-        if (!creative) {
-            // Count consumable copies of the HELD box's own type; the held stack itself does not count.
-            int available = 0;
-            for (var stack : player.getInventory().items) {
-                if (stack != null && !stack.isEmpty() && stack != held
-                        && (stack.getItem() instanceof ItemCsgoBox && def.id().equals(ItemCsgoBox.getBoxId(stack)))) {
-                    available += stack.getCount();
-                }
-            }
-            if (available < consume) {
-                int finalAvailable = available;
-                source.sendSuccess(new TranslatableComponent("commands.csgobox.upgrade.need_copies", consume, finalAvailable), false);
-                return 0;
-            }
-            int remaining = consume;
-            for (var stack : player.getInventory().items) {
-                if (remaining <= 0) break;
-                if (stack != null && !stack.isEmpty() && stack != held
-                        && (stack.getItem() instanceof ItemCsgoBox && def.id().equals(ItemCsgoBox.getBoxId(stack)))) {
-                    int take = Math.min(remaining, stack.getCount());
-                    stack.shrink(take);
-                    remaining -= take;
-                }
-            }
-        }
-        Item item = ModItems.itemForBox(targetDef.id(), targetDef.isTerminal());
-        ItemStack grant = new ItemStack(item, 1);
-        ItemCsgoBox.setBoxId(targetDef.id(), grant);
-        if (!player.getInventory().add(grant)) {
-            player.drop(grant, false);
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.upgrade.done",
-                def.name(), consume, targetDef.name()), false);
-        return 1;
-    }
-
-    private static int giveBox(CommandContext<CommandSourceStack> ctx, int count) throws CommandSyntaxException {
-        CommandSourceStack source = ctx.getSource();
-        ResourceLocation boxId = ResourceLocationArgument.getId(ctx, "box");
-        BoxDefinition def = BoxRegistry.get(boxId);
-        if (def == null) {
-            throw BOX_NOT_FOUND.create(boxId.toString());
-        }
-        Item item = ModItems.itemForBox(boxId, def.isTerminal());
-        ItemStack stack = new ItemStack(item, count);
-        ItemCsgoBox.setBoxId(boxId, stack);
-        Collection<ServerPlayer> players = EntityArgument.getPlayers(ctx, "targets");
-        for (ServerPlayer player : players) {
-            // Hand out legal stacks only: count can exceed maxStackSize (6400
-            // cap in the command tree), so split into per-slot stacks like the
-            // vanilla /give does instead of producing one oversized stack.
-            int remaining = count;
-            int maxStack = Math.max(1, stack.getMaxStackSize());
-            while (remaining > 0) {
-                int n = Math.min(remaining, maxStack);
-                ItemStack give = stack.copy();
-                give.setCount(n);
-                if (!player.getInventory().add(give)) {
-                    player.drop(give, false);
-                }
-                remaining -= n;
-            }
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.give.success",
-                String.valueOf(count), boxId.toString(), String.valueOf(players.size())), true);
-        return players.size();
-    }
-
-    /** Help is visible to everyone; carries clickable links to the web editor and the online tutorial mirror. */
-    private static int showHelp(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        CommandSourceStack source = ctx.getSource();
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.title"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.info"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.reload"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.validate"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.give_vanilla"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.give"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.upgrade"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.nbt"), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.editor")
-                .append(editorLink()), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.line.tutorial")
-                .append(tutorialOnlineLink()), false);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.help.footer"), false);
-        return Command.SINGLE_SUCCESS;
-    }
-    /** Online tutorial mirror, kept in sync with docs/tutorials/ in the repo. */
-    private static final String TUTORIAL_URL = "https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials";
-
-    /** Web editor link shown by /csbox help — same URL as the /csbox editor subcommand. */
-    private static Component editorLink() {
-        return new TextComponent(EditorCommand.EDITOR_URL)
-                .withStyle(ChatFormatting.GREEN, ChatFormatting.UNDERLINE)
-                .withStyle(style -> style
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, EditorCommand.EDITOR_URL))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                                new TranslatableComponent("commands.csgobox.editor.hover"))));
-    }
-
-    /** Opens the online tutorial mirror in the player's browser. */
-    private static Component tutorialOnlineLink() {
-        return new TranslatableComponent("commands.csgobox.help.tutorial.online")
-                .withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE)
-                .withStyle(style -> style
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, TUTORIAL_URL))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                                new TranslatableComponent("commands.csgobox.help.tutorial.online_hover"))));
-    }
-
-
-    private static int showInfoOverview(CommandContext<CommandSourceStack> ctx) {
-        CommandSourceStack source = ctx.getSource();
-        Set<ResourceLocation> ids = BoxRegistry.getIds();
-        if (ids.isEmpty()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.list.empty"), false);
-        } else {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.list.header",
-                    String.valueOf(ids.size())), false);
-            for (ResourceLocation id : ids) {
-                BoxDefinition def = BoxRegistry.get(id);
-                if (def != null) {
-                    int gradeCount = def.grades().size();
-                    int itemCount = def.grades().stream().mapToInt(g -> g.items().size()).sum();
-                    source.sendSuccess(new TranslatableComponent("commands.csgobox.list.entry",
-                            id.toString(), def.name().getString(), String.valueOf(gradeCount), String.valueOf(itemCount)), false);
-                }
-            }
-        }
-        showNamespaceSummary(source, ids);
-        return showLoadErrors(source);
-    }
-
-    /**
-     * 来源模组统计：把所有箱子的全部档位物品按注册表命名空间分组计数，帮助
-     * 整合包作者一眼看出「这套箱子开得出哪些模组的货」（联动数据包核对用）。
-     */
-    private static void showNamespaceSummary(CommandSourceStack source, Set<ResourceLocation> ids) {
-        Map<String, Integer> byNamespace = new TreeMap<>();
-        for (ResourceLocation id : ids) {
-            BoxDefinition def = BoxRegistry.get(id);
-            if (def == null) {
-                continue;
-            }
-            for (GradeGroup grade : def.grades()) {
-                for (ItemStack item : grade.items()) {
-                    if (item.isEmpty()) {
-                        continue;
-                    }
-                    String ns = ForgeRegistries.ITEMS.getKey(item.getItem()).getNamespace();
-                    byNamespace.merge(ns, 1, Integer::sum);
-                }
-            }
-        }
-        if (byNamespace.isEmpty()) {
-            return;
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.list.mod_summary_header"), false);
-        byNamespace.forEach((ns, count) ->
-                source.sendSuccess(new TranslatableComponent("commands.csgobox.list.mod_summary_entry",
-                        ns, String.valueOf(count)), false));
-    }
-
-    private static int showBoxInfo(CommandContext<CommandSourceStack> ctx, ResourceLocation boxId) throws CommandSyntaxException {
-        CommandSourceStack source = ctx.getSource();
-        BoxDefinition def = getBoxOrThrow(boxId);
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.info.header",
-                def.id().toString(), def.name().getString()), false);
-        if (!def.isTerminal()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.key",
-                    def.keyItem().toString()), false);
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.info.drop_rate",
-                String.format("%.0f", def.dropRate() * 100)), false);
-        if (!def.entityDropRates().isEmpty()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.entity_drop_rates_header"), false);
-            def.entityDropRates().forEach((entity, rate) ->
-                source.sendSuccess(new TranslatableComponent("commands.csgobox.info.entity_drop_rate_entry",
-                        entity.toString(), String.format("%.0f", rate * 100)), false)
-            );
-        }
-        if (!def.dropEntities().isEmpty()) {
-            StringBuilder sb = new StringBuilder();
-            int maxShow = 5;
-            for (int i = 0; i < Math.min(def.dropEntities().size(), maxShow); i++) {
-                if (i > 0) sb.append(", ");
-                sb.append(def.dropEntities().get(i));
-            }
-            if (def.dropEntities().size() > maxShow) {
-                sb.append(", ... (").append(def.dropEntities().size()).append(" total)");
-            }
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.drop_entities", sb.toString()), false);
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.info.grades_header",
-                String.valueOf(def.grades().size())), false);
-        for (int i = 0; i < def.grades().size(); i++) {
-            GradeGroup grade = def.grades().get(i);
-            boolean weighted = grade.positiveItemWeightSum() != grade.items().size();
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.grade_entry",
-                    grade.id(), String.valueOf(grade.weight()), String.valueOf(grade.items().size())), false);
-            List<ItemStack> displayItems = grade.items().stream().limit(5).toList();
-            for (int j = 0; j < displayItems.size(); j++) {
-                final int itemIndex = j;
-                ItemStack item = displayItems.get(j);
-                if (weighted) {
-                    source.sendSuccess(new TranslatableComponent("commands.csgobox.info.item_entry_weighted",
-                            String.valueOf(itemIndex + 1), item.getHoverName().getString(),
-                            String.valueOf(grade.itemWeightAt(itemIndex))), false);
-                } else {
-                    source.sendSuccess(new TranslatableComponent("commands.csgobox.info.item_entry",
-                            String.valueOf(itemIndex + 1), item.getHoverName().getString(), String.valueOf(item.getCount())), false);
-                }
-            }
-            if (grade.items().size() > 5) {
-                source.sendSuccess(new TranslatableComponent("commands.csgobox.info.items_more",
-                        String.valueOf(grade.items().size() - 5)), false);
-            }
-        }
-        // v2.0.1 config flags.
-        if (!def.enabled()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_disabled"), false);
-        }
-        for (String req : def.requires()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_requires", req), false);
-        }
-        def.icon().ifPresent(icon -> source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_icon", icon), false));
-        if (def.discount() > 0F) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_discount",
-                    String.format("%.0f", def.discount() * 100)), false);
-        }
-        if (def.stock() >= 0) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_stock",
-                    String.valueOf(def.stock())), false);
-        }
-        if (def.maxPerPlayer() >= 0) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_max_per_player",
-                    String.valueOf(def.maxPerPlayer())), false);
-        }
-        if (def.cooldownSeconds() > 0) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_cooldown",
-                    String.valueOf(def.cooldownSeconds())), false);
-        }
-        if (!def.permission().isBlank()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.info.flag_permission",
-                    def.permission()), false);
-        }
-        return Command.SINGLE_SUCCESS;
-    }
-
-    private static int showLoadErrors(CommandSourceStack source) {
-        List<LoadError> errors = BoxJsonLoader.getLastLoadErrors();
-        if (errors.isEmpty()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.errors.none")
-                    .withStyle(s -> s.withColor(ChatFormatting.GREEN)), false);
-            return 0;
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.errors.header",
-                String.valueOf(errors.size()))
-                .withStyle(s -> s.withColor(ChatFormatting.YELLOW)), false);
-        for (LoadError err : errors) {
-            source.sendSuccess(err.toChatMessage(), false);
-        }
-        return errors.size();
-    }
-
-    private static int reloadBoxes(CommandContext<CommandSourceStack> ctx) {
-        CommandSourceStack source = ctx.getSource();
-        BoxJsonLoader.reloadPreserving();
-        CsgoBox.broadcastBoxDefinitions();
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.reload.success", BoxRegistry.size()), false);
-        return BoxRegistry.size();
-    }
-
-    // --- v2.0.1 dry-run validation ---
-
-    /** Validates every config/csbox JSON without registering anything. */
-    private static int validateAll(CommandContext<CommandSourceStack> ctx) {
-        CommandSourceStack source = ctx.getSource();
-        java.nio.file.Path dir = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("csbox");
-        int ok = 0;
-        int bad = 0;
-        try (var stream = java.nio.file.Files.newDirectoryStream(dir, "*.json")) {
-            for (java.nio.file.Path p : stream) {
-                String name = p.getFileName().toString();
-                if (name.startsWith("_")) continue;
-                BoxJsonLoader.ValidateResult r = BoxJsonLoader.validateFile(p);
-                if (r.ok()) {
-                    ok++;
-                } else {
-                    bad++;
-                    source.sendSuccess(new TranslatableComponent("commands.csgobox.validate.fail",
-                            name), false);
-                    for (LoadError err : r.errors()) {
-                        source.sendSuccess(err.toChatMessage(), false);
-                    }
-                }
-            }
-        } catch (java.io.IOException e) {
-            String msg = e.getMessage();
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.validate.dir_error",
-                    msg), false);
-            return 0;
-        }
-        // v2.0.1+: the central price table (config/csbox/_prices.json) is part
-        // of the validate surface; a malformed table is reported like a box.
-        BoxJsonLoader.ValidateResult priceTable = BoxJsonLoader.validatePriceTable();
-        if (!priceTable.ok()) {
-            bad++;
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.validate.fail",
-                    "_prices"), false);
-            for (LoadError err : priceTable.errors()) {
-                source.sendSuccess(err.toChatMessage(), false);
-            }
-        }
-        final int okFinal = ok;
-        final int badFinal = bad;
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.validate.summary",
-                String.valueOf(okFinal), String.valueOf(badFinal)), false);
-        return bad == 0 ? ok : -bad;
-    }
-
-    /** Validates one box file (by box id → {@code config/csbox/<id>.json}). */
-    private static int validateBox(CommandContext<CommandSourceStack> ctx, ResourceLocation boxId)
-            throws CommandSyntaxException {
-        CommandSourceStack source = ctx.getSource();
-        java.nio.file.Path dir = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("csbox");
-        java.nio.file.Path file = dir.resolve(boxId.getPath() + ".json").normalize();
-        if (!file.startsWith(dir.normalize()) || !java.nio.file.Files.exists(file)) {
-            throw new SimpleCommandExceptionType(
-                    new TranslatableComponent("commands.csgobox.validate.not_found", boxId.getPath())).create();
-        }
-        BoxJsonLoader.ValidateResult r = BoxJsonLoader.validateFile(file);
-        if (r.ok()) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.validate.ok",
-                    boxId.getPath()), false);
-            for (LoadError err : r.errors()) {
-                source.sendSuccess(err.toChatMessage(), false);
-            }
-            return 1;
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.validate.fail",
-                boxId.getPath()), false);
-        for (LoadError err : r.errors()) {
-            source.sendSuccess(err.toChatMessage(), false);
-        }
-        return 0;
-    }
-
-
-    private static int showHandNbt(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        CommandSourceStack source = ctx.getSource();
-        ItemStack item = source.getPlayerOrException().getMainHandItem();
-        if (item.isEmpty()) {
-            throw NBT_EMPTY.create();
-        }
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.nbt.hand.header",
-                item.getHoverName().getString()), false);
-        try {
-            JsonObject serialized = BoxItemCodec.serializeItemStack(item);
-            String json = BoxItemCodec.gson().toJson(serialized);
-            if (json.length() > MAX_NBT_CHARS) {
-                source.sendSuccess(copyable(new TextComponent(json.substring(0, MAX_NBT_CHARS)), json), false);
-                source.sendSuccess(copyable(new TranslatableComponent("commands.csgobox.nbt.hand.truncated",
-                        String.valueOf(json.length())), json), false);
-            } else {
-                source.sendSuccess(copyable(new TextComponent(json), json), false);
-            }
-            source.sendSuccess(copyable(
-                    new TranslatableComponent("commands.csgobox.nbt.hand.copy_button")
-                            .withStyle(ChatFormatting.GREEN, ChatFormatting.UNDERLINE),
-                    json), false);
-            PriceTable.variantId(serialized).ifPresent(variant -> {
-                String itemId = serialized.getAsJsonPrimitive("id").getAsString();
-                JsonObject priceKey = new JsonObject();
-                priceKey.addProperty(itemId + "#" + variant, 0);
-                String priceJson = BoxItemCodec.gson().toJson(priceKey);
-                source.sendSuccess(copyable(
-                        new TranslatableComponent("commands.csgobox.nbt.hand.price_key", itemId + "#" + variant)
-                                .withStyle(ChatFormatting.GREEN, ChatFormatting.UNDERLINE),
-                        priceJson,
-                        new TranslatableComponent("commands.csgobox.nbt.hand.price_key.click_copy")), false);
-            });
-        } catch (Exception e) {
-            source.sendSuccess(new TranslatableComponent("commands.csgobox.nbt.hand.error",
-                    e.getMessage()), false);
-        }
-        return Command.SINGLE_SUCCESS;
-    }
+    // --- nbt look body (era serialization slots) ---
 
     /** Any player; serializes the crosshair target into a paste-ready items
      *  entry. Three targets, nearest-wins when both rays land: an entity
@@ -631,7 +346,7 @@ public final class CsboxCommand {
             tagObj.add("BlockEntityTag", beJson);
             serialized.add("tag", tagObj);
         }
-        sendLookEntry(source, serialized, itemId,
+        CsboxCommandCore.sendLookEntry(source, serialized, itemId.toString(),
                 level.getBlockState(pos).getBlock().getName().getString());
     }
 
@@ -659,56 +374,6 @@ public final class CsboxCommand {
         serialized.addProperty("id", eggId);
         serialized.addProperty("count", 1);
         serialized.add("tag", tagObj);
-        sendLookEntry(source, serialized, eggId, entity.getName().getString());
-    }
-
-    /** Shared tail: header + full/truncated JSON + copy button + the
-     *  mandatory _prices.json price-key line ({itemId: 0}, 0 = placeholder,
-     *  edit to the real price). */
-    private static void sendLookEntry(CommandSourceStack source, JsonObject serialized,
-            String priceItemId, String targetName) {
-        source.sendSuccess(new TranslatableComponent("commands.csgobox.nbt.look.header", targetName), false);
-        String json = BoxItemCodec.gson().toJson(serialized);
-        if (json.length() > MAX_NBT_CHARS) {
-            source.sendSuccess(copyable(new TextComponent(json.substring(0, MAX_NBT_CHARS)), json), false);
-            source.sendSuccess(copyable(new TranslatableComponent("commands.csgobox.nbt.hand.truncated",
-                    String.valueOf(json.length())), json), false);
-        } else {
-            source.sendSuccess(copyable(new TextComponent(json), json), false);
-        }
-        source.sendSuccess(copyable(
-                new TranslatableComponent("commands.csgobox.nbt.hand.copy_button")
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.UNDERLINE),
-                json), false);
-        JsonObject priceKey = new JsonObject();
-        priceKey.addProperty(priceItemId, 0);
-        String priceJson = BoxItemCodec.gson().toJson(priceKey);
-        source.sendSuccess(copyable(
-                new TranslatableComponent("commands.csgobox.nbt.look.price_key", priceItemId)
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.UNDERLINE),
-                priceJson,
-                new TranslatableComponent("commands.csgobox.nbt.hand.price_key.click_copy")), false);
-    }
-
-    /** Wraps a chat component so clicking it copies {@code clipboard} to the player's clipboard. */
-    private static Component copyable(Component component, String clipboard) {
-        return copyable(component, clipboard,
-                new TranslatableComponent("commands.csgobox.nbt.hand.click_copy"));
-    }
-
-    /** Same copy-on-click wrapper with a custom hover label (the price-key
-     *  fragment copies a different payload than the full item JSON). */
-    private static Component copyable(Component component, String clipboard, Component hover) {
-        return component.copy().withStyle(s -> s
-                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, clipboard))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
-    }
-
-    private static BoxDefinition getBoxOrThrow(ResourceLocation boxId) throws CommandSyntaxException {
-        BoxDefinition def = BoxRegistry.get(boxId);
-        if (def == null) {
-            throw BOX_NOT_FOUND.create(boxId.toString());
-        }
-        return def;
+        CsboxCommandCore.sendLookEntry(source, serialized, eggId.toString(), entity.getName().getString());
     }
 }
