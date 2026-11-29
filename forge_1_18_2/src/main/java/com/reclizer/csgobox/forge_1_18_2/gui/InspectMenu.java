@@ -1,6 +1,9 @@
 package com.reclizer.csgobox.forge_1_18_2.gui;
 
-import com.reclizer.csgobox.forge_1_18_2.gui.terminal.TerminalChatRegion;
+import com.reclizer.csgobox.forge_1_18_2.gui.terminal.TerminalGfxAdapter;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalChatRegion;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalGfx;
+
 import com.reclizer.csgobox.forge_1_18_2.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -61,6 +64,7 @@ public final class InspectMenu {
     }
 
     public void render(PoseStack pose, int mx, int my) {
+        TerminalGfx tg = new TerminalGfxAdapter(pose);
         if (!this.open) {
             return;
         }
@@ -73,7 +77,7 @@ public final class InspectMenu {
         pose.pushPose();
         pose.translate(0, 0, 400);
         // Small rounded black pill, white text.
-        TerminalChatRegion.drawRounded(pose, this.x, this.y, this.w, this.h,
+        TerminalChatRegion.drawRounded(tg, this.x, this.y, this.w, this.h,
                 hover ? 0xFF2A2A30 : 0xFF16161A, 0xFF000000);
 
         Component label = new TranslatableComponent("gui.csgobox.inspect.open");

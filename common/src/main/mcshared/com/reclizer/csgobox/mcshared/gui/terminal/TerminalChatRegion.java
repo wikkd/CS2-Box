@@ -1,17 +1,12 @@
-package com.reclizer.csgobox.forge_26_2.gui.terminal;
+package com.reclizer.csgobox.mcshared.gui.terminal;
 
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferItems;
 import com.reclizer.csgobox.terminal.TerminalAnims;
 import com.reclizer.csgobox.terminal.TerminalPalette;
 import com.reclizer.csgobox.terminal.WearBands;
-import com.reclizer.csgobox.forge_26_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.forge_26_2.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.resources.Identifier;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,12 +21,12 @@ import java.util.List;
  */
 public final class TerminalChatRegion {
 
-    public static final Identifier TEX_AVATAR = Identifier.parse("csgobox:textures/gui/terminal/terminal_avatar.png");
-    public static final Identifier TEX_ROUND_RECT = Identifier.parse("csgobox:textures/gui/terminal/terminal_round_rect.png");
-    public static final Identifier TEX_DOT = Identifier.parse("csgobox:textures/gui/terminal/terminal_dot.png");
-    public static final Identifier TEX_DOT_TILE = Identifier.parse("csgobox:textures/gui/terminal/terminal_dot_tile.png");
+    public static final String TEX_AVATAR = "csgobox:textures/gui/terminal/terminal_avatar.png";
+    public static final String TEX_ROUND_RECT = "csgobox:textures/gui/terminal/terminal_round_rect.png";
+    public static final String TEX_DOT = "csgobox:textures/gui/terminal/terminal_dot.png";
+    public static final String TEX_DOT_TILE = "csgobox:textures/gui/terminal/terminal_dot_tile.png";
     /** Hard-edged white circle (32x32) — perfect pill corners (terminal_circle.png). */
-    public static final Identifier TEX_CIRCLE = Identifier.parse("csgobox:textures/gui/terminal/terminal_circle.png");
+    public static final String TEX_CIRCLE = "csgobox:textures/gui/terminal/terminal_circle.png";
 
     // HTML prototype px -> gui px (canvas 1356 -> gui 427, k = 427/1356).
     private static final int AVATAR_SIZE = 11;
@@ -79,15 +74,15 @@ public final class TerminalChatRegion {
         userScrolled = true;
     }
 
-    public void render(GuiGraphicsExtractor gg, int x0, int y0, int x1, int y1,
+    public void render(TerminalGfx gg, int x0, int y0, int x1, int y1,
                        long nowMs, NegotiationModel model) {
         // panel background: dot grid tiles (24px period, 1 blit per dot)
         int bodyTop = y0 + 9; // below the title strip (28px strip -> gui 9)
         drawDotGrid(gg, x0 + 3, bodyTop + 1, x1 - x0 - 5, y1 - bodyTop - 3);
         // title strip
         Font font = Minecraft.getInstance().font;
-        RenderFontTool.drawSpacedText(gg, font,
-                Component.translatable("csgobox.terminal.chat.title").getString(),
+        gg.drawSpacedText(font,
+                gg.text("csgobox.terminal.chat.title"),
                 x0 + 4, y0 + 2, 0.6F, 0.47F, TerminalPalette.TEXT);
 
         // Top-down stream: newest entries at the bottom; overflow auto-follows
@@ -123,8 +118,8 @@ public final class TerminalChatRegion {
         // covered by the later-drawn same-z panels. The flush BEFORE the
         // scissor emits the queued title text — it sits above the clip rect
         // and would be cut away by the first in-loop flush otherwise.
-        AnimRenderOps.flush(gg);
-        AnimRenderOps.scissor(gg, x0, bodyTop, x1 - x0, y1 - bodyTop);
+        gg.flush();
+        gg.scissor(x0, bodyTop, x1 - x0, y1 - bodyTop);
         int top = bodyTop + 1 - scrollOffset;
         for (int i = 0; i < count; i++) {
             int h = heights[i];
@@ -142,27 +137,27 @@ public final class TerminalChatRegion {
         // a straddling entry's z=0 fills would otherwise flush unclipped after
         // the disable and paint over the title strip on the top edge (the
         // bottom edge is covered by the later-drawn action bar anyway).
-        AnimRenderOps.flush(gg);
-        AnimRenderOps.scissorDisable(gg);
+        gg.flush();
+        gg.scissorDisable();
     }
 
     /** Vertical extent of one chat entry (bubble / offer card). */
-    private int entryHeight(GuiGraphicsExtractor gg, Object e, int availW) {
+    private int entryHeight(TerminalGfx gg, Object e, int availW) {
         if (e instanceof NegotiationModel.LineEntry le) {
-            return hFor(le, bubbleWidth(availW));
+            return hFor(le, bubbleWidth(availW), gg);
         }
         if (e instanceof NegotiationModel.OfferEntry) {
             return CARD_H;
         }
         if (e instanceof NegotiationModel.SystemEntry se) {
             Font font = Minecraft.getInstance().font;
-            List<String> lines = wrapPlain(font, sysText(se), sysWrapBudget(availW), SYS_MAX_LINES);
+            List<String> lines = wrapPlain(font, sysText(se, gg), sysWrapBudget(availW), SYS_MAX_LINES);
             return lines.size() * LINE_H + 4;
         }
         return 6;
     }
 
-    private void drawEntry(GuiGraphicsExtractor gg, int x, int y, int availW, int h,
+    private void drawEntry(TerminalGfx gg, int x, int y, int availW, int h,
                            long nowMs, NegotiationModel model, Object e) {
         if (e instanceof NegotiationModel.LineEntry le) {
             drawLine(gg, x, y, availW, h, nowMs, model, le);
@@ -174,14 +169,14 @@ public final class TerminalChatRegion {
     }
 
     /** Dealer bubble: avatar + rounded bubble + wrapped text (or typing dots). */
-    private void drawLine(GuiGraphicsExtractor gg, int x, int y, int availW, int h,
+    private void drawLine(TerminalGfx gg, int x, int y, int availW, int h,
                           long nowMs, NegotiationModel model, NegotiationModel.LineEntry le) {
         // avatar
-        AnimRenderOps.blitTextured(gg, TEX_AVATAR, x, y, AVATAR_SIZE, AVATAR_SIZE, 64, 64);
-        AnimRenderOps.fill(gg, x - 1, y - 1, x + AVATAR_SIZE + 1, y - 1 + 1, 0xFF000000);
-        AnimRenderOps.fill(gg, x - 1, y + AVATAR_SIZE, x + AVATAR_SIZE + 1, y + AVATAR_SIZE + 1, 0xFF000000);
-        AnimRenderOps.fill(gg, x - 1, y, x, y + AVATAR_SIZE, 0xFF000000);
-        AnimRenderOps.fill(gg, x + AVATAR_SIZE, y, x + AVATAR_SIZE + 1, y + AVATAR_SIZE, 0xFF000000);
+        gg.blitTextured(TEX_AVATAR, x, y, AVATAR_SIZE, AVATAR_SIZE, 64, 64);
+        gg.fill(x - 1, y - 1, x + AVATAR_SIZE + 1, y - 1 + 1, 0xFF000000);
+        gg.fill(x - 1, y + AVATAR_SIZE, x + AVATAR_SIZE + 1, y + AVATAR_SIZE + 1, 0xFF000000);
+        gg.fill(x - 1, y, x, y + AVATAR_SIZE, 0xFF000000);
+        gg.fill(x + AVATAR_SIZE, y, x + AVATAR_SIZE + 1, y + AVATAR_SIZE, 0xFF000000);
 
         int bx = x + AVATAR_SIZE + GAP;
         int bw = bubbleWidth(availW);
@@ -202,9 +197,9 @@ public final class TerminalChatRegion {
             Font font = Minecraft.getInstance().font;
             // Real line wrap (design line-height 1.55, max 3 lines) — the old
             // single-line clamp left the reserved second row empty.
-            List<String> lines = wrapLines(le, bw);
+            List<String> lines = wrapLines(le, bw, gg);
             for (int i = 0; i < lines.size(); i++) {
-                RenderFontTool.drawStringClamped(gg, font, lines.get(i),
+                gg.drawStringClamped(font, lines.get(i),
                         bx + BUBBLE_PAD_X, y + BUBBLE_PAD_Y + i * LINE_H, 0, 0,
                         BUBBLE_SCALE, bw - 2 * BUBBLE_PAD_X, TerminalPalette.TEXT);
             }
@@ -219,14 +214,14 @@ public final class TerminalChatRegion {
     }
 
     /** Bubble height from the real wrapped line count (max 3 lines). */
-    private int hFor(NegotiationModel.LineEntry le, int bw) {
-        return Math.max(AVATAR_SIZE, wrapLines(le, bw).size() * LINE_H + 2 * BUBBLE_PAD_Y);
+    private int hFor(NegotiationModel.LineEntry le, int bw, TerminalGfx gg) {
+        return Math.max(AVATAR_SIZE, wrapLines(le, bw, gg).size() * LINE_H + 2 * BUBBLE_PAD_Y);
     }
 
     /** The dealer line wrapped to the bubble interior. */
-    private List<String> wrapLines(NegotiationModel.LineEntry le, int bw) {
+    private List<String> wrapLines(NegotiationModel.LineEntry le, int bw, TerminalGfx gg) {
         Font font = Minecraft.getInstance().font;
-        String text = Component.translatable(le.textKey()).getString();
+        String text = gg.text(le.textKey());
         return wrapPlain(font, text, bw - 2 * BUBBLE_PAD_X, BUBBLE_MAX_LINES);
     }
 
@@ -280,7 +275,7 @@ public final class TerminalChatRegion {
     }
 
     /** Offer card: dark rounded card + rarity stripe + weapon thumb + 4 rows. */
-    private void drawOfferCard(GuiGraphicsExtractor gg, int x, int y, int availW,
+    private void drawOfferCard(TerminalGfx gg, int x, int y, int availW,
                                long nowMs, NegotiationModel.OfferEntry oe) {
         NegotiationModel.Offer offer = oe.offer();
         boolean finalRound = offer.finalRound();
@@ -292,11 +287,11 @@ public final class TerminalChatRegion {
         drawRounded(gg, x, y, CARD_W, CARD_H, cardBg, cardBorder);
 
         // thumb: gradient backdrop + item; starts right of the rarity stripe
-        AnimRenderOps.fillGradient(gg, x + 4, y + 1, x + 4 + CARD_THUMB_W, y + CARD_H - 1,
+        gg.fillGradient(x + 4, y + 1, x + 4 + CARD_THUMB_W, y + CARD_H - 1,
                 TerminalPalette.THUMB_TOP, TerminalPalette.THUMB_BOTTOM);
         // rarity stripe (3px, left) — tier colour of the actual offered item
         int rarity = rarityColor(offer);
-        AnimRenderOps.fill(gg, x + 1, y + 1, x + 4, y + CARD_H - 1, rarity);
+        gg.fill(x + 1, y + 1, x + 4, y + CARD_H - 1, rarity);
         net.minecraft.world.entity.player.Player p = net.minecraft.client.Minecraft.getInstance().player;
         // renderItem2D pins the visual centre on (pX,pY), so pass the thumb
         // centre directly to keep the icon inside the thumb slot. Icons are
@@ -306,7 +301,7 @@ public final class TerminalChatRegion {
         // ring top and bottom (full-bleed sprites like alexscaves:dreadbow,
         // 2026-11-25 report on terminal 2D item size).
         float thumbScale = Math.min(CARD_THUMB_W - 2, CARD_H - 2) / 16F;
-        AnimRenderOps.renderItem2D(p, gg, TerminalOfferItems.itemFor(offer),
+        gg.renderItem2D(p, TerminalOfferItems.itemFor(offer),
                 x + 4 + CARD_THUMB_W / 2F,
                 y + 1 + (CARD_H - 2) / 2F,
                 thumbScale);
@@ -315,21 +310,21 @@ public final class TerminalChatRegion {
         int ix = x + 39;
         int iy = y + 3;
         String head = finalRound
-                ? Component.translatable("csgobox.terminal.offer.final").getString()
-                : Component.translatable("csgobox.terminal.offer.head", offer.round()).getString();
+                ? gg.text("csgobox.terminal.offer.final")
+                : gg.text("csgobox.terminal.offer.head", offer.round());
         if (oe.status() == NegotiationModel.OFFER_REJECTED) {
-            head += Component.translatable("csgobox.terminal.card.rejected").getString();
+            head += gg.text("csgobox.terminal.card.rejected");
         } else if (oe.status() == NegotiationModel.OFFER_ACCEPTED) {
-            head += Component.translatable("csgobox.terminal.card.accepted").getString();
+            head += gg.text("csgobox.terminal.card.accepted");
         }
         String name = TerminalOfferItems.nameFor(offer);
         // Wear is rolled per offer (same uniform 0..1 as box opening), so the
         // card shows the ACTUAL tier of this offer's wear value.
-        String wear = Component.translatable(
-                WearBands.tierNameKey(WearBands.tierIndex(offer.wearVal()))).getString();
+        String wear = gg.text(
+                WearBands.tierNameKey(WearBands.tierIndex(offer.wearVal())));
         String price = finalRound
-                ? Component.translatable("csgobox.terminal.offer.price.green", offerPrice(offer)).getString()
-                : Component.translatable("csgobox.terminal.offer.price", offerPrice(offer)).getString();
+                ? gg.text("csgobox.terminal.offer.price.green", offerPrice(offer))
+                : gg.text("csgobox.terminal.offer.price", offerPrice(offer));
         Font font = Minecraft.getInstance().font;
         float headAlpha = TerminalAnims.flipAlpha(nowMs, oe.atMs(), 0);
         if (headAlpha > 0F) {
@@ -337,7 +332,7 @@ public final class TerminalChatRegion {
             int headColor = finalRound ? dimColor : TerminalPalette.OFFER_HEAD;
             int alphaColor = (headColor & 0x00FFFFFF)
                     | (Math.round(255 * Math.min(1F, headAlpha)) << 24);
-            RenderFontTool.drawStringClamped(gg, font, head, ix, iy + headDy,
+            gg.drawStringClamped(font, head, ix, iy + headDy,
                     0, 0, 0.43F, CARD_TEXT_W, alphaColor);
         }
         row(gg, font, name, ix, iy + ROW_H, nowMs, oe.atMs(), 1, 0.47F, CARD_TEXT_W, textColor);
@@ -346,13 +341,13 @@ public final class TerminalChatRegion {
                 finalRound ? TerminalPalette.GREEN : TerminalPalette.OFFER_PRICE);
     }
 
-    private void row(GuiGraphicsExtractor gg, Font font, String text, int x, int y,
+    private void row(TerminalGfx gg, Font font, String text, int x, int y,
                      long nowMs, long startMs, int row, float scale, int maxW, int color) {
         if (TerminalAnims.flipAlpha(nowMs, startMs, row) <= 0F) {
             return;
         }
         float dy = TerminalAnims.flipSlideY(nowMs, startMs, row);
-        RenderFontTool.drawStringClamped(gg, font, text, x, y + dy, 0, 0, scale, maxW, color);
+        gg.drawStringClamped(font, text, x, y + dy, 0, 0, scale, maxW, color);
     }
 
     private String offerPrice(NegotiationModel.Offer offer) {
@@ -361,33 +356,33 @@ public final class TerminalChatRegion {
 
     /** System bubble: centred dim text wrapped to at most two rows
      *  (failed => red). Line widths include the 0.16px letter-spacing. */
-    private void drawSystem(GuiGraphicsExtractor gg, int x, int y, int availW,
+    private void drawSystem(TerminalGfx gg, int x, int y, int availW,
                             NegotiationModel.SystemEntry se) {
         Font font = Minecraft.getInstance().font;
         int color = se.failed() ? TerminalPalette.SYS_FAILED : TerminalPalette.SYS_MUTED;
-        List<String> lines = wrapPlain(font, sysText(se), sysWrapBudget(availW), SYS_MAX_LINES);
+        List<String> lines = wrapPlain(font, sysText(se, gg), sysWrapBudget(availW), SYS_MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             int textW = Math.round(font.width(line) * 0.43F) + Math.round(0.16F * (line.length() - 1));
-            RenderFontTool.drawSpacedText(gg, font, line,
+            gg.drawSpacedText(font, line,
                     x + (availW - textW) / 2F, y + 1 + i * LINE_H, 0.16F, 0.43F, color);
         }
     }
 
     /** Server-supplied args win; otherwise the local player name fills the single %s. */
-    private static String sysText(NegotiationModel.SystemEntry se) {
+    private String sysText(NegotiationModel.SystemEntry se, TerminalGfx gg) {
         String[] args = se.args();
         if (args != null) {
-            return Component.translatable(se.textKey(), (Object[]) args).getString();
+            return gg.text(se.textKey(), (Object[]) args);
         }
         net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
-        return Component.translatable(se.textKey(),
-                p == null ? "?" : p.getName().getString()).getString();
+        return gg.text(se.textKey(),
+                p == null ? "?" : p.getName().getString());
     }
 
     /** Rounded rectangle, fixed 2px corner radius (a scaled 16x16 membrane
      *  read as a big arc on wide cards); corners from the circle texture. */
-    public static void drawRounded(GuiGraphicsExtractor gg, int x, int y, int w, int h,
+    public static void drawRounded(TerminalGfx gg, int x, int y, int w, int h,
                                    int fill, int border) {
         if (w <= 0 || h <= 0) {
             return;
@@ -396,34 +391,34 @@ public final class TerminalChatRegion {
         int d = 2 * r;
         // border ring (1px larger)
         int bd = d + 2;
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x - 1, y - 1, bd, bd,
+        gg.blitTextured(TEX_CIRCLE, x - 1, y - 1, bd, bd,
                 0, 0, 32, 32, 32, 32, border);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x + w + 1 - bd, y - 1, bd, bd,
+        gg.blitTextured(TEX_CIRCLE, x + w + 1 - bd, y - 1, bd, bd,
                 0, 0, 32, 32, 32, 32, border);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x - 1, y + h + 1 - bd, bd, bd,
+        gg.blitTextured(TEX_CIRCLE, x - 1, y + h + 1 - bd, bd, bd,
                 0, 0, 32, 32, 32, 32, border);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x + w + 1 - bd, y + h + 1 - bd, bd, bd,
+        gg.blitTextured(TEX_CIRCLE, x + w + 1 - bd, y + h + 1 - bd, bd, bd,
                 0, 0, 32, 32, 32, 32, border);
-        AnimRenderOps.fill(gg, x + r - 1, y - 1, x + w - r + 1, y + 1, border);
-        AnimRenderOps.fill(gg, x + r - 1, y + h - 1, x + w - r + 1, y + h + 1, border);
-        AnimRenderOps.fill(gg, x - 1, y + r - 1, x + 1, y + h - r + 1, border);
-        AnimRenderOps.fill(gg, x + w - 1, y + r - 1, x + w + 1, y + h - r + 1, border);
+        gg.fill(x + r - 1, y - 1, x + w - r + 1, y + 1, border);
+        gg.fill(x + r - 1, y + h - 1, x + w - r + 1, y + h + 1, border);
+        gg.fill(x - 1, y + r - 1, x + 1, y + h - r + 1, border);
+        gg.fill(x + w - 1, y + r - 1, x + w + 1, y + h - r + 1, border);
         // fill
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x, y, d, d,
+        gg.blitTextured(TEX_CIRCLE, x, y, d, d,
                 0, 0, 32, 32, 32, 32, fill);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x + w - d, y, d, d,
+        gg.blitTextured(TEX_CIRCLE, x + w - d, y, d, d,
                 0, 0, 32, 32, 32, 32, fill);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x, y + h - d, d, d,
+        gg.blitTextured(TEX_CIRCLE, x, y + h - d, d, d,
                 0, 0, 32, 32, 32, 32, fill);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x + w - d, y + h - d, d, d,
+        gg.blitTextured(TEX_CIRCLE, x + w - d, y + h - d, d, d,
                 0, 0, 32, 32, 32, 32, fill);
-        AnimRenderOps.fill(gg, x + r, y, x + w - r, y + h, fill);
-        AnimRenderOps.fill(gg, x, y + r, x + w, y + h - r, fill);
+        gg.fill(x + r, y, x + w - r, y + h, fill);
+        gg.fill(x, y + r, x + w, y + h - r, fill);
     }
 
     /** Pill: rectangle body + two semicircle ends from the circle texture —
      *  no corner stair-stepping at large sizes. Border drawn 1px larger. */
-    public static void drawPill(GuiGraphicsExtractor gg, int x, int y, int w, int h,
+    public static void drawPill(TerminalGfx gg, int x, int y, int w, int h,
                                 int fill, int border) {
         if (w <= 0 || h <= 0) {
             return;
@@ -433,35 +428,35 @@ public final class TerminalChatRegion {
         // Border caps d+2, concentric with fill caps so the 1px ring is
         // uniform; odd heights get a flat bottom strip instead of a bulge.
         int bd = d + 2;
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x - 1, y - 1, bd, bd,
+        gg.blitTextured(TEX_CIRCLE, x - 1, y - 1, bd, bd,
                 0, 0, 32, 32, 32, 32, border);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x + w + 1 - bd, y - 1, bd, bd,
+        gg.blitTextured(TEX_CIRCLE, x + w + 1 - bd, y - 1, bd, bd,
                 0, 0, 32, 32, 32, 32, border);
-        AnimRenderOps.fill(gg, x + r, y - 1, x + w - r, y + h + 1, border);
+        gg.fill(x + r, y - 1, x + w - r, y + h + 1, border);
         // fill (radius r)
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x, y, d, d,
+        gg.blitTextured(TEX_CIRCLE, x, y, d, d,
                 0, 0, 32, 32, 32, 32, fill);
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE, x + w - d, y, d, d,
+        gg.blitTextured(TEX_CIRCLE, x + w - d, y, d, d,
                 0, 0, 32, 32, 32, 32, fill);
-        AnimRenderOps.fill(gg, x + r, y, x + w - r, y + h, fill);
+        gg.fill(x + r, y, x + w - r, y + h, fill);
     }
 
     /** Typing dot with alpha via the tint channel (dot.png is #9aa4ad). */
-    private void blitDotAlpha(GuiGraphicsExtractor gg, int x, int y, float alpha) {
+    private void blitDotAlpha(TerminalGfx gg, int x, int y, float alpha) {
         int a = (int) (255 * Math.max(0F, Math.min(1F, alpha)));
         int tint = (a << 24) | 0x9AA4AD;
-        AnimRenderOps.blitTextured(gg, TEX_DOT, x, y, 2, 2,
+        gg.blitTextured(TEX_DOT, x, y, 2, 2,
                 0, 0, 6, 6, 6, 6, tint);
     }
 
     /** Dot grid: one 24x24 tile blit per point (replaces drawDotGrid fills). */
-    public static void drawDotGrid(GuiGraphicsExtractor gg, int x0, int y0, int w, int h) {
+    public static void drawDotGrid(TerminalGfx gg, int x0, int y0, int w, int h) {
         int period = 8;
         int ox = x0 - (x0 % period + period) % period;
         int oy = y0 - (y0 % period + period) % period;
         for (int y = oy; y < y0 + h; y += period) {
             for (int xx = ox; xx < x0 + w; xx += period) {
-                AnimRenderOps.blitTextured(gg, TEX_DOT_TILE, xx, y, period, period, 512, 512);
+                gg.blitTextured(TEX_DOT_TILE, xx, y, period, period, 512, 512);
             }
         }
     }

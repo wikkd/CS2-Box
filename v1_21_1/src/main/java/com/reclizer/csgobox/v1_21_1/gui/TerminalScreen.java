@@ -1,15 +1,18 @@
 package com.reclizer.csgobox.v1_21_1.gui;
 
+import com.reclizer.csgobox.v1_21_1.gui.terminal.TerminalGfxAdapter;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalActionBar;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalBottomRow;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalChatRegion;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalConfirmDialog;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalGfx;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferRegion;
+
 import com.reclizer.csgobox.mcshared.util.WorldClock;
 import com.reclizer.csgobox.box.PriceTableRegistry;
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.terminal.TerminalPalette;
 import com.reclizer.csgobox.v1_21_1.CsgoBox;
-import com.reclizer.csgobox.v1_21_1.gui.terminal.TerminalActionBar;
-import com.reclizer.csgobox.v1_21_1.gui.terminal.TerminalBottomRow;
-import com.reclizer.csgobox.v1_21_1.gui.terminal.TerminalChatRegion;
-import com.reclizer.csgobox.v1_21_1.gui.terminal.TerminalConfirmDialog;
-import com.reclizer.csgobox.v1_21_1.gui.terminal.TerminalOfferRegion;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferItems;
 import com.reclizer.csgobox.v1_21_1.packet.PacketTerminalBuy;
 import com.reclizer.csgobox.v1_21_1.packet.PacketTerminalBuyResult;
@@ -58,6 +61,8 @@ public class TerminalScreen extends Screen {
 
     private final NegotiationModel model = new NegotiationModel();
     private final TerminalChatRegion chatRegion = new TerminalChatRegion();
+    /** Per-frame era render handle for the shared regions (set in render). */
+    private TerminalGfx tg;
     private final TerminalActionBar actionBar = new TerminalActionBar();
     private final TerminalOfferRegion offerRegion = new TerminalOfferRegion();
     private final TerminalBottomRow bottomRow = new TerminalBottomRow();
@@ -206,6 +211,8 @@ public class TerminalScreen extends Screen {
 
     @Override
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+        // Shared regions render through the mcshared TerminalGfx surface.
+        this.tg = new TerminalGfxAdapter(gg);
         super.render(gg, mouseX, mouseY, partialTick);
         this.nowMs = worldNowMs();
         model.tick(nowMs);
@@ -269,12 +276,12 @@ public class TerminalScreen extends Screen {
         chatX1 = lx1;
         chatY1 = ly1;
         drawPanel(gg, lx0, ly0, lx1, ly1);
-        chatRegion.render(gg, lx0, ly0, lx1, ly1, nowMs, model);
+        chatRegion.render(tg, lx0, ly0, lx1, ly1, nowMs, model);
 
         // ---- action bar (region 6) ----
         int ax0 = px(0.020), ay0 = py(0.875), ax1 = px(0.358), ay1 = py(0.988);
         drawPanel(gg, ax0, ay0, ax1, ay1);
-        actionBar.render(gg, ax0, ay0, ax1, ay1, nowMs, model, mouseX, mouseY);
+        actionBar.render(tg, ax0, ay0, ax1, ay1, nowMs, model, mouseX, mouseY);
 
         // ---- right column: offer panel (region 7+8) ----
         int rx0 = px(0.370), ry0 = py(0.122), rx1 = px(0.998), ry1 = py(0.855);
@@ -289,16 +296,16 @@ public class TerminalScreen extends Screen {
                 rx0 + 4, ry0 + 2, 0.6F, 0.47F, TerminalPalette.TEXT);
         // previewVisible: the 3D offer preview would occlude anything drawn
         // after it (PIP composites post-frame), so drop it under modal layers
-        offerRegion.render(gg, rx0, rty, rx1, ry1, nowMs, model, player, mouseX, mouseY,
+        offerRegion.render(tg, rx0, rty, rx1, ry1, nowMs, model, player, mouseX, mouseY,
                 !confirmDialog.isOpen());
 
         // ---- bottom row (region 9+10+11) ----
         int bx0 = px(0.370), by0 = py(0.875), bx1 = px(0.998), by1 = py(0.988);
         drawPanel(gg, bx0, by0, bx1, by1);
-        bottomRow.render(gg, bx0, by0, bx1, by1, nowMs, model, player, terminalName);
+        bottomRow.render(tg, bx0, by0, bx1, by1, nowMs, model, player, terminalName);
 
         // ---- trade-confirm dialog (modal overlay) ----
-        confirmDialog.render(gg, width, height, player);
+        confirmDialog.render(tg, width, height, player);
     }
 
     /** FormattedCharSequence wrapper for plain strings. */
@@ -340,10 +347,10 @@ public class TerminalScreen extends Screen {
             onClose();
             return true;
         }
-        if (actionBar.mouseDown(this.mouseX, this.mouseY, now, model)) {
+        if (actionBar.mouseDown(this.mouseX, this.mouseY, now, model, tg)) {
             return true;
         }
-        if (offerRegion.mouseDown(this.mouseX, this.mouseY, this)) {
+        if (offerRegion.mouseDown(this.mouseX, this.mouseY, this, tg)) {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

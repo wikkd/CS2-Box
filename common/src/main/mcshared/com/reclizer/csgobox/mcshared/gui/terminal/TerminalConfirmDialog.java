@@ -1,13 +1,9 @@
-package com.reclizer.csgobox.v1_21_1.gui.terminal;
+package com.reclizer.csgobox.mcshared.gui.terminal;
 
 import com.reclizer.csgobox.terminal.TerminalPalette;
 import com.reclizer.csgobox.terminal.WearBands;
-import com.reclizer.csgobox.v1_21_1.utils.AnimRenderOps;
-import com.reclizer.csgobox.v1_21_1.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -20,7 +16,7 @@ import java.util.Locale;
  * buttons. While a buy request is in flight it switches to a waiting state
  * that consumes all input.
  *
- * era: legacy
+ * era: decoupled
  */
 public final class TerminalConfirmDialog {
 
@@ -66,12 +62,23 @@ public final class TerminalConfirmDialog {
         }
     }
 
-    public void render(GuiGraphics gg, int screenW, int screenH, Player player) {
+    public void render(TerminalGfx gg, int screenW, int screenH, Player player) {
         if (state == State.CLOSED) {
             return;
         }
+        // Legacy depth pipelines lift the modal so it paints over the
+        // terminal drawn before it (no-op on draw-order pipelines).
+        gg.beginModalLift();
+        try {
+            renderModal(gg, screenW, screenH, player);
+        } finally {
+            gg.endModalLift();
+        }
+    }
+
+    private void renderModal(TerminalGfx gg, int screenW, int screenH, Player player) {
         // scrim dims the terminal underneath
-        AnimRenderOps.fill(gg, 0, 0, screenW, screenH, 0x99000000);
+        gg.fill(0, 0, screenW, screenH, 0x99000000);
 
         int w = Math.min(Math.round(screenW * 0.40F), 210);
         int h = 60;
@@ -81,35 +88,35 @@ public final class TerminalConfirmDialog {
 
         Font font = Minecraft.getInstance().font;
         // title
-        String title = Component.translatable("csgobox.terminal.confirm.title").getString();
-        int titleW = RenderFontTool.drawSpacedText(gg, font, title,
+        String title = gg.text("csgobox.terminal.confirm.title");
+        int titleW = gg.drawSpacedText(font, title,
                 x + w / 2F, y + 3, 0.62F, 0.55F, TerminalPalette.WHITE);
-        AnimRenderOps.fill(gg, x + (w - titleW) / 2, y + 9, x + (w + titleW) / 2, y + 10,
+        gg.fill(x + (w - titleW) / 2, y + 9, x + (w + titleW) / 2, y + 10,
                 TerminalPalette.FRAME);
 
         // item icon + name + wear
         int iconX = x + 9;
         int iconY = y + 15;
-        // 1.21.1 renderItem2D anchors at the icon-box TOP-LEFT and adds
-        // 8*scale internally, so (iconX, iconY) already centres the 16px box
-        // at (iconX+8.8, iconY+8.8) — matching the 26.x centre call.
-        AnimRenderOps.renderItem2D(player, gg, itemStack, iconX, iconY, 1.1F);
+        // 26.x renderItem2D takes the ICON CENTRE: pass the 16px icon-box
+        // centre (8 * scale = 8.8) directly instead of the 1.21.1 top-left
+        // anchor (which added the +8*scale internally).
+        gg.renderItem2D(player, itemStack, iconX + 8.8F, iconY + 8.8F, 1.1F);
         String name = itemStack.getHoverName().getString();
-        RenderFontTool.drawStringClamped(gg, font, name, x + 26, y + 13,
+        gg.drawStringClamped(font, name, x + 26, y + 13,
                 0, 0, 0.52F, w - 36, TerminalPalette.TEXT);
         int tier = WearBands.tierIndex(wearVal);
-        String wear = Component.translatable("csgobox.terminal.confirm.wear",
-                Component.translatable(WearBands.tierNameKey(tier)),
-                String.format(Locale.ROOT, "%.8f", wearVal)).getString();
-        RenderFontTool.drawStringClamped(gg, font, wear, x + 26, y + 21,
+        String wear = gg.text("csgobox.terminal.confirm.wear",
+                gg.text(WearBands.tierNameKey(tier)),
+                String.format(Locale.ROOT, "%.8f", wearVal));
+        gg.drawStringClamped(font, wear, x + 26, y + 21,
                 0, 0, 0.45F, w - 36, TerminalPalette.META_TEXT);
 
         // price
         int penalty = Math.max(0, price - basePrice);
         String priceText = penalty > 0
-                ? Component.translatable("csgobox.terminal.confirm.price.penalty", price, penalty).getString()
-                : Component.translatable("csgobox.terminal.confirm.price", price).getString();
-        RenderFontTool.drawStringClamped(gg, font, priceText, x + 9, y + 32,
+                ? gg.text("csgobox.terminal.confirm.price.penalty", price, penalty)
+                : gg.text("csgobox.terminal.confirm.price", price);
+        gg.drawStringClamped(font, priceText, x + 9, y + 32,
                 0, 0, 0.5F, w - 18, TerminalPalette.WHITE);
 
         // buttons
@@ -128,30 +135,30 @@ public final class TerminalConfirmDialog {
         cancelH = btnH;
 
         if (state == State.WAITING) {
-            String waiting = Component.translatable("csgobox.terminal.confirm.waiting").getString();
+            String waiting = gg.text("csgobox.terminal.confirm.waiting");
             int waitW = Math.round(font.width(waiting) * 0.5F) + Math.round(0.4F * (waiting.length() - 1));
-            RenderFontTool.drawSpacedText(gg, font, waiting, x + w / 2F - waitW / 2F, btnY + 1,
+            gg.drawSpacedText(font, waiting, x + w / 2F - waitW / 2F, btnY + 1,
                     0.5F, 0.4F, 0x88FFFFFF);
             return;
         }
 
         drawButton(gg, confirmX, confirmY, confirmW, confirmH,
-                Component.translatable("csgobox.terminal.confirm.accept").getString(),
+                gg.text("csgobox.terminal.confirm.accept"),
                 TerminalPalette.PILL_GREEN_BORDER, TerminalPalette.PILL_GREEN_TEXT,
                 TerminalPalette.HOLD_ACCEPT);
         drawButton(gg, cancelX, cancelY, cancelW, cancelH,
-                Component.translatable("csgobox.terminal.confirm.cancel").getString(),
+                gg.text("csgobox.terminal.confirm.cancel"),
                 TerminalPalette.PILL_GRAY_BORDER, TerminalPalette.PILL_GRAY_TEXT,
                 TerminalPalette.HOLD_REJECT);
     }
 
     /** Outline pill with a solid fill once pressed (single click fires). */
-    private void drawButton(GuiGraphics gg, int x, int y, int w, int h,
+    private void drawButton(TerminalGfx gg, int x, int y, int w, int h,
                             String label, int border, int text, int fillColor) {
         TerminalChatRegion.drawPill(gg, x, y, w, h, 0xFF1B2026, border);
         Font font = Minecraft.getInstance().font;
         int labelW = Math.round(font.width(label) * 0.55F) + Math.round(0.55F * (label.length() - 1));
-        RenderFontTool.drawSpacedText(gg, font, label,
+        gg.drawSpacedText(font, label,
                 x + (w - labelW) / 2F, y + (h - 3) / 2F - 1, 0.55F, 0.55F, text);
     }
 

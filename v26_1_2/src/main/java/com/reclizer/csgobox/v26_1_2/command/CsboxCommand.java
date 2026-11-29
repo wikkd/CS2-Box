@@ -9,24 +9,19 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
@@ -34,7 +29,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -50,26 +44,27 @@ import com.reclizer.csgobox.v26_1_2.box.BoxRegistry;
 import com.reclizer.csgobox.v26_1_2.box.LoadError;
 import com.reclizer.csgobox.v26_1_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.v26_1_2.item.ModItems;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.core.Holder;
+import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
+import com.mojang.serialization.JsonOps;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
  * Platform shell for the shared command tree (2026-11-29 command-tree sink):
- * binds the era glue into {@link CsboxCommandCore.Hooks} once — the era text
- * factory, the {@code sendSuccess} supplier form, the 26.x permissions
- * check, {@code IdentifierArgument}, the {@code BoxRegistry} lookups and the
- * {@code BoxItemCodec} serialization — and owns the whole
- * {@code /csbox nbt look} body, whose entity/block serialization slots are
- * era-specific (26.x saves entities through the {@code TagValueOutput}
- * bridge). All tree building and the shared handlers (help / info / reload /
- * validate / give / upgrade / nbt hand) live in the core, shared
- * byte-identical by all eight platforms via mcshared.
+ * binds the era glue into {@link CsboxCommandCore.Hooks} once — the era text factory, the {@code sendSuccess} supplier form, the 26.x permissions check, {@code IdentifierArgument} and the record {@code ClickEvent}s —
+ * and owns the whole {@code /csbox nbt look} body, whose entity/block
+ * serialization slots are era-specific. All tree building and the shared
+ * handlers (help / info / reload / validate / give / upgrade / nbt hand) live
+ * in the core, shared byte-identical by all eight platforms via mcshared.
  */
 @EventBusSubscriber(modid = CsgoBox.MODID)
 public final class CsboxCommand {

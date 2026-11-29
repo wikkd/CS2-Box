@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.v26_2.gui.terminal;
+package com.reclizer.csgobox.mcshared.gui.terminal;
 
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferItems;
@@ -7,15 +7,9 @@ import com.reclizer.csgobox.utils.Quat;
 import com.reclizer.csgobox.terminal.TerminalAnims;
 import com.reclizer.csgobox.terminal.TerminalPalette;
 import com.reclizer.csgobox.terminal.WearBands;
-import com.reclizer.csgobox.v26_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.v26_2.utils.RenderFontTool;
-import com.reclizer.csgobox.v26_2.gui.CsLookItemScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -29,9 +23,9 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class TerminalOfferRegion {
 
-    public static final Identifier TEX_CIRCLE_GLOW = Identifier.parse("csgobox:textures/gui/terminal/terminal_circle_glow.png");
-    public static final Identifier TEX_AVATAR_WM = Identifier.parse("csgobox:textures/gui/terminal/terminal_avatar_wm.png");
-    public static final Identifier TEX_SCAN_BAND = Identifier.parse("csgobox:textures/gui/terminal/terminal_scan_band.png");
+    public static final String TEX_CIRCLE_GLOW = "csgobox:textures/gui/terminal/terminal_circle_glow.png";
+    public static final String TEX_AVATAR_WM = "csgobox:textures/gui/terminal/terminal_avatar_wm.png";
+    public static final String TEX_SCAN_BAND = "csgobox:textures/gui/terminal/terminal_scan_band.png";
 
     /**
      * HTML initial tilt: lean long items (pickaxe/sword) forward so the
@@ -54,12 +48,12 @@ public final class TerminalOfferRegion {
     /** Halo (watermark circle) radius — the drag hit region anchors on it. */
     private int wmRadius;
 
-    public void render(GuiGraphicsExtractor gg, int x0, int y0, int x1, int y1,
+    public void render(TerminalGfx gg, int x0, int y0, int x1, int y1,
                        long nowMs, NegotiationModel model, Player player,
                        int mx, int my, boolean previewVisible) {
         this.itemDrag.tick();
         // body gradient
-        AnimRenderOps.fillGradient(gg, x0, y0, x1, y1, TerminalPalette.BODY_LIGHT_TOP,
+        gg.fillGradient(x0, y0, x1, y1, TerminalPalette.BODY_LIGHT_TOP,
                 TerminalPalette.BODY_LIGHT_BOTTOM);
         TerminalChatRegion.drawDotGrid(gg, x0 + 6, y0 + 6, x1 - x0 - 12, y1 - y0 - 12);
 
@@ -75,10 +69,10 @@ public final class TerminalOfferRegion {
         this.wmRadius = wmSize / 2;
         int wmX = cx - wmSize / 2;
         int wmY = cy - wmSize / 2;
-        AnimRenderOps.blitTextured(gg, TEX_CIRCLE_GLOW, wmX, wmY, wmSize, wmSize, 128, 128);
+        gg.blitTextured(TEX_CIRCLE_GLOW, wmX, wmY, wmSize, wmSize, 128, 128);
         // watermark glyph centred inside the circle (design .wm-circle img 62%, flex-centre)
         int wmInner = Math.round(wmSize * 0.62F);
-        AnimRenderOps.blitTextured(gg, TEX_AVATAR_WM, wmX + (wmSize - wmInner) / 2,
+        gg.blitTextured(TEX_AVATAR_WM, wmX + (wmSize - wmInner) / 2,
                 wmY + (wmSize - wmInner) / 2, wmInner, wmInner, 128, 128);
 
         if (offer != null) {
@@ -100,22 +94,29 @@ public final class TerminalOfferRegion {
                 Quat spun = Quat.mul(Quat.fromAxisAngle(1, 0, 0, (float) Math.toRadians(spinDeg)),
                         this.itemDrag.rotation());
                 ItemStack stack = TerminalOfferItems.itemFor(offer);
-                if (AnimRenderOps.supports3D()) {
+                if (gg.supports3D()) {
                     // visual audit: the item's optical centre sat ~25px (3x) below
                     // the halo's — raise the render anchor to match the halo centre.
                     // renderItem3D takes the top-left of the preview square, so
                     // centre the square on the (itemCx, itemCy) anchor.
                     int itemHalf = Math.round(itemSize / 2F);
-                    AnimRenderOps.renderItem3D(gg, stack, player, itemCx - itemHalf, itemCy - itemHalf,
+                    gg.renderItem3D(stack, player, itemCx - itemHalf, itemCy - itemHalf,
                             spun, itemSize / 16F);
                 } else {
-                    AnimRenderOps.renderItem2D(player, gg, stack, itemCx, itemCy, itemSize / 16F);
+                    gg.renderItem2D(player, stack, itemCx, itemCy, itemSize / 16F);
                 }
             }
         }
 
+        // The 11-19 depth-occlusion fix (pre-26 PIP paths): both preview
+        // paths flush themselves, so clearing the depth now lets the corner
+        // UI paint over the item. No-op on the 26.x PIP composite.
+        if (offer != null && previewVisible) {
+            gg.clearDepth();
+        }
+
         // ---- C: inspect capsule (top-right) ----
-        String inspectText = Component.translatable("gui.csgobox.inspect.open").getString();
+        String inspectText = gg.text("gui.csgobox.inspect.open");
         int inspectTextW = Math.round(font.width(inspectText) * 0.47F) + Math.round(0.6F * (inspectText.length() - 1));
         int iw = inspectTextW + 7;
         inspectX = x1 - iw - 4;
@@ -128,7 +129,7 @@ public final class TerminalOfferRegion {
         int bg = hover ? TerminalPalette.INSPECT_HOVER : TerminalPalette.INSPECT_BG;
         int fg = TerminalPalette.INSPECT_TEXT;
         TerminalChatRegion.drawPill(gg, inspectX, inspectY, iw, 7, bg, 0xFF000000);
-        RenderFontTool.drawSpacedText(gg, font, inspectText,
+        gg.drawSpacedText(font, inspectText,
                 inspectX + (iw - inspectTextW) / 2F, inspectY + 2, 0.6F, 0.47F, fg);
 
         if (offer == null) {
@@ -145,25 +146,25 @@ public final class TerminalOfferRegion {
         int nameW = nameRenderW + 6;
         TerminalChatRegion.drawRounded(gg, x0 + 4, y0 + 4, nameW, 9, TerminalPalette.BLACK_BOX,
                 TerminalPalette.BLACK_BOX);
-        RenderFontTool.drawSpacedText(gg, font, name, x0 + 7, y0 + 6,
+        gg.drawSpacedText(font, name, x0 + 7, y0 + 6,
                 1.25F, 0.59F, TerminalPalette.WHITE);
 
         // ---- B: rarity block (below the name) — 5-tier CS2-style label ----
         int rarity = TerminalChatRegion.rarityColor(offer);
-        String rarityName = Component.translatable(
-                "csgobox.terminal.rarity." + TerminalOfferItems.rarityKeyFor(offer)).getString();
+        String rarityName = gg.text(
+                "csgobox.terminal.rarity." + TerminalOfferItems.rarityKeyFor(offer));
         int rw = Math.round(font.width(rarityName) * 0.51F) + Math.round(0.9F * (rarityName.length() - 1)) + 6;
-        AnimRenderOps.fill(gg, x0 + 4, y0 + 16, x0 + 4 + rw, y0 + 24, rarity);
-        RenderFontTool.drawSpacedText(gg, font, rarityName, x0 + 7, y0 + 18,
+        gg.fill(x0 + 4, y0 + 16, x0 + 4 + rw, y0 + 24, rarity);
+        gg.drawSpacedText(font, rarityName, x0 + 7, y0 + 18,
                 0.9F, 0.51F, TerminalPalette.WHITE);
 
         // ---- E: wear tier (bottom-left) — square label, no corner tab ----
         int tier = WearBands.tierIndex(offer.wearVal());
-        String wearName = Component.translatable(WearBands.tierNameKey(tier)).getString();
+        String wearName = gg.text(WearBands.tierNameKey(tier));
         int wearW = Math.round(font.width(wearName) * 0.51F) + Math.round(0.6F * (wearName.length() - 1)) + 8;
         int wearY = y1 - 38;
-        AnimRenderOps.fill(gg, x0 + 4, wearY, x0 + 4 + wearW, wearY + 8, TerminalPalette.WEAR_BG);
-        RenderFontTool.drawSpacedText(gg, font, wearName, x0 + 4, wearY + 2,
+        gg.fill(x0 + 4, wearY, x0 + 4 + wearW, wearY + 8, TerminalPalette.WEAR_BG);
+        gg.drawSpacedText(font, wearName, x0 + 4, wearY + 2,
                 0.6F, 0.51F, TerminalPalette.WHITE);
 
         // ---- F: five-band wear bar (below the tier) ----
@@ -175,7 +176,7 @@ public final class TerminalOfferRegion {
         drawWearBar(gg, barX, barY, barW, barH, WearBands.tierIndex(offer.wearVal()));
         // arrow slide zone: light-grey track flush against the bar top
         int zoneY = barY - 3;
-        AnimRenderOps.fill(gg, barX, zoneY, barX + barW, zoneY + 3, TerminalPalette.BAR_TRACK);
+        gg.fill(barX, zoneY, barX + barW, zoneY + 3, TerminalPalette.BAR_TRACK);
         // arrow glides toward the wear value (0.95s)
         float arrowT = TerminalAnims.arrowLeft(nowMs, offerAtMs);
         int target = barX + Math.round(barW * offer.wearVal());
@@ -188,37 +189,37 @@ public final class TerminalOfferRegion {
         int wvX = Math.min(barX + barW + 3, x1 - wvW - 4);
         int wvY = barY - 1;
         // near-black square (non-rounded), compact
-        AnimRenderOps.fill(gg, wvX, wvY, wvX + wvW, wvY + 5, 0xFF1A1E23);
-        RenderFontTool.drawSpacedText(gg, font, wearVal, wvX + 2, wvY + 1,
+        gg.fill(wvX, wvY, wvX + wvW, wvY + 5, 0xFF1A1E23);
+        gg.drawSpacedText(font, wearVal, wvX + 2, wvY + 1,
                 0.8F, 0.55F, TerminalPalette.WHITE);
 
         // ---- H: meta row (bottom-left) — omit pattern when the item has none ----
-        String style = Component.translatable(
-                "gui.csgobox.csgo_box.style." + styleKey(offer.style())).getString();
+        String style = gg.text(
+                "gui.csgobox.csgo_box.style." + styleKey(offer.style()));
         String meta = offer.pattern() > 0
-                ? Component.translatable("csgobox.terminal.meta", style,
-                        offer.no(), offer.pattern()).getString()
-                : Component.translatable("csgobox.terminal.meta_no_pattern",
-                        style, offer.no()).getString();
-        RenderFontTool.drawSpacedText(gg, font, meta, x0 + 4, y1 - 10,
+                ? gg.text("csgobox.terminal.meta", style,
+                        offer.no(), offer.pattern())
+                : gg.text("csgobox.terminal.meta_no_pattern",
+                        style, offer.no());
+        gg.drawSpacedText(font, meta, x0 + 4, y1 - 10,
                 0.3F, 0.47F, TerminalPalette.META_TEXT);
     }
 
 
     /** Five coded tier bands + edge border (HTML wear-bar border #14181c). */
-    private void drawWearBar(GuiGraphicsExtractor gg, int x, int y, int w, int h, int tierIdx) {
-        AnimRenderOps.fill(gg, x, y, x + w, y + h, 0xFF14181C);
+    private void drawWearBar(TerminalGfx gg, int x, int y, int w, int h, int tierIdx) {
+        gg.fill(x, y, x + w, y + h, 0xFF14181C);
         int seg = x + 1;
         for (int i = 0; i < WearBands.COUNT; i++) {
             int segW = Math.round((w - 2) * (WearBands.tierHi(i) - WearBands.tierLo(i)));
-            AnimRenderOps.fill(gg, seg, y + 1, seg + segW, y + h - 1, WearBands.tierColor(i));
+            gg.fill(seg, y + 1, seg + segW, y + h - 1, WearBands.tierColor(i));
             if (i == tierIdx) {
                 // highlight the current tier's band so the wear reading pops
-                AnimRenderOps.fill(gg, seg, y + 1, seg + segW, y + 2, 0xCCFFFFFF);
+                gg.fill(seg, y + 1, seg + segW, y + 2, 0xCCFFFFFF);
             }
             if (i < WearBands.COUNT - 1) {
                 // 1px darker divider so the five coded bands stay distinguishable
-                AnimRenderOps.fill(gg, seg + segW - 1, y + 1, seg + segW, y + h - 1,
+                gg.fill(seg + segW - 1, y + 1, seg + segW, y + h - 1,
                         0xCC000000);
             }
             seg += segW;
@@ -226,19 +227,19 @@ public final class TerminalOfferRegion {
     }
 
     /** Triangle arrow (row-by-row fills) + scan band over the wear bar. */
-    private void drawArrow(GuiGraphicsExtractor gg, int x, int y, int barY, float wearVal,
+    private void drawArrow(TerminalGfx gg, int x, int y, int barY, float wearVal,
                            long nowMs, long startMs, int barW) {
         // 3px-tall triangle, wide top narrowing to an apex down onto the bar
         for (int r = 0; r < 3; r++) {
             int half = 3 - r;
-            AnimRenderOps.fill(gg, x - half, y + r, x + half + 1, y + r + 1,
+            gg.fill(x - half, y + r, x + half + 1, y + r + 1,
                     TerminalPalette.BAR_WHITE);
         }
         // scan band: horizontal gradient band sweeping left -34% -> 100%
         int scanW = Math.round(barW * 0.34F);
         float s = TerminalAnims.scanX(nowMs, startMs);
         int sx = Math.round(x + (barW - scanW) * s) - scanW;
-        AnimRenderOps.blitTextured(gg, TEX_SCAN_BAND, sx, barY + 1, scanW, 1, 8, 24);
+        gg.blitTextured(TEX_SCAN_BAND, sx, barY + 1, scanW, 1, 8, 24);
     }
 
     private static String styleKey(int style) {
@@ -254,9 +255,9 @@ public final class TerminalOfferRegion {
     // ---- interaction ----
 
     /** Click on the inspect capsule opens the item inspect screen — the
-     *  shared 3D showcase ({@code CsLookItemScreen}) for the offered item,
+     *  shared 3D showcase (the platform showcase via {@link TerminalGfx#openInspect}) for the offered item,
      *  returning to the terminal when it closes. */
-    public boolean mouseDown(int mx, int my, Screen returnScreen) {
+    public boolean mouseDown(int mx, int my, Screen returnScreen, TerminalGfx gg) {
         if (mx >= inspectX && mx <= inspectX + inspectW && my >= inspectY && my <= inspectY + inspectH) {
             // The capsule opens the shared 3D item showcase for the offered
             // item; TACZ guns reach their first-person weapon-model inspect
@@ -264,8 +265,7 @@ public final class TerminalOfferRegion {
             if (currentOffer != null) {
                 ItemStack item = TerminalOfferItems.itemFor(currentOffer);
                 if (!item.isEmpty()) {
-                    Minecraft.getInstance().setScreenAndShow(new CsLookItemScreen(
-                            item, TerminalOfferItems.gradeFor(currentOffer), returnScreen));
+                    gg.openInspect(item, TerminalOfferItems.gradeFor(currentOffer), returnScreen);
                 }
             }
             return true;

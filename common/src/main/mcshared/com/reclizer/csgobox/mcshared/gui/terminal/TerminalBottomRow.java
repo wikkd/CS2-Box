@@ -1,17 +1,13 @@
-package com.reclizer.csgobox.forge_26_1_2.gui.terminal;
+package com.reclizer.csgobox.mcshared.gui.terminal;
 
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferItems;
 import com.reclizer.csgobox.terminal.TerminalAnims;
 import com.reclizer.csgobox.terminal.TerminalPalette;
-import com.reclizer.csgobox.forge_26_1_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.forge_26_1_2.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -24,8 +20,8 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class TerminalBottomRow {
 
-    public static final Identifier TEX_CIRCLE_GLOW = Identifier.parse("csgobox:textures/gui/terminal/terminal_circle_glow.png");
-    public static final Identifier TEX_BADGE = Identifier.parse("csgobox:textures/gui/terminal/terminal_badge.png");
+    public static final String TEX_CIRCLE_GLOW = "csgobox:textures/gui/terminal/terminal_circle_glow.png";
+    public static final String TEX_BADGE = "csgobox:textures/gui/terminal/terminal_badge.png";
 
     /** HTML .title-strip 28px canvas -> gui. */
     private static final int STRIP_H = 8;
@@ -44,7 +40,7 @@ public final class TerminalBottomRow {
     private String lastCountdown = "";
     private long countdownFlipAtMs;
 
-    public void render(GuiGraphicsExtractor gg, int x0, int y0, int x1, int y1,
+    public void render(TerminalGfx gg, int x0, int y0, int x1, int y1,
                        long nowMs, NegotiationModel model, Player player, Component terminalName) {
         Font font = Minecraft.getInstance().font;
 
@@ -67,7 +63,7 @@ public final class TerminalBottomRow {
         // ---- region 9: countdown panel ----
         drawPanel(gg, x0, y0, x0 + countW, y1);
         drawStrip(gg, x0, y0, x0 + countW, y0 + STRIP_H,
-                Component.translatable("csgobox.terminal.validity").getString(), true);
+                gg.text("csgobox.terminal.validity"), true);
         boolean expired = model.countdownRemainingMs() <= 0;
         int color = expired ? TerminalPalette.COUNT_EXPIRED : TerminalPalette.ACTION_TEXT;
         int digitH = Math.round(7F * DIGIT_SCALE);
@@ -85,11 +81,11 @@ public final class TerminalBottomRow {
         String[] toks = {text.substring(0, 2), text.substring(3, 5),
                 text.substring(6, 8), text.substring(9, 11)};
         for (int i = 0; i < 4; i++) {
-            tx += RenderFontTool.drawSpacedText(gg, font, toks[i], tx, ty,
+            tx += gg.drawSpacedText(font, toks[i], tx, ty,
                     DIGIT_SPACE, DIGIT_SCALE, color);
             if (i < 3) {
                 tx += DIGIT_SPACE;
-                tx += RenderFontTool.drawSpacedText(gg, font, ":", tx, ty,
+                tx += gg.drawSpacedText(font, ":", tx, ty,
                         DIGIT_SPACE, DIGIT_SCALE, TerminalPalette.COUNT_COLON);
                 tx += DIGIT_SPACE;
             }
@@ -104,10 +100,10 @@ public final class TerminalBottomRow {
         int badge = Math.min(BADGE_SIZE, slotW - 10);
         int bcx = (s0 + s1) / 2;
         int bcy = slotY0 + (y1 - slotY0) / 2 - 2;
-        AnimRenderOps.blitTextured(gg, TEX_BADGE, bcx - badge / 2, bcy - badge / 2,
+        gg.blitTextured(TEX_BADGE, bcx - badge / 2, bcy - badge / 2,
                 badge, badge, 72, 72);
         ItemStack slotItem = TerminalOfferItems.sessionItem();
-        AnimRenderOps.renderItem2D(player, gg, slotItem, bcx, bcy,
+        gg.renderItem2D(player, slotItem, bcx, bcy,
                 (badge * ICON_RATIO) / 16F);
 
         // ---- region 11: collection panel (xp name + rarity dots) ----
@@ -115,7 +111,7 @@ public final class TerminalBottomRow {
         int xp1 = x1;
         drawPanel(gg, xp0, y0, xp1, y1);
         drawStrip(gg, xp0, y0, xp1, y0 + STRIP_H,
-                Component.translatable("csgobox.terminal.collection").getString(), false);
+                gg.text("csgobox.terminal.collection"), false);
         // dots inside a pill container (design .xp-dots #262c33d9 / 1px #171b1f)
         int dotCore = 3;
         int dotGap = 2;
@@ -141,7 +137,7 @@ public final class TerminalBottomRow {
         TextColor tc = terminalName.getStyle().getColor();
         int nameColor = tc != null ? (0xFF000000 | (tc.getValue() & 0xFFFFFF))
                 : TerminalPalette.OFFER_PRICE;
-        RenderFontTool.drawSpacedText(gg, font, xpName, xp0 + 4, pillY + 1,
+        gg.drawSpacedText(font, xpName, xp0 + 4, pillY + 1,
                 1F, 0.59F, nameColor);
         int dotX = pillX + padX;
         int dotY = pillY + padY;
@@ -159,20 +155,20 @@ public final class TerminalBottomRow {
     }
 
     /** Olive-bordered dark panel (HTML .count-panel/.slot-panel/.xp-panel). */
-    private void drawPanel(GuiGraphicsExtractor gg, int x0, int y0, int x1, int y1) {
-        AnimRenderOps.fillGradient(gg, x0, y0, x1, y1, TerminalPalette.BODY_LIGHT_TOP,
+    private void drawPanel(TerminalGfx gg, int x0, int y0, int x1, int y1) {
+        gg.fillGradient(x0, y0, x1, y1, TerminalPalette.BODY_LIGHT_TOP,
                 TerminalPalette.BODY_LIGHT_BOTTOM);
-        AnimRenderOps.fill(gg, x0, y0, x1, y0 + 1, TerminalPalette.FRAME);
-        AnimRenderOps.fill(gg, x0, y1 - 1, x1, y1, TerminalPalette.FRAME);
-        AnimRenderOps.fill(gg, x0, y0, x0 + 1, y1, TerminalPalette.FRAME);
-        AnimRenderOps.fill(gg, x1 - 1, y0, x1, y1, TerminalPalette.FRAME);
+        gg.fill(x0, y0, x1, y0 + 1, TerminalPalette.FRAME);
+        gg.fill(x0, y1 - 1, x1, y1, TerminalPalette.FRAME);
+        gg.fill(x0, y0, x0 + 1, y1, TerminalPalette.FRAME);
+        gg.fill(x1 - 1, y0, x1, y1, TerminalPalette.FRAME);
     }
 
     /** HTML .title-strip: gradient bar + olive bottom edge + 12px label. */
-    private void drawStrip(GuiGraphicsExtractor gg, int x0, int y0, int x1, int y1,
+    private void drawStrip(TerminalGfx gg, int x0, int y0, int x1, int y1,
                            String label, boolean center) {
-        AnimRenderOps.fillGradient(gg, x0, y0, x1, y1, 0xFF66798A, TerminalPalette.TITLE);
-        AnimRenderOps.fill(gg, x0, y1 - 1, x1, y1, TerminalPalette.FRAME);
+        gg.fillGradient(x0, y0, x1, y1, 0xFF66798A, TerminalPalette.TITLE);
+        gg.fill(x0, y1 - 1, x1, y1, TerminalPalette.FRAME);
         Font font = Minecraft.getInstance().font;
         int w = 0;
         for (int i = 0; i < label.length(); i++) {
@@ -182,19 +178,19 @@ public final class TerminalBottomRow {
             }
         }
         float lx = center ? x0 + (x1 - x0 - w) / 2F : x0 + 3F;
-        RenderFontTool.drawSpacedText(gg, font, label, lx, y0 + 1, 1F, 0.47F, TerminalPalette.TEXT);
+        gg.drawSpacedText(font, label, lx, y0 + 1, 1F, 0.47F, TerminalPalette.TEXT);
     }
 
     /** Round dot: filled = 3px circle + glow; hollow = 1px ring (HTML .dot 10px). */
-    private void drawDot(GuiGraphicsExtractor gg, int x, int y, boolean filled, int color) {
+    private void drawDot(TerminalGfx gg, int x, int y, boolean filled, int color) {
         if (filled) {
-            AnimRenderOps.blitTextured(gg, TEX_CIRCLE_GLOW, x - 2, y - 2, 7, 7, 128, 128);
-            AnimRenderOps.blitTextured(gg, TerminalChatRegion.TEX_CIRCLE, x, y, 3, 3,
+            gg.blitTextured(TEX_CIRCLE_GLOW, x - 2, y - 2, 7, 7, 128, 128);
+            gg.blitTextured(TerminalChatRegion.TEX_CIRCLE, x, y, 3, 3,
                     0, 0, 32, 32, 32, 32, color);
         } else {
-            AnimRenderOps.blitTextured(gg, TerminalChatRegion.TEX_CIRCLE, x, y, 3, 3,
+            gg.blitTextured(TerminalChatRegion.TEX_CIRCLE, x, y, 3, 3,
                     0, 0, 32, 32, 32, 32, color);
-            AnimRenderOps.blitTextured(gg, TerminalChatRegion.TEX_CIRCLE, x + 1, y + 1, 1, 1,
+            gg.blitTextured(TerminalChatRegion.TEX_CIRCLE, x + 1, y + 1, 1, 1,
                     0, 0, 32, 32, 32, 32, 0xFF262C33);
         }
     }

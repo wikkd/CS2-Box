@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.v1_21_1.gui.terminal;
+package com.reclizer.csgobox.mcshared.gui.terminal;
 
 import com.reclizer.csgobox.box.PriceTableRegistry;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferItems;
@@ -6,13 +6,8 @@ import com.reclizer.csgobox.box.QuoteCaps;
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.terminal.TerminalAnims;
 import com.reclizer.csgobox.terminal.TerminalPalette;
-import com.reclizer.csgobox.v1_21_1.utils.AnimRenderOps;
-import com.reclizer.csgobox.v1_21_1.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -35,8 +30,8 @@ public final class TerminalActionBar {
     /** Baked SVG->PNG textures: info badge (light disc + dark "i") and the
      *  upward chevron — the 1-gui fills and font glyphs they replace render as
      *  chunky 4px blocks at guiScale 4. */
-    private static final ResourceLocation TEX_INFO = ResourceLocation.fromNamespaceAndPath("csgobox", "textures/gui/terminal/terminal_info.png");
-    private static final ResourceLocation TEX_CHEVRON = ResourceLocation.fromNamespaceAndPath("csgobox", "textures/gui/terminal/terminal_chevron.png");
+    private static final String TEX_INFO = "csgobox:textures/gui/terminal/terminal_info.png";
+    private static final String TEX_CHEVRON = "csgobox:textures/gui/terminal/terminal_chevron.png";
 
     private enum Pill { NONE, ACCEPT, REJECT }
 
@@ -55,31 +50,30 @@ public final class TerminalActionBar {
     private int capX, capY, capW, capH;
     private int infoX, infoY;
 
-    public void render(GuiGraphics gg, int x0, int y0, int x1, int y1,
+    public void render(TerminalGfx gg, int x0, int y0, int x1, int y1,
                        long nowMs, NegotiationModel model, int mx, int my) {
-        AnimRenderOps.fill(gg, x0, y0, x1, y1, TerminalPalette.ACTION_BG);
+        gg.fill(x0, y0, x1, y1, TerminalPalette.ACTION_BG);
         // design .action-bar: 2px olive top separator
-        AnimRenderOps.fill(gg, x0, y0, x1, y0 + 1, TerminalPalette.FRAME);
+        gg.fill(x0, y0, x1, y0 + 1, TerminalPalette.FRAME);
         Font font = Minecraft.getInstance().font;
         int midY = y0 + BAR_H / 2;
 
         // ---- counter (flip on text change) ----
         NegotiationModel.CounterLabel label = model.counterLabel(TerminalOfferItems.priceForRound(model.round()));
-        Component counter = Component.translatable(label.key(), label.args());
-        String counterStr = counter.getString();
+        String counterStr = gg.text(label.key(), label.args());
         if (!counterStr.equals(lastCounterText)) {
             lastCounterText = counterStr;
             counterFlipAtMs = nowMs;
         }
         float flip = TerminalAnims.counterFlip(nowMs, counterFlipAtMs);
         float slide = (1F - flip) * 3F;
-        int counterW = RenderFontTool.drawSpacedText(gg, font, counterStr, x0 + 4, midY - 2 + slide,
+        int counterW = gg.drawSpacedText(font, counterStr, x0 + 4, midY - 2 + slide,
                 0.3F, 0.47F, TerminalPalette.ACTION_TEXT);
 
         // ---- info badge (design .info: light disc + dark "i", baked SVG->PNG) ----
         infoX = x0 + 4 + counterW + 2;
         infoY = midY - 2;
-        AnimRenderOps.blitTextured(gg, TEX_INFO, infoX, infoY, 4, 4,
+        gg.blitTextured(TEX_INFO, infoX, infoY, 4, 4,
                 0, 0, 32, 32, 32, 32, 0xFFFFFFFF);
         if (mx >= infoX - 1 && mx <= infoX + 5 && my >= infoY - 1 && my <= infoY + 5) {
             drawTooltip(gg, infoX + 6, midY + 3, font);
@@ -88,19 +82,19 @@ public final class TerminalActionBar {
         // ---- cap label + dropdown (opens upward) ----
         int shownCap = PriceTableRegistry.normalizeQuoteCap(model.cap());
         String capText = shownCap == QuoteCaps.UNLIMITED
-                ? Component.translatable("csgobox.terminal.cap.label",
-                        Component.translatable("csgobox.terminal.cap.unlimited")).getString()
-                : Component.translatable("csgobox.terminal.cap.label", shownCap).getString();
+                ? gg.text("csgobox.terminal.cap.label",
+                        gg.text("csgobox.terminal.cap.unlimited"))
+                : gg.text("csgobox.terminal.cap.label", shownCap);
         int capWText = Math.round(font.width(capText) * 0.47F) + Math.round(0.3F * (capText.length() - 1));
         capX = x1 - capWText - 6;
         capY = midY - 2;
         capW = capWText + 4;
         capH = 5;
         boolean capHover = mx >= capX && mx <= capX + capW && my >= capY && my <= capY + capH;
-        RenderFontTool.drawSpacedText(gg, font, capText, capX, capY,
+        gg.drawSpacedText(font, capText, capX, capY,
                 0.3F, 0.47F, capHover ? TerminalPalette.CAP_SELECTED : TerminalPalette.ACTION_TEXT);
         // chevron — always points up (the menu opens upward, HTML .chev)
-        AnimRenderOps.blitTextured(gg, TEX_CHEVRON, capX + capWText - 2, capY + 1, 3, 2,
+        gg.blitTextured(TEX_CHEVRON, capX + capWText - 2, capY + 1, 3, 2,
                 0, 0, 32, 32, 32, 32, 0xFFFFFFFF);
         if (capOpen) {
             drawCapMenu(gg, capX + capW, capY - capRowCount() * CAP_MENU_ROW_H - 1,
@@ -109,11 +103,11 @@ public final class TerminalActionBar {
 
         // ---- accept / reject capsules: content-sized, accept left / reject right ----
         int pillPad = 6;
-        String acceptLabel = Component.translatable("csgobox.terminal.accept",
+        String acceptLabel = gg.text("csgobox.terminal.accept",
                 "¥" + (model.pending() != null
                         ? String.valueOf(TerminalOfferItems.priceFor(model.pending()))
-                        : TerminalOfferItems.priceForRound(model.round()))).getString();
-        String rejectLabel = Component.translatable("csgobox.terminal.reject").getString();
+                        : TerminalOfferItems.priceForRound(model.round())));
+        String rejectLabel = gg.text("csgobox.terminal.reject");
         acceptW = pillWidth(font, acceptLabel) + 2 * pillPad;
         rejectW = pillWidth(font, rejectLabel) + 2 * pillPad;
         acceptH = rejectH = CAPSULE_H;
@@ -150,7 +144,7 @@ public final class TerminalActionBar {
         return Math.round(font.width(label) * 0.51F) + Math.round(0.6F * (label.length() - 1));
     }
 
-    private void drawCapsule(GuiGraphics gg, int x, int y, int w, int h,
+    private void drawCapsule(TerminalGfx gg, int x, int y, int w, int h,
                              int border, int text, int fillColor,
                              String label, boolean enabled, boolean busy,
                              long nowMs, boolean pressing, int mx, int my) {
@@ -174,15 +168,15 @@ public final class TerminalActionBar {
             fill = TerminalAnims.holdFill(nowMs, pressStartMs);
             int fw = Math.max(0, Math.round((w - 2) * Math.min(1F, fill)));
             if (fw > 0) {
-                AnimRenderOps.scissor(gg, x + 1, y + 1, fw, h - 2);
+                gg.scissor(x + 1, y + 1, fw, h - 2);
                 int ri = Math.max(1, (h - 2) / 2);
                 int di = 2 * ri;
-                AnimRenderOps.blitTextured(gg, TerminalChatRegion.TEX_CIRCLE,
+                gg.blitTextured(TerminalChatRegion.TEX_CIRCLE,
                         x + 1, y + 1, di, di, 0, 0, 32, 32, 32, 32, fillColor);
-                AnimRenderOps.blitTextured(gg, TerminalChatRegion.TEX_CIRCLE,
+                gg.blitTextured(TerminalChatRegion.TEX_CIRCLE,
                         x + w - 1 - di, y + 1, di, di, 0, 0, 32, 32, 32, 32, fillColor);
-                AnimRenderOps.fill(gg, x + 1 + ri, y + 1, x + w - 1 - ri, y + h - 1, fillColor);
-                AnimRenderOps.scissorDisable(gg);
+                gg.fill(x + 1 + ri, y + 1, x + w - 1 - ri, y + h - 1, fillColor);
+                gg.scissorDisable();
             }
             if (fill >= HOLD_FULL) {
                 textC = TerminalPalette.WHITE;
@@ -190,7 +184,7 @@ public final class TerminalActionBar {
         }
         Font font = Minecraft.getInstance().font;
         int labelW = pillWidth(font, label);
-        RenderFontTool.drawSpacedText(gg, font, label,
+        gg.drawSpacedText(font, label,
                 x + (w - labelW) / 2F, y + (h - 3) / 2F - 1, 0.6F, 0.51F, textC);
     }
 
@@ -198,19 +192,19 @@ public final class TerminalActionBar {
      *  plus the trailing "unlimited" entry; rows/width follow the actual
      *  tier values so a table-driven ladder (4 tiers + unlimited) never
      *  overflows the fixed 6-row box the old constant list used. */
-    private void drawCapMenu(GuiGraphics gg, int rightX, int yTop,
+    private void drawCapMenu(TerminalGfx gg, int rightX, int yTop,
                              NegotiationModel model, int mx, int my) {
         int[] tiers = PriceTableRegistry.quoteCaps();
         int rows = tiers.length + 1;
         Font font = Minecraft.getInstance().font;
-        int w = capMenuWidth(font, tiers);
+        int w = capMenuWidth(font, tiers, gg);
         int x = rightX - w;
         int h = rows * CAP_MENU_ROW_H;
-        AnimRenderOps.fill(gg, x, yTop, x + w, yTop + h, TerminalPalette.MENU_BG);
-        AnimRenderOps.fill(gg, x, yTop, x + w, yTop + 1, TerminalPalette.MENU_BORDER);
-        AnimRenderOps.fill(gg, x, yTop + h - 1, x + w, yTop + h, TerminalPalette.MENU_BORDER);
-        AnimRenderOps.fill(gg, x, yTop, x + 1, yTop + h, TerminalPalette.MENU_BORDER);
-        AnimRenderOps.fill(gg, x + w - 1, yTop, x + w, yTop + h, TerminalPalette.MENU_BORDER);
+        gg.fill(x, yTop, x + w, yTop + h, TerminalPalette.MENU_BG);
+        gg.fill(x, yTop, x + w, yTop + 1, TerminalPalette.MENU_BORDER);
+        gg.fill(x, yTop + h - 1, x + w, yTop + h, TerminalPalette.MENU_BORDER);
+        gg.fill(x, yTop, x + 1, yTop + h, TerminalPalette.MENU_BORDER);
+        gg.fill(x + w - 1, yTop, x + w, yTop + h, TerminalPalette.MENU_BORDER);
         int shownCap = PriceTableRegistry.normalizeQuoteCap(model.cap());
         for (int i = 0; i < rows; i++) {
             int rowY = yTop + i * CAP_MENU_ROW_H;
@@ -218,11 +212,11 @@ public final class TerminalActionBar {
             int cap = i < tiers.length ? tiers[i] : QuoteCaps.UNLIMITED;
             boolean selected = cap == shownCap;
             if (hover) {
-                AnimRenderOps.fill(gg, x + 1, rowY, x + w - 1, rowY + CAP_MENU_ROW_H, TerminalPalette.MENU_OPT_HOVER);
+                gg.fill(x + 1, rowY, x + w - 1, rowY + CAP_MENU_ROW_H, TerminalPalette.MENU_OPT_HOVER);
             }
-            String text = capMenuText(cap);
+            String text = capMenuText(cap, gg);
             int color = selected ? TerminalPalette.CAP_SELECTED : TerminalPalette.CAP_DIM;
-            RenderFontTool.drawSpacedText(gg, font, text, x + 3, rowY + 1,
+            gg.drawSpacedText(font, text, x + 3, rowY + 1,
                     0.16F, 0.47F, color);
         }
     }
@@ -238,30 +232,30 @@ public final class TerminalActionBar {
     }
 
     /** Localized text of one dropdown option. */
-    private static String capMenuText(int cap) {
+    private String capMenuText(int cap, TerminalGfx gg) {
         return cap == QuoteCaps.UNLIMITED
-                ? Component.translatable("csgobox.terminal.cap.unlimited").getString()
+                ? gg.text("csgobox.terminal.cap.unlimited")
                 : String.valueOf(cap);
     }
 
     /** Dropdown width: fits the widest option at the 0.47 action-bar scale
      *  (same scale as the cap label), never narrower than the old 25px. */
-    private static int capMenuWidth(Font font, int[] tiers) {
+    private int capMenuWidth(Font font, int[] tiers, TerminalGfx gg) {
         int widest = 0;
         for (int tier : tiers) {
             widest = Math.max(widest, Math.round(font.width(String.valueOf(tier)) * 0.47F));
         }
         widest = Math.max(widest, Math.round(font.width(
-                Component.translatable("csgobox.terminal.cap.unlimited").getString()) * 0.47F));
+                gg.text("csgobox.terminal.cap.unlimited")) * 0.47F));
         return Math.max(25, widest + 10);
     }
-    private void drawTooltip(GuiGraphics gg, int x, int y, Font font) {
-        String tip = Component.translatable("csgobox.terminal.tip").getString();
+    private void drawTooltip(TerminalGfx gg, int x, int y, Font font) {
+        String tip = gg.text("csgobox.terminal.tip");
         int w = Math.round(font.width(tip) * 0.43F) + 5;
         int h = 8;
         TerminalChatRegion.drawRounded(gg, x, y, w, h, TerminalPalette.TOOLTIP_BG,
                 TerminalPalette.TOOLTIP_BORDER);
-        RenderFontTool.drawString(gg, font, fcs(tip), x + 3, y + 2, 0, 0, 0.43F, TerminalPalette.TEXT);
+        gg.drawString(font, fcs(tip), x + 3, y + 2, 0, 0, 0.43F, TerminalPalette.TEXT);
     }
 
     /** FormattedCharSequence wrapper for plain strings. */
@@ -272,12 +266,12 @@ public final class TerminalActionBar {
     // ---- interaction (coordinates relative to the region origin) ----
 
     /** Returns true if the click was consumed by the action bar. */
-    public boolean mouseDown(int absX, int absY, long nowMs, NegotiationModel model) {
+    public boolean mouseDown(int absX, int absY, long nowMs, NegotiationModel model, TerminalGfx gg) {
         if (capOpen) {
             // dropdown option hit? (same geometry as drawCapMenu)
             int rows = capRowCount();
             Font menuFont = Minecraft.getInstance().font;
-            int menuW = capMenuWidth(menuFont, capTiers());
+            int menuW = capMenuWidth(menuFont, capTiers(), gg);
             int menuX = capX + capW - menuW;
             int menuY = capY - rows * CAP_MENU_ROW_H - 1;
             int[] tiers = capTiers();
