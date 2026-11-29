@@ -742,6 +742,7 @@ public final class CsgoBoxGameTests {
         Item point = ModItems.ITEM_ARMORY_POINT.get();
         Set<Item> mineralItems = new HashSet<>();
         int boxOffers = 0;
+        int terminalOffers = 0;
         for (MerchantOffer offer : offers) {
             ItemStack costA = offer.getCostA();
             ItemStack costB = offer.getCostB();
@@ -763,9 +764,23 @@ public final class CsgoBoxGameTests {
                 check(def != null, "the sold box must be registered: " + boxId);
                 if (def != null) {
                     check(def.enabled(), "the sold box must be enabled: " + boxId);
-                    check(def.isTerminal() == (level == 4),
-                            "level 2 sells boxes and level 4 sells terminals, got " + boxId
-                                    + " (terminal=" + def.isTerminal() + ")");
+                    check(!def.isTerminal(),
+                            "the plain box sale must not carry a terminal definition: " + boxId);
+                }
+            } else if (resultItem == ModItems.ITEM_TERMINAL.get()) {
+                terminalOffers++;
+                check(level == 4, "the terminal sale belongs at level 4");
+                check(costA.getItem() == point,
+                        "the terminal sale must cost armory points");
+                check(costB.isEmpty(), "the terminal sale must be a one-input offer");
+                ResourceLocation boxId = ItemCsgoBox.getBoxId(result);
+                check(boxId != null, "the sold terminal must carry its box id");
+                BoxDefinition def = boxId == null ? null : BoxRegistry.get(boxId);
+                check(def != null, "the sold terminal box must be registered: " + boxId);
+                if (def != null) {
+                    check(def.enabled(), "the sold terminal box must be enabled: " + boxId);
+                    check(def.isTerminal(),
+                            "the terminal sale must carry a terminal definition: " + boxId);
                 }
             } else if (resultItem == ModItems.ITEM_CSGO_KEY0.get()) {
                 check(level == 3, "the key0 sale belongs at level 3");
@@ -806,8 +821,13 @@ public final class CsgoBoxGameTests {
                 "every active mineral must resolve exactly one offer at level " + level
                         + ": " + mineralItems);
         if (level == 2 || level == 4) {
-            check(boxOffers == (cfg.boxSellRatio() > 0 ? 1 : 0),
+            int expectedSales = cfg.boxSellRatio() > 0 ? 1 : 0;
+            check(boxOffers + terminalOffers == expectedSales,
                     "level " + level + " must carry exactly one box/terminal sale offer");
+            check(boxOffers == (level == 2 ? expectedSales : 0)
+                            && terminalOffers == (level == 4 ? expectedSales : 0),
+                    "level 2 sells a box and level 4 sells a terminal, got boxes=" + boxOffers
+                            + " terminals=" + terminalOffers);
         }
     }
 
