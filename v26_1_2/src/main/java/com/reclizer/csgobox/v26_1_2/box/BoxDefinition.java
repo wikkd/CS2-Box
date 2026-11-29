@@ -63,7 +63,7 @@ public record BoxDefinition(
         float priceBias,
         Optional<UpgradeRule> upgrade,
         Optional<PityPolicy> pity
-) {
+) implements com.reclizer.csgobox.mcshared.terminal.TerminalBoxView {
 
     private static final Identifier NO_KEY = Identifier.parse("minecraft:air");
 
