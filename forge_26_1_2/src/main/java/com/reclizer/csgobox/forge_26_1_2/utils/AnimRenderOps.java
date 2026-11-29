@@ -2,6 +2,7 @@ package com.reclizer.csgobox.forge_26_1_2.utils;
 
 import com.reclizer.csgobox.utils.Quat;
 import com.reclizer.csgobox.forge_26_1_2.CsgoBox;
+import com.reclizer.csgobox.forge_26_1_2.gui.pip.EntityGeometryProbe;
 import com.reclizer.csgobox.forge_26_1_2.gui.pip.EntityIcon3DRenderState;
 import com.reclizer.csgobox.forge_26_1_2.gui.pip.Icon3DRenderState;
 import com.mojang.authlib.GameProfile;
@@ -115,6 +116,7 @@ public final class AnimRenderOps {
     private static void clearModelCache() {
         MODEL_CACHE.clear();
         FLAT_ITEM_MODELS.clear();
+        EntityGeometryProbe.clear();
     }
 
     private static void ensureModelCacheClearer() {
@@ -374,12 +376,11 @@ public final class AnimRenderOps {
         // painting, trident) and modded summonables. Food items never match:
         // raw food ids collide with their animal entities (raw
         // chicken/chicken) and the item is the truth.
-        if (isFlatSpriteItem(mc, item, player)) {
-            EntityType<?> convention = conventionEntityType(item);
-            if (convention != null) {
-                renderEntityPreviewForType(guiGraphics, item, player, cx, cy, rotation, scale, convention, null);
-                return;
-            }
+        EntityType<?> convention = conventionEntityType(item);
+        boolean flatSprite = isFlatSpriteItem(mc, item, player);
+        if (convention != null && flatSprite) {
+            renderEntityPreviewForType(guiGraphics, item, player, cx, cy, rotation, scale, convention, null);
+            return;
         }
 
         // (cx, cy) is the TOP-LEFT of the preview square (all 26.x callers
@@ -731,11 +732,6 @@ public final class AnimRenderOps {
             bounds = entity.getBoundingBox();
             previewCenterY = (float) bounds.getYsize() * 0.5F;
         }
-        float span = (float) Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
-        if (span <= 0.0F) {
-            renderItem2D(player, gg, stack, cx, cy, scale);
-            return;
-        }
         EntityRenderState state;
         try {
             state = sanitizeEntityPreviewState(
@@ -745,6 +741,28 @@ public final class AnimRenderOps {
             state = null;
         }
         if (state == null) {
+            renderItem2D(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        // Measured-geometry refinement (2026-11-29 "Immersive Aircraft hard
+        // clipping"): modded vehicles draw far outside their entity AABB
+        // (quadrocopter AABB 1.5 vs model 3.5 blocks, warship 13), and no
+        // fixed pad covers an arbitrary model/AABB mismatch. Probe the
+        // submitted geometry once per entity type (model space) and let the
+        // fit use it when it is clearly bigger than the AABB stand-in —
+        // vanilla previews keep their hand-tuned corrections.
+        float previewCenterX = 0.0F;
+        float previewCenterZ = 0.0F;
+        AABB measured = EntityGeometryProbe.measure(
+                Minecraft.getInstance().getEntityRenderDispatcher(), state);
+        if (measured != null && span(measured) > span(bounds) * 1.25F) {
+            bounds = bounds.minmax(measured);
+            previewCenterX = (float) ((bounds.minX + bounds.maxX) * 0.5D);
+            previewCenterY = (float) ((bounds.minY + bounds.maxY) * 0.5D);
+            previewCenterZ = (float) ((bounds.minZ + bounds.maxZ) * 0.5D);
+        }
+        float span = span(bounds);
+        if (span <= 0.0F) {
             renderItem2D(player, gg, stack, cx, cy, scale);
             return;
         }
@@ -780,7 +798,7 @@ public final class AnimRenderOps {
                 euler.y * (180.0F / (float) Math.PI),
                 euler.z * (180.0F / (float) Math.PI),
                 textureSize, span,
-                0.0F, previewCenterY, 0.0F, restYawDeg,
+                previewCenterX, previewCenterY, previewCenterZ, restYawDeg,
                 cx - pad, cy - pad, cx + textureSize + pad, cy + textureSize + pad));
     }
 
@@ -1189,6 +1207,11 @@ public final class AnimRenderOps {
         } else if (living instanceof SpellcasterIllager spellcaster && phase != PREVIEW_SPECIAL_SPELL) {
             setSpellQuietly(spellcaster, SPELL_NONE);
         }
+    }
+
+    /** Largest AABB axis — the auto-fit span. */
+    private static float span(AABB box) {
+        return (float) Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize()));
     }
 
     /** Post-extraction cleanup mirroring the vanilla inventory-entity preview
