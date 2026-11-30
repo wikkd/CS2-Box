@@ -1,6 +1,6 @@
 # CS2-Box 路线图
 
-> 阶段性总体规划（非历史快照）。当前版本基线：**2.0.4**（2026-11-08 发布，八平台同步——`fabric_1_21_1` / `forge_1_18_2` 随本版首发，CI 全绿）。
+> 阶段性总体规划（非历史快照）。当前版本基线：**2.1.0**（2026-11-29 发布，八平台同步，CI 全绿）。
 > 每个方向给出目标、复用点、影响面与前置条件；**不承诺排期**，由维护者按收益/成本取舍。
 > 落地进度的权威记录仍是 `CHANGELOG.md`，本文件只做方向目录与决策依据。
 
@@ -23,7 +23,7 @@
 
 > 已知缺口（详见方向 RP-06 / RP-07）：`forge_26_1_2` / `forge_26_2` 无 JEI/REI（Modrinth 无 26.x Forge 构建）；26.x 无 Create 适配（上游无构建）；`fabric_1_21_1` 无 Create/TOP、`forge_1_18_2` 无 EMI/WTHIT/TOP（上游无对应构建）。
 
-### 0.2 已交付能力（截至 2.0.x）
+### 0.2 已交付能力（截至 2.1.x）
 
 - **开箱线**：5 档稀有度、4 档钥匙、自定义 JSON 箱子、批量开箱、滚动动画、3D 检视、磨损、保底（pity）、档内权重、count 区间、tag / loot_table 条目、随机附魔、`enabled/requires` 门控、`/csbox` 命令族（info / reload / validate / editor / nbt hand）
 - **经济线**：终端机（5 轮谈判、批量购买、3 小时倒计时）、军火商村民、武库拆解台、`_prices.json` 全局价格表（固定价 / 区间价 / 变体键）、钥匙合成与锻造
@@ -34,6 +34,7 @@
 - **2.0.3 收口批次**：跨平台一致性（批量分片容量与单包护栏统一）、`/csbox editor` 配置内嵌导入（`#pack=`）+ box-editor 工作区分享 / EV 面板 / 应用到游戏、Cloth lambda 专用服务器崩溃修复（issue #2）+ `checkDistSafety` 门禁、`mcshared` 跨时代源码根下沉
 - **平台扩张批次（2.0.4 已发布）**：`fabric_1_21_1` / `forge_1_18_2` 首发（八平台 CI 全量编译 + 冒烟 + 五平台 GameTest 门禁）、Superb Warfare 零依赖 3D 预览（`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1`）、村民经济防套利修复（key1 双输入报价、铁收购锚定 key0）
 - **2.0.4 玩法批次**：可配置档位（顶层 `grades`，≤64 档）+ 玩法字段一批（`keys` 多钥匙 / `wear` / `bonus` / `announce_above` / 时间窗 / `open_cost` / `pity.first_open` / `negotiation` / `/csbox upgrade` / `sound` / `hide_odds` / `allow_bulk`）、1.18.2 / 1.20.1 时代资源映射修复（共享配方 / 成就 / 小屋结构恢复生效）
+- **2.1.0 检视/预览大批次（2026-11-29 发布）**：模组预览策略链统一 + 实体预览泛化（八平台）+ 预览/检视音频开放接口（mcshared `api/preview` / `api/audio`）、Epic Fight / 拔刀剑 / TACZ 检视扩展、终端机 UI 优化批次、`/csbox nbt look` 三类目标、村民经济扩展；Box JSON 解析内核下沉 common + 终端/命令/GUI 内核下沉 mcshared（两轮合计净删约 1.75 万行）、20+ 模组数据包收编
 
 ### 0.3 硬边界（历史决策，勿翻案）
 

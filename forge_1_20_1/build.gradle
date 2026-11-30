@@ -316,6 +316,12 @@ tasks.register('checkDistSafety') {
     group = 'verification'
     description = 'Issue #2 guard: entry class must not reference client-only types (dedicated-server dist crash).'
     dependsOn tasks.named('compileJava')
+    // merge-source-sets=true folds resources into build/sourceSets/main, so
+    // the probe candidate below overlaps the processResources output dir.
+    // Gradle 9 rejects that implicit overlap when both tasks share one
+    // invocation ("uses this output ... without declaring an explicit or
+    // implicit dependency") — declare it.
+    dependsOn tasks.named('processResources')
     // NeoGradle emits build/classes/java/main; ForgeGradle/slime emits
     // build/sourceSets/main — probe both so the task works on all six
     // platforms.

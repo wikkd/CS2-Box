@@ -1,0 +1,404 @@
+name: Publish Stores (Modrinth / CurseForge)
+
+# RP-10 release automation (docs/ROADMAP.md): upload the eight platform jars
+# of a released tag to Modrinth and CurseForge.
+#
+# Manual trigger ONLY — nothing publishes on push/tag. Default is a dry run
+# that builds everything and prints the upload plan; pass dry_run=false to
+# perform the real uploads.
+#
+# One-time setup (repository Settings → Secrets and variables → Actions):
+#   Secrets:
+#     MODRINTH_TOKEN        — Modrinth API token (publish scope)
+#     CURSEFORGE_TOKEN      — CurseForge API token
+#   Variables:
+#     MODRINTH_PROJECT_ID   — Modrinth project id (e.g. AAAAAAAA)
+#     CURSEFORGE_PROJECT_SLUG — CurseForge project slug (e.g. cs2-box)
+#
+# The jar list mirrors docs/RELEASE.md §4 (8 assets; forge 1.18.2 / 1.20.1
+# ship the SRG-remapped jars). Each jar gets its own mc-publish step so its
+# declared game version is exact — a single shared call would tag the 1.21.1
+# jar with 26.x game versions and vice versa.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v2.1.1). Must exist on origin.'
+        required: true
+        type: string
+      version_type:
+        description: 'Store release channel for this version'
+        required: false
+        type: choice
+        default: release
+        options:
+          - release
+          - beta
+          - alpha
+      dry_run:
+        description: 'Build only and print the upload plan (no store writes)'
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  publish:
+    name: Build tag & publish to stores
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      MOD_VERSION: ''
+
+    steps:
+      - name: Validate tag input
+        run: |
+          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag must look like v2.1.1, got '${TAG}'"
+            exit 1
+          fi
+          echo "MOD_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Confirm gradle.properties matches the tag
+        run: |
+          prop="$(grep -E '^mod_version=' gradle.properties | head -1 | cut -d= -f2- | tr -d '[:space:]')"
+          if [ "${prop}" != "${MOD_VERSION}" ]; then
+            echo "::error::tag ${TAG} but gradle.properties has mod_version=${prop}"
+            exit 1
+          fi
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-publish-${{ runner.os }}-${{ inputs.tag }}-${{ hashFiles('**/*.gradle', 'gradle.properties', 'settings.gradle') }}
+          restore-keys: gradle-publish-${{ runner.os }}-
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # compileOnly deps (idempotent; cheap no-ops when artifacts are cached)
+      - name: Bootstrap compileOnly deps
+        run: |
+          bash scripts/download-tacz.sh
+          python3 scripts/download-create-deps.py; true
+          bash scripts/download-curios-1211.sh; true
+          bash scripts/download-tacz-1201.sh
+          bash scripts/download-tacz-fabric.sh
+          CREATE_SIDE=6.0.8 python3 scripts/download-create-deps.py; true
+
+      # Serial per-platform assembly — one MC version per Gradle call is a
+      # repository constraint (NeoGradle userdev; docs/RELEASE.md §2).
+      - name: Assemble NeoForge 1.21.1
+        run: ./gradlew :v1_21_1:jar -Pactive_versions=1.21.1 --console=plain
+      - name: Assemble NeoForge 26.1.2
+        run: ./gradlew :v26_1_2:jar -Pactive_versions=26.1.2 --console=plain
+      - name: Assemble NeoForge 26.2
+        run: ./gradlew :v26_2:jar -Pactive_versions=26.2 --console=plain
+      - name: Assemble Fabric 1.21.1
+        run: ./gradlew :fabric_1_21_1:remapJar -Pactive_versions=fabric-1.21.1 --console=plain
+      - name: Assemble Forge 1.18.2 (SRG)
+        run: ./gradlew :forge_1_18_2:renameJar -Pactive_versions=forge-1.18.2 --console=plain
+      - name: Assemble Forge 1.20.1 (SRG)
+        run: ./gradlew :forge_1_20_1:renameJar -Pactive_versions=forge-1.20.1 --console=plain
+      - name: Assemble Forge 26.1.2
+        run: ./gradlew :forge_26_1_2:jar -Pactive_versions=forge-26.1.2 --console=plain
+      - name: Assemble Forge 26.2
+        run: ./gradlew :forge_26_2:jar -Pactive_versions=forge-26.2 --console=plain
+
+      - name: Verify all eight artifacts exist
+        run: |
+          miss=0
+          for f in \
+            "v1_21_1/build/libs/csgobox-1.21.1-${MOD_VERSION}.jar" \
+            "v26_1_2/build/libs/csgobox-26.1.2-${MOD_VERSION}.jar" \
+            "v26_2/build/libs/csgobox-26.2-${MOD_VERSION}.jar" \
+            "fabric_1_21_1/build/libs/csgobox-fabric-1.21.1-${MOD_VERSION}.jar" \
+            "forge_1_18_2/build/libs/csgobox-forge-1.18.2-${MOD_VERSION}-srg.jar" \
+            "forge_1_20_1/build/libs/csgobox-forge-1.20.1-${MOD_VERSION}-srg.jar" \
+            "forge_26_1_2/build/libs/csgobox-forge-26.1.2-${MOD_VERSION}.jar" \
+            "forge_26_2/build/libs/csgobox-forge-26.2-${MOD_VERSION}.jar"; do
+            if [ ! -s "${f}" ]; then echo "::error::missing artifact ${f}"; miss=1; fi
+          done
+          exit "${miss}"
+
+      # Player-facing notes: the matching [x.y.z] section of CHANGELOG.md.
+      - name: Extract changelog section
+        run: |
+          python3 - "${MOD_VERSION}" <<'PY'
+          import re, sys
+          version = sys.argv[1]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          pattern = re.compile(r"(?ms)^## \[" + re.escape(version) + r"\][^\n]*\n(.*?)(?=^## \[|\Z)")
+          match = pattern.search(text)
+          if not match:
+              raise SystemExit(f"::error::no CHANGELOG.md section for [{version}]")
+          open("build/release-notes.md", "w", encoding="utf-8").write(match.group(1).strip() + "\n")
+          PY
+
+      - name: Dry run — print the upload plan
+        if: ${{ inputs.dry_run != false }}
+        run: |
+          echo "Dry run (default). Would publish mod_version=${MOD_VERSION} to:"
+          echo "  Modrinth project: ${MODRINTH_PROJECT_ID:-<vars.MODRINTH_PROJECT_ID not set>}"
+          echo "  CurseForge slug:  ${CURSEFORGE_PROJECT_SLUG:-<vars.CURSEFORGE_PROJECT_SLUG not set>}"
+          echo "Files and per-jar game versions:"
+          echo "  neoforge 1.21.1: v1_21_1/build/libs/csgobox-1.21.1-${MOD_VERSION}.jar"
+          echo "  neoforge 26.1.2: v26_1_2/build/libs/csgobox-26.1.2-${MOD_VERSION}.jar"
+          echo "  neoforge 26.2:   v26_2/build/libs/csgobox-26.2-${MOD_VERSION}.jar"
+          echo "  fabric   1.21.1: fabric_1_21_1/build/libs/csgobox-fabric-1.21.1-${MOD_VERSION}.jar"
+          echo "  forge    1.18.2: forge_1_18_2/build/libs/csgobox-forge-1.18.2-${MOD_VERSION}-srg.jar"
+          echo "  forge    1.20.1: forge_1_20_1/build/libs/csgobox-forge-1.20.1-${MOD_VERSION}-srg.jar"
+          echo "  forge   26.1.2:  forge_26_1_2/build/libs/csgobox-forge-26.1.2-${MOD_VERSION}.jar"
+          echo "  forge   26.2:    forge_26_2/build/libs/csgobox-forge-26.2-${MOD_VERSION}.jar"
+          echo "Re-run with dry_run=false to upload."
+
+      # ---- Modrinth: one step per jar (exact game-version per file) ----
+      - name: Modrinth — NeoForge 1.21.1
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: v1_21_1/build/libs/csgobox-1.21.1-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (NeoForge 1.21.1)
+          version: ${{ env.MOD_VERSION }}+1.21.1-neoforge
+          version-type: ${{ inputs.version_type }}
+          loaders: neoforge
+          game-versions: 1.21.1
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — NeoForge 26.1.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: v26_1_2/build/libs/csgobox-26.1.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (NeoForge 26.1.2)
+          version: ${{ env.MOD_VERSION }}+26.1.2-neoforge
+          version-type: ${{ inputs.version_type }}
+          loaders: neoforge
+          game-versions: 26.1.2
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — NeoForge 26.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: v26_2/build/libs/csgobox-26.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (NeoForge 26.2)
+          version: ${{ env.MOD_VERSION }}+26.2-neoforge
+          version-type: ${{ inputs.version_type }}
+          loaders: neoforge
+          game-versions: 26.2
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — Fabric 1.21.1
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: fabric_1_21_1/build/libs/csgobox-fabric-1.21.1-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Fabric 1.21.1)
+          version: ${{ env.MOD_VERSION }}+1.21.1-fabric
+          version-type: ${{ inputs.version_type }}
+          loaders: fabric
+          game-versions: 1.21.1
+          dependencies: |
+            fabric-api@0.116.17+1.21.1(required)
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — Forge 1.18.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: forge_1_18_2/build/libs/csgobox-forge-1.18.2-${{ env.MOD_VERSION }}-srg.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 1.18.2)
+          version: ${{ env.MOD_VERSION }}+1.18.2-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 1.18.2
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — Forge 1.20.1
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: forge_1_20_1/build/libs/csgobox-forge-1.20.1-${{ env.MOD_VERSION }}-srg.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 1.20.1)
+          version: ${{ env.MOD_VERSION }}+1.20.1-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 1.20.1
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — Forge 26.1.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: forge_26_1_2/build/libs/csgobox-forge-26.1.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 26.1.2)
+          version: ${{ env.MOD_VERSION }}+26.1.2-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 26.1.2
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — Forge 26.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: forge_26_2/build/libs/csgobox-forge-26.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 26.2)
+          version: ${{ env.MOD_VERSION }}+26.2-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 26.2
+          changelog-file: build/release-notes.md
+
+      # ---- CurseForge: same eight uploads, slug from repo variables ----
+      - name: CurseForge — NeoForge 1.21.1
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: v1_21_1/build/libs/csgobox-1.21.1-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (NeoForge 1.21.1)
+          version: ${{ env.MOD_VERSION }}+1.21.1-neoforge
+          version-type: ${{ inputs.version_type }}
+          loaders: neoforge
+          game-versions: 1.21.1
+          java: 21
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — NeoForge 26.1.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: v26_1_2/build/libs/csgobox-26.1.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (NeoForge 26.1.2)
+          version: ${{ env.MOD_VERSION }}+26.1.2-neoforge
+          version-type: ${{ inputs.version_type }}
+          loaders: neoforge
+          game-versions: 26.1.2
+          java: 25
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — NeoForge 26.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: v26_2/build/libs/csgobox-26.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (NeoForge 26.2)
+          version: ${{ env.MOD_VERSION }}+26.2-neoforge
+          version-type: ${{ inputs.version_type }}
+          loaders: neoforge
+          game-versions: 26.2
+          java: 25
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — Fabric 1.21.1
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: fabric_1_21_1/build/libs/csgobox-fabric-1.21.1-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Fabric 1.21.1)
+          version: ${{ env.MOD_VERSION }}+1.21.1-fabric
+          version-type: ${{ inputs.version_type }}
+          loaders: fabric
+          game-versions: 1.21.1
+          java: 21
+          dependencies: |
+            fabric-api(required)
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — Forge 1.18.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: forge_1_18_2/build/libs/csgobox-forge-1.18.2-${{ env.MOD_VERSION }}-srg.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 1.18.2)
+          version: ${{ env.MOD_VERSION }}+1.18.2-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 1.18.2
+          java: 17
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — Forge 1.20.1
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: forge_1_20_1/build/libs/csgobox-forge-1.20.1-${{ env.MOD_VERSION }}-srg.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 1.20.1)
+          version: ${{ env.MOD_VERSION }}+1.20.1-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 1.20.1
+          java: 17
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — Forge 26.1.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: forge_26_1_2/build/libs/csgobox-forge-26.1.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 26.1.2)
+          version: ${{ env.MOD_VERSION }}+26.1.2-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 26.1.2
+          java: 25
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — Forge 26.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: forge_26_2/build/libs/csgobox-forge-26.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Forge 26.2)
+          version: ${{ env.MOD_VERSION }}+26.2-forge
+          version-type: ${{ inputs.version_type }}
+          loaders: forge
+          game-versions: 26.2
+          java: 25
+          changelog-file: build/release-notes.md

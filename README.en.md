@@ -25,7 +25,7 @@ CS2-Box brings CS:GO's crate-opening loop into Minecraft: right-click while hold
 - **One codebase, eight platforms**: NeoForge, Forge and Fabric, all in sync
 - **Online box editor**: [wikkd.github.io/CS2-Box](https://wikkd.github.io/CS2-Box/) — visually design crates in your browser, or type `/csbox editor` in-game for the link
 
-Current version: **`2.1.0`**. This is a cleaned-up, maintained fork of Reclizer's original CsgoBox: the UI is reworked, a known exploit is fixed, NBT handling is rewritten, and CraftTweaker is no longer needed.
+Current version: **`2.1.1`**. This is a cleaned-up, maintained fork of Reclizer's original CsgoBox: the UI is reworked, a known exploit is fixed, NBT handling is rewritten, and CraftTweaker is no longer needed.
 
 ## Quick Start
 
@@ -134,7 +134,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 were remov
 
 All platforms share one `mod_version`:
 
-- NeoForge: `csgobox-<mc>-<mod_version>.jar` (e.g. `csgobox-26.1.2-2.1.0.jar`)
+- NeoForge: `csgobox-<mc>-<mod_version>.jar` (e.g. `csgobox-26.1.2-2.1.1.jar`)
 - Forge: `csgobox-forge-<mc>-<mod_version>.jar`
 - Fabric: `csgobox-fabric-<mc>-<mod_version>.jar`
 - **Exception**: Forge 1.20.1 and 1.18.2 ship as `csgobox-forge-<mc>-<mod_version>-srg.jar` (SRG-remapped; required for production on both)
@@ -169,7 +169,7 @@ cd CS2-Box
 #    options: 1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
 
 # 3. Build the jar for the active platform
-./gradlew :v26_1_2:jar        # output: v26_1_2/build/libs/csgobox-26.1.2-2.1.0.jar
+./gradlew :v26_1_2:jar        # output: v26_1_2/build/libs/csgobox-26.1.2-2.1.1.jar
 
 # 4. Launch the dev client (downloads and injects NeoForge into run/)
 ./gradlew :v26_1_2:runClient
@@ -358,11 +358,12 @@ Open them on [GitHub Issues](https://github.com/wikkd/CS2-Box/issues). Bug repor
 ## Project Status
 
 - **Current release**: `2.1.0` (published in sync across the eight released platforms — NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 — with a shared `mod_version`)
-- **In development**: nothing in flight; candidate directions in [docs/ROADMAP.md](./docs/ROADMAP.md)
+- **In development**: `2.1.1` (scope TBD); candidate directions in [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>
 <summary><strong>Recent progress</strong> (see <a href="./CHANGELOG.md">CHANGELOG.md</a>)</summary>
 
+- **2.1.0**: inspect/preview overhaul — unified preview strategy chain, generalized entity previews (8 platforms), preview & inspect audio APIs, Epic Fight / SlashBlade / TACZ inspect extensions, terminal UI polish, `/csbox nbt look` with three target kinds, Box JSON parsing kernel sunk into `common`, 20+ mod compat packs
 - **Platform expansion (first released in 2.0.4)**: `fabric_1_21_1` (Loom + TaCZ: Refabricated inspect/3D gun rendering, JEI/REI/EMI/Jade/WTHIT/Cloth/Mod Menu all wired) and `forge_1_18_2` (no GuiGraphics, all GUI rewritten on PoseStack, data-level TACZ integration) in-tree, 8-platform CI compile + smoke tests
 - **Superb Warfare compat (2.0.4)**: zero-dependency namespace gating; `v1_21_1` / `forge_1_20_1` / `fabric_1_21_1` render SBW guns as real 3D models via FIXED display context, plus `compat-packs/superb-warfare-pack/`
 - **Configurable tiers + gameplay fields (2.0.4)**: top-level `grades` array (id/name/color/weight/stock per tier, omitted = default 5), multi-key `keys` / `wear` / `bonus` / `announce_above` / time window / `open_cost` / `pity.first_open` / `negotiation` params / `/csbox upgrade` / `sound`; five-platform GameTest suites wired into CI (`gametest.yml`)

@@ -25,7 +25,7 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 - **一套代码，八端同步**：覆盖 NeoForge / Forge / Fabric 共 8 个平台
 - **在线配置编辑器**：[wikkd.github.io/CS2-Box](https://wikkd.github.io/CS2-Box/) —— 浏览器里可视化编辑箱子，也可游戏内输入 `/csbox editor` 获取链接
 
-当前版本 **`2.1.0`**，License MIT。这是 Reclizer 原版 CsgoBox 的重制维护版：重做了界面、修复了已知漏洞、重写了 NBT 处理，不再依赖 CraftTweaker。
+当前版本 **`2.1.1`**，License MIT。这是 Reclizer 原版 CsgoBox 的重制维护版：重做了界面、修复了已知漏洞、重写了 NBT 处理，不再依赖 CraftTweaker。
 
 ## 快速开始
 
@@ -134,7 +134,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 已于 202
 
 全部平台共享同一 `mod_version`：
 
-- NeoForge：`csgobox-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.1.0.jar`）
+- NeoForge：`csgobox-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.1.1.jar`）
 - Forge：`csgobox-forge-<mc>-<mod_version>.jar`
 - Fabric：`csgobox-fabric-<mc>-<mod_version>.jar`
 - **例外**：Forge 1.20.1 / 1.18.2 发布物为 `csgobox-forge-<mc>-<mod_version>-srg.jar`（SRG 重映射版，两平台生产必需）
@@ -169,7 +169,7 @@ cd CS2-Box
 #    可选值：1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
 
 # 3. 构建当前平台的 jar
-./gradlew :v26_1_2:jar        # 产物：v26_1_2/build/libs/csgobox-26.1.2-2.1.0.jar
+./gradlew :v26_1_2:jar        # 产物：v26_1_2/build/libs/csgobox-26.1.2-2.1.1.jar
 
 # 4. 启动开发客户端（自动下载并注入 NeoForge 到 run/ 目录）
 ./gradlew :v26_1_2:runClient
@@ -358,11 +358,12 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 ## 项目状态
 
 - **当前发布版本**：`2.1.0`（正式版；NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 八平台同步发行，共享同一 `mod_version`）
-- **开发中版本**：暂无进行中的未发布批次；后续方向见 [docs/ROADMAP.md](./docs/ROADMAP.md)
+- **开发中版本**：`2.1.1`（批次范围待定）；后续方向见 [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>
 <summary><strong>近期进度</strong>（详见 <a href="./CHANGELOG.md">CHANGELOG.md</a>）</summary>
 
+- **2.1.0**：检视与预览大版本——预览策略链统一（`ItemPreviewStrategies`）、实体预览泛化（八平台）、预览/检视音频两个开放接口、Epic Fight / 拔刀剑 / TACZ 检视扩展、终端机 UI 优化批次、`/csbox nbt look` 三类目标、Box JSON 解析内核下沉 common、20+ 模组联动数据包
 - **平台扩张（2.0.4 首发）**：`fabric_1_21_1`（Loom + TaCZ: Refabricated 检视/3D 枪械渲染，JEI/REI/EMI/Jade/WTHIT/Cloth/Mod Menu 全接入）与 `forge_1_18_2`（无 GuiGraphics、GUI 全 PoseStack 重写，TACZ 数据级联动）入树，八平台 CI 全量编译 + 冒烟测试
 - **Superb Warfare 联动（2.0.4）**：零依赖命名空间门控，`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1` 对 SBW 枪械改用 FIXED 透视渲染真实 3D 模型，配套 `compat-packs/superb-warfare-pack/`
 - **可配置档位 + 玩法字段（2.0.4）**：顶层 `grades` 数组自定义档位（id/name/color/weight/stock，缺省 = 默认 5 档），`keys` 多钥匙 / `wear` 磨损 / `bonus` 单开奖励 / `announce_above` 播报 / 时间窗 / `open_cost` / `pity.first_open` 首开保底 / `negotiation` 谈判参数 / `/csbox upgrade` 箱子升档 / `sound` 自定义音效；五平台 GameTest 套件接入 CI 门禁（`gametest.yml`）
