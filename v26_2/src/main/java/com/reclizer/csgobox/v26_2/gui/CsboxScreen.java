@@ -63,7 +63,10 @@ public class CsboxScreen extends Screen {
     private List<ItemStack> itemsList;
     private List<Integer> gradeList;
 
-    private Identifier keyRl;
+    /** Every accepted key id (primary first, any-of extras), mirrored from
+     *  the server's {@code acceptedKeys()} so the client gate/counts match
+     *  the server's tryConsumeKeys semantics. Empty = the box needs no key. */
+    private List<Identifier> acceptedKeyRls = List.of();
     private final long syncRequestId;
     private Optional<Identifier> expectedBoxId = Optional.empty();
 
@@ -230,15 +233,15 @@ public class CsboxScreen extends Screen {
         if (this.entity != null && this.entity.getAbilities().instabuild) {
             return Integer.MAX_VALUE;
         }
-        if (keyRl != null && this.entity != null) {
+        if (!acceptedKeyRls.isEmpty() && this.entity != null) {
             for (ItemStack stack : entity.getInventory().getNonEquipmentItems()) {
-                if (isKey(stack, keyRl)) {
+                if (isKey(stack, acceptedKeyRls)) {
                     total += stack.getCount();
                 }
             }
             for (EquipmentSlot slot : LOCATION_SLOTS) {
                 ItemStack stack = entity.getItemBySlot(slot);
-                if (isKey(stack, keyRl)) {
+                if (isKey(stack, acceptedKeyRls)) {
                     total += stack.getCount();
                 }
             }
@@ -612,9 +615,14 @@ public class CsboxScreen extends Screen {
             this.itemsList = itemsListProgress(this.itemGroup);
             this.gradeList = gradeListProgress(this.itemGroup);
             this.itemKey = data.keyItem();
-            if (data.keyItem() != null && !data.keyItem().isEmpty()) {
-                this.keyRl = BuiltInRegistries.ITEM.getKey(data.keyItem().getItem());
+            List<Identifier> keyIds = new ArrayList<>();
+            for (ItemStack key : data.acceptedKeys()) {
+                if (!key.isEmpty() && !BuiltInRegistries.ITEM.getKey(key.getItem())
+                        .equals(Identifier.parse("minecraft:air"))) {
+                    keyIds.add(BuiltInRegistries.ITEM.getKey(key.getItem()));
+                }
             }
+            this.acceptedKeyRls = List.copyOf(keyIds);
             this.openClicked = this.itemGroup.isEmpty();
             this.boxEmpty = this.itemGroup.isEmpty();
             this.boxKeyCount = countKeys();
@@ -712,15 +720,11 @@ public class CsboxScreen extends Screen {
             if (event.x() >= openX && event.x() <= openX + openW && event.y() >= openY && event.y() <= openY + openH) {
                 if (this.entity != null) {
                     if (!openClicked && entity.getMainHandItem().getItem() instanceof ItemCsgoBox) {
-                        Identifier keyRl = this.keyRl;
-                        boolean canOpen = true;
-                        if (keyRl != null && !keyRl.equals(Identifier.parse("minecraft:air"))) {
-                            canOpen = false;
-                            if (entity.getAbilities().instabuild) {
-                                canOpen = true;
-                            } else {
-                                canOpen = hasKeyAnywhere(entity, keyRl);
-                            }
+                        boolean canOpen;
+                        if (this.acceptedKeyRls.isEmpty() || entity.getAbilities().instabuild) {
+                            canOpen = true;
+                        } else {
+                            canOpen = hasAnyAcceptedKey(entity, this.acceptedKeyRls);
                         }
                         if (canOpen) {
                             long openRequestId = ThreadLocalRandom.current().nextLong();
@@ -761,24 +765,24 @@ public class CsboxScreen extends Screen {
      * so keys stashed in armor/offhand are not wrongly reported as missing.
      * Box instances are never keys, matching the server's consumption rule.
      */
-    private static boolean hasKeyAnywhere(Player player, Identifier keyRl) {
+    private static boolean hasAnyAcceptedKey(Player player, List<Identifier> keyIds) {
         for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
-            if (isKey(stack, keyRl)) {
+            if (isKey(stack, keyIds)) {
                 return true;
             }
         }
         for (EquipmentSlot slot : LOCATION_SLOTS) {
-            if (isKey(player.getItemBySlot(slot), keyRl)) {
+            if (isKey(player.getItemBySlot(slot), keyIds)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean isKey(ItemStack stack, Identifier keyRl) {
+    private static boolean isKey(ItemStack stack, List<Identifier> keyIds) {
         return !stack.isEmpty()
                 && !(stack.getItem() instanceof ItemCsgoBox)
-                && keyRl.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+                && keyIds.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
     @Override

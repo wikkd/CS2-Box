@@ -11,12 +11,14 @@ import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.neoforged.bus.api.IEventBus;
@@ -329,6 +331,24 @@ public class ItemCsgoBox extends Item {
         if (def.availableFromMs() > 0L || def.availableUntilMs() > 0L) {
             lines.add(Component.translatable("tooltips.csgobox.item.window",
                     def.windowText(), def.windowTextUntil()).withStyle(ChatFormatting.GRAY));
+        }
+        // v2.1.1: required key line (any-of aware) so players can see which
+        // keys open the box without visiting the terminal or a recipe viewer.
+        List<String> acceptedKeyIds = def.acceptedKeys();
+        if (!acceptedKeyIds.isEmpty()) {
+            List<String> keyNames = new ArrayList<>();
+            for (String keyId : acceptedKeyIds) {
+                ResourceLocation keyRl = ResourceLocation.tryParse(keyId);
+                Item keyItem = keyRl == null ? null : BuiltInRegistries.ITEM.get(keyRl);
+                if (keyItem != null && keyItem != Items.AIR) {
+                    keyNames.add(keyItem.getDefaultInstance().getHoverName().getString());
+                }
+            }
+            if (!keyNames.isEmpty()) {
+                lines.add(Component.translatable(
+                        keyNames.size() > 1 ? "tooltips.csgobox.item.key_any" : "tooltips.csgobox.item.key",
+                        String.join(", ", keyNames)).withStyle(ChatFormatting.GRAY));
+            }
         }
         int[] weights = def.getWeightArray();
         boolean showChances = advanced && !def.hideOdds();

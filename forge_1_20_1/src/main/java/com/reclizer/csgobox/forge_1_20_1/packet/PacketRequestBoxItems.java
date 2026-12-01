@@ -64,13 +64,25 @@ public class PacketRequestBoxItems {
             }
         }
 
+        // Resolve every accepted key id (primary first, any-of extras);
+        // the client gates/counts over the whole list, the primary stack
+        // keeps driving the screen's key label. Unknown ids come back as AIR
+        // from the Forge registry default and are skipped.
         ItemStack keyStack = ItemStack.EMPTY;
-        ResourceLocation keyRl = ItemCsgoBox.getKey(box);
-        if (keyRl != null) {
-            Item keyItem = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(keyRl);
-            if (keyItem != null) {
-                keyStack = new ItemStack(keyItem);
+        List<ItemStack> acceptedKeyStacks = new ArrayList<>();
+        for (String acceptedKeyId : ItemCsgoBox.getAcceptedKeys(box)) {
+            ResourceLocation keyRl = ResourceLocation.tryParse(acceptedKeyId);
+            if (keyRl == null) {
+                continue;
             }
+            Item keyItem = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(keyRl);
+            if (keyItem == null || keyItem == net.minecraft.world.item.Items.AIR) {
+                continue;
+            }
+            acceptedKeyStacks.add(new ItemStack(keyItem));
+        }
+        if (!acceptedKeyStacks.isEmpty()) {
+            keyStack = acceptedKeyStacks.get(0);
         }
 
         // v2.0.2: pity (保底) hint — how many more opens until the policy
@@ -94,7 +106,8 @@ public class PacketRequestBoxItems {
                 grades,
                 weights,
                 keyStack,
-                pityRemaining
+                pityRemaining,
+                acceptedKeyStacks
         ), (net.minecraft.server.level.ServerPlayer) player);
     }
 }

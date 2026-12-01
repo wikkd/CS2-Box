@@ -29,7 +29,8 @@ public record PacketSyncBoxItems(
         List<Integer> grades,
         List<Integer> weights,
         ItemStack keyItem,
-        int pityRemaining
+        int pityRemaining,
+        List<ItemStack> acceptedKeys
 ) implements CustomPacketPayload {
 
     public static final int MAX_ITEMS = NetworkLimits.MAX_ITEMS;
@@ -58,6 +59,13 @@ public record PacketSyncBoxItems(
             weights = List.of();
         }
         keyItem = keyItem == null ? ItemStack.EMPTY : keyItem.copy();
+        if (acceptedKeys == null) {
+            acceptedKeys = List.of();
+        }
+
+        PacketValidation.requireMaxSize("acceptedKeys", acceptedKeys,
+                com.reclizer.csgobox.v26_2.box.BoxDefinition.MAX_KEYS + 1);
+        acceptedKeys = PacketValidation.copyStacks(acceptedKeys);
 
         PacketValidation.requireSameSize("items", items, "grades", grades);
         PacketValidation.requireMaxSize("items", items, MAX_ITEMS);
@@ -87,6 +95,13 @@ public record PacketSyncBoxItems(
         // v2.0.2: opens left until the configured pity (保底) force, -1 = no
         // pity configured (drives the screen's pity hint line).
         buf.writeVarInt(Math.max(-1, packet.pityRemaining));
+
+        // v2.1.1: every accepted key id (primary first, any-of extras) so the
+        // client gate/counts match the server's tryConsumeKeys semantics.
+        buf.writeVarInt(packet.acceptedKeys.size());
+        for (ItemStack key : packet.acceptedKeys) {
+            ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, key);
+        }
     }
 
     private static PacketSyncBoxItems read(RegistryFriendlyByteBuf buf) {
@@ -117,7 +132,16 @@ public record PacketSyncBoxItems(
 
         ItemStack keyItem = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
         int pityRemaining = Math.max(-1, buf.readVarInt());
-        return new PacketSyncBoxItems(requestId, boxId, items, grades, weights, keyItem, pityRemaining);
+
+        int keyLen = buf.readVarInt();
+        if (keyLen < 0 || keyLen > com.reclizer.csgobox.v26_2.box.BoxDefinition.MAX_KEYS + 1) {
+            throw new DecoderException("Invalid accepted key count: " + keyLen);
+        }
+        List<ItemStack> acceptedKeys = new ArrayList<>(keyLen);
+        for (int i = 0; i < keyLen; i++) {
+            acceptedKeys.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
+        }
+        return new PacketSyncBoxItems(requestId, boxId, items, grades, weights, keyItem, pityRemaining, acceptedKeys);
     }
 
     @Override
@@ -137,7 +161,8 @@ public record PacketSyncBoxItems(
                     message.grades,
                     message.weights,
                     message.keyItem,
-                    message.pityRemaining
+                    message.pityRemaining,
+                    message.acceptedKeys
             ));
         });
     }
@@ -162,6 +187,7 @@ public record PacketSyncBoxItems(
             List<Integer> grades,
             List<Integer> weights,
             ItemStack keyItem,
-            int pityRemaining
+            int pityRemaining,
+            List<ItemStack> acceptedKeys
     ) {}
 }

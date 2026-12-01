@@ -22,6 +22,10 @@ import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.fabric_1_21_1.item.ItemCsgoBox;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
 
 /**
  * Total overview for a bulk box open. Shift+right-click the held box to
@@ -31,7 +35,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 public class CsboxBulkOverviewScreen extends Screen {
     private final Player player;
     private final ItemStack templateBox;
+    /** Primary key id, kept for the key label display. */
     private final ResourceLocation keyId;
+    /** Every accepted key id (primary first, any-of extras); the bulk
+     *  key count matches over the whole list like the server does. */
+    private final Set<ResourceLocation> acceptedKeyIds;
 
     private int boxCount;
     private int keyCount;
@@ -51,10 +59,20 @@ public class CsboxBulkOverviewScreen extends Screen {
         this.player = this.minecraft != null ? this.minecraft.player : null;
         this.templateBox = this.player != null ? this.player.getItemInHand(InteractionHand.MAIN_HAND).copy() : ItemStack.EMPTY;
         ResourceLocation resolvedKey = null;
+        Set<ResourceLocation> resolvedKeys = Set.of();
         if (this.templateBox.getItem() instanceof ItemCsgoBox) {
             resolvedKey = ItemCsgoBox.getKey(this.templateBox);
+            List<ResourceLocation> keyIds = new ArrayList<>();
+            for (String acceptedKeyId : ItemCsgoBox.getAcceptedKeys(this.templateBox)) {
+                ResourceLocation rl = ResourceLocation.tryParse(acceptedKeyId);
+                if (rl != null && !rl.equals(ResourceLocation.parse("minecraft:air"))) {
+                    keyIds.add(rl);
+                }
+            }
+            resolvedKeys = Set.copyOf(keyIds);
         }
         this.keyId = resolvedKey;
+        this.acceptedKeyIds = resolvedKeys;
         this.cachedKeyName = resolvedKey == null ? null : keyName(resolvedKey);
         this.cachedBoxName = this.templateBox.getItem().getName(this.templateBox);
         recount();
@@ -76,23 +94,23 @@ public class CsboxBulkOverviewScreen extends Screen {
         }
         int totalBoxes = 0;
         int totalKeys = 0;
-        boolean noKeyRequired = this.keyId == null || this.keyId.equals(ResourceLocation.parse("minecraft:air"));
+        boolean noKeyRequired = this.acceptedKeyIds.isEmpty();
         for (ItemStack stack : this.player.getInventory().items) {
             if (stack.getItem() instanceof ItemCsgoBox
                     && ItemStack.isSameItemSameComponents(stack, this.templateBox)) {
                 totalBoxes += stack.getCount();
             } else if (!noKeyRequired
-                    && this.keyId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+                    && this.acceptedKeyIds.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
                 totalKeys += stack.getCount();
             }
         }
         for (ItemStack stack : this.player.getInventory().armor) {
-            if (!noKeyRequired && this.keyId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+            if (!noKeyRequired && this.acceptedKeyIds.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
                 totalKeys += stack.getCount();
             }
         }
         for (ItemStack stack : this.player.getInventory().offhand) {
-            if (!noKeyRequired && this.keyId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+            if (!noKeyRequired && this.acceptedKeyIds.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
                 totalKeys += stack.getCount();
             }
         }

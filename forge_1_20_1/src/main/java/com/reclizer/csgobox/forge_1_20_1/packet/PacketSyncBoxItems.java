@@ -35,11 +35,13 @@ public class PacketSyncBoxItems {
     private final ItemStack keyItem;
     /** v2.0.2: opens left until the configured pity (保底) force, -1 = no pity. */
     private final int pityRemaining;
+    /** v2.1.1: every accepted key id (primary first, any-of extras). */
+    private final List<ItemStack> acceptedKeys;
 
     public PacketSyncBoxItems(long requestId, Optional<ResourceLocation> boxId,
                               List<ItemStack> items, List<Integer> grades,
                               List<Integer> weights, ItemStack keyItem,
-                              int pityRemaining) {
+                              int pityRemaining, List<ItemStack> acceptedKeys) {
         this.requestId = requestId;
         this.boxId = boxId == null ? Optional.empty() : boxId;
         this.items = items == null ? List.of() : List.copyOf(PacketValidation.copyStacks(items));
@@ -47,9 +49,12 @@ public class PacketSyncBoxItems {
         this.weights = weights == null ? List.of() : List.copyOf(PacketValidation.copyNonNegativeInts(weights));
         this.keyItem = keyItem == null ? ItemStack.EMPTY : keyItem.copy();
         this.pityRemaining = Math.max(-1, pityRemaining);
+        this.acceptedKeys = acceptedKeys == null ? List.of() : List.copyOf(PacketValidation.copyStacks(acceptedKeys));
         PacketValidation.requireSameSize("items", this.items, "grades", this.grades);
         PacketValidation.requireMaxSize("items", this.items, MAX_ITEMS);
         PacketValidation.requireMaxSize("weights", this.weights, MAX_WEIGHTS);
+        PacketValidation.requireMaxSize("acceptedKeys", this.acceptedKeys,
+                com.reclizer.csgobox.forge_1_20_1.box.BoxDefinition.MAX_KEYS + 1);
     }
 
     public PacketSyncBoxItems(FriendlyByteBuf buf) {
@@ -87,6 +92,17 @@ public class PacketSyncBoxItems {
         // v2.0.2: opens left until the configured pity (保底) force, -1 = no
         // pity configured (drives the screen's pity hint line).
         this.pityRemaining = Math.max(-1, buf.readVarInt());
+
+        int keyLen = buf.readVarInt();
+        if (keyLen < 0 || keyLen > com.reclizer.csgobox.forge_1_20_1.box.BoxDefinition.MAX_KEYS + 1) {
+            throw new DecoderException("Invalid accepted key count: " + keyLen);
+        }
+        List<ItemStack> keys = new ArrayList<>(keyLen);
+        for (int i = 0; i < keyLen; i++) {
+            CompoundTag kTag = buf.readNbt();
+            keys.add(kTag == null ? ItemStack.EMPTY : ItemStack.of(kTag));
+        }
+        this.acceptedKeys = List.copyOf(keys);
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -107,6 +123,13 @@ public class PacketSyncBoxItems {
 
         buf.writeNbt(keyItem.save(new CompoundTag()));
         buf.writeVarInt(Math.max(-1, pityRemaining));
+
+        // v2.1.1: every accepted key id (primary first, any-of extras) so the
+        // client gate/counts match the server's tryConsumeKeys semantics.
+        buf.writeVarInt(acceptedKeys.size());
+        for (ItemStack key : acceptedKeys) {
+            buf.writeNbt(key.save(new CompoundTag()));
+        }
     }
 
     public long getRequestId() { return requestId; }
@@ -119,7 +142,7 @@ public class PacketSyncBoxItems {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             PacketValidation.trimQueue(sPendingResponses, MAX_PENDING_RESPONSES);
-            sPendingResponses.add(new BoxData(requestId, boxId, items, grades, weights, keyItem, pityRemaining));
+            sPendingResponses.add(new BoxData(requestId, boxId, items, grades, weights, keyItem, pityRemaining, acceptedKeys));
         });
         ctx.get().setPacketHandled(true);
     }
@@ -144,6 +167,7 @@ public class PacketSyncBoxItems {
             List<Integer> grades,
             List<Integer> weights,
             ItemStack keyItem,
-            int pityRemaining
+            int pityRemaining,
+            List<ItemStack> acceptedKeys
     ) {}
 }

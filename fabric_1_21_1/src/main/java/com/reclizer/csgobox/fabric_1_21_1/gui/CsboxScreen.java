@@ -67,7 +67,10 @@ public class CsboxScreen extends Screen {
     private int cachedRenderableCount = -1;
     private int cachedPageCount = -1;
 
-    private ResourceLocation keyRl;
+    /** Every accepted key id (primary first, any-of extras), mirrored from
+     *  the server's {@code acceptedKeys()} so the client gate/counts match
+     *  the server's tryConsumeKeys semantics. Empty = the box needs no key. */
+    private List<ResourceLocation> acceptedKeyRls = List.of();
     private final long syncRequestId;
     private Optional<ResourceLocation> expectedBoxId = Optional.empty();
 
@@ -220,15 +223,15 @@ public class CsboxScreen extends Screen {
         if (this.entity != null && this.entity.getAbilities().instabuild) {
             return Integer.MAX_VALUE;
         }
-        if (keyRl != null && this.entity != null) {
+        if (!acceptedKeyRls.isEmpty() && this.entity != null) {
             for (ItemStack stack : entity.getInventory().items) {
-                if (isKey(stack, keyRl)) total += stack.getCount();
+                if (isKey(stack, acceptedKeyRls)) total += stack.getCount();
             }
             for (ItemStack stack : entity.getInventory().armor) {
-                if (isKey(stack, keyRl)) total += stack.getCount();
+                if (isKey(stack, acceptedKeyRls)) total += stack.getCount();
             }
             for (ItemStack stack : entity.getInventory().offhand) {
-                if (isKey(stack, keyRl)) total += stack.getCount();
+                if (isKey(stack, acceptedKeyRls)) total += stack.getCount();
             }
         }
         return total;
@@ -584,9 +587,14 @@ public class CsboxScreen extends Screen {
             this.cachedRenderableCount = -1;
             this.cachedPageCount = -1;
             this.itemKey = data.keyItem();
-            if (data.keyItem() != null && !data.keyItem().isEmpty()) {
-                this.keyRl = BuiltInRegistries.ITEM.getKey(data.keyItem().getItem());
+            List<ResourceLocation> keyIds = new ArrayList<>();
+            for (ItemStack key : data.acceptedKeys()) {
+                if (!key.isEmpty() && !BuiltInRegistries.ITEM.getKey(key.getItem())
+                        .equals(ResourceLocation.parse("minecraft:air"))) {
+                    keyIds.add(BuiltInRegistries.ITEM.getKey(key.getItem()));
+                }
             }
+            this.acceptedKeyRls = List.copyOf(keyIds);
             this.openClicked = this.itemGroup.isEmpty();
             this.boxEmpty = this.itemGroup.isEmpty();
             this.boxKeyCount = countKeys();
@@ -684,15 +692,11 @@ public class CsboxScreen extends Screen {
             if (pMouseX >= openX && pMouseX <= openX + openW && pMouseY >= openY && pMouseY <= openY + openH) {
                 if (this.entity != null) {
                     if (!openClicked && entity.getMainHandItem().getItem() instanceof ItemCsgoBox) {
-                        ResourceLocation keyRl = this.keyRl;
-                        boolean canOpen = true;
-                        if (keyRl != null && !keyRl.equals(ResourceLocation.parse("minecraft:air"))) {
-                            canOpen = false;
-                            if (entity.getAbilities().instabuild) {
-                                canOpen = true;
-                            } else {
-                                canOpen = hasKeyAnywhere(entity, keyRl);
-                            }
+                        boolean canOpen;
+                        if (this.acceptedKeyRls.isEmpty() || entity.getAbilities().instabuild) {
+                            canOpen = true;
+                        } else {
+                            canOpen = hasAnyAcceptedKey(entity, this.acceptedKeyRls);
                         }
                         if (canOpen) {
                             long openRequestId = ThreadLocalRandom.current().nextLong();
@@ -730,23 +734,23 @@ public class CsboxScreen extends Screen {
      * so keys stashed in armor/offhand are not wrongly reported as missing.
      * Box instances are never keys, matching the server's consumption rule.
      */
-    private static boolean hasKeyAnywhere(Player player, ResourceLocation keyRl) {
+    private static boolean hasAnyAcceptedKey(Player player, List<ResourceLocation> keyIds) {
         for (ItemStack stack : player.getInventory().items) {
-            if (isKey(stack, keyRl)) return true;
+            if (isKey(stack, keyIds)) return true;
         }
         for (ItemStack stack : player.getInventory().armor) {
-            if (isKey(stack, keyRl)) return true;
+            if (isKey(stack, keyIds)) return true;
         }
         for (ItemStack stack : player.getInventory().offhand) {
-            if (isKey(stack, keyRl)) return true;
+            if (isKey(stack, keyIds)) return true;
         }
         return false;
     }
 
-    private static boolean isKey(ItemStack stack, ResourceLocation keyRl) {
+    private static boolean isKey(ItemStack stack, List<ResourceLocation> keyIds) {
         return !stack.isEmpty()
                 && !(stack.getItem() instanceof ItemCsgoBox)
-                && keyRl.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+                && keyIds.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
     @Override

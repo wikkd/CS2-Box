@@ -16,6 +16,7 @@ import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,6 +26,9 @@ import com.reclizer.csgobox.forge_1_18_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_1_18_2.packet.Networking;
 import com.reclizer.csgobox.forge_1_18_2.packet.PacketCsgoBulkProgress;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 
@@ -37,12 +41,21 @@ import java.util.concurrent.ThreadLocalRandom;
 public class CsboxBulkOverviewScreen extends Screen {
     private final Player player;
     private final ItemStack templateBox;
+    /** Primary key id, kept for the key label display. */
     private final ResourceLocation keyId;
+    /** Every accepted key id (primary first, any-of extras); the bulk
+     *  key count matches over the whole list like the server does. */
+    private final Set<ResourceLocation> acceptedKeyIds;
 
     private int boxCount;
     private int keyCount;
     private int openableCount;
     private long lastRecountTick = -1;
+
+    /** Armor slots walked when counting keys; offhand is already covered by
+     *  the offhand loop above (server tryConsumeKeys reads armor + offhand). */
+    private static final EquipmentSlot[] ARMOR_SLOTS = new EquipmentSlot[]{
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private float rotX = 0;
     private float rotY = 0;
@@ -54,10 +67,20 @@ public class CsboxBulkOverviewScreen extends Screen {
         this.player = Minecraft.getInstance().player;
         this.templateBox = this.player != null ? this.player.getItemInHand(InteractionHand.MAIN_HAND).copy() : ItemStack.EMPTY;
         ResourceLocation resolvedKey = null;
+        Set<ResourceLocation> resolvedKeys = Set.of();
         if (this.templateBox.getItem() instanceof ItemCsgoBox) {
             resolvedKey = ItemCsgoBox.getKey(this.templateBox);
+            List<ResourceLocation> keyIds = new ArrayList<>();
+            for (String acceptedKeyId : ItemCsgoBox.getAcceptedKeys(this.templateBox)) {
+                ResourceLocation rl = ResourceLocation.tryParse(acceptedKeyId);
+                if (rl != null && !rl.equals(new ResourceLocation("minecraft:air"))) {
+                    keyIds.add(rl);
+                }
+            }
+            resolvedKeys = Set.copyOf(keyIds);
         }
         this.keyId = resolvedKey;
+        this.acceptedKeyIds = resolvedKeys;
         recount();
     }
 
@@ -77,13 +100,13 @@ public class CsboxBulkOverviewScreen extends Screen {
         }
         int totalBoxes = 0;
         int totalKeys = 0;
-        boolean noKeyRequired = this.keyId == null || this.keyId.equals(new ResourceLocation("minecraft:air"));
+        boolean noKeyRequired = this.acceptedKeyIds.isEmpty();
         for (ItemStack stack : this.player.getInventory().items) {
             if (stack.getItem() instanceof ItemCsgoBox
                     && ItemStack.isSameItemSameTags(stack, this.templateBox)) {
                 totalBoxes += stack.getCount();
             } else if (!noKeyRequired
-                    && this.keyId.equals(ForgeRegistries.ITEMS.getKey(stack.getItem()))) {
+                    && this.acceptedKeyIds.contains(ForgeRegistries.ITEMS.getKey(stack.getItem()))) {
                 totalKeys += stack.getCount();
             }
         }
@@ -92,7 +115,14 @@ public class CsboxBulkOverviewScreen extends Screen {
                     && ItemStack.isSameItemSameTags(stack, this.templateBox)) {
                 totalBoxes += stack.getCount();
             } else if (!noKeyRequired
-                    && this.keyId.equals(ForgeRegistries.ITEMS.getKey(stack.getItem()))) {
+                    && this.acceptedKeyIds.contains(ForgeRegistries.ITEMS.getKey(stack.getItem()))) {
+                totalKeys += stack.getCount();
+            }
+        }
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ItemStack stack = this.player.getItemBySlot(slot);
+            if (!noKeyRequired
+                    && this.acceptedKeyIds.contains(ForgeRegistries.ITEMS.getKey(stack.getItem()))) {
                 totalKeys += stack.getCount();
             }
         }

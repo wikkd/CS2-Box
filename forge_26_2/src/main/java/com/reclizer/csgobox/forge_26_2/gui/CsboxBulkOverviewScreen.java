@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,6 +26,9 @@ import com.reclizer.csgobox.forge_26_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_26_2.packet.Networking;
 import com.reclizer.csgobox.forge_26_2.packet.PacketCsgoBulkProgress;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 
@@ -37,12 +41,22 @@ import java.util.concurrent.ThreadLocalRandom;
 public class CsboxBulkOverviewScreen extends Screen {
     private final Player player;
     private final ItemStack templateBox;
+    /** Primary key id, kept for the key label display. */
     private final Identifier keyId;
+    /** Every accepted key id (primary first, any-of extras); the bulk
+     *  key count matches over the whole list like the server does. */
+    private final Set<Identifier> acceptedKeyIds;
 
     private int boxCount;
     private int keyCount;
     private int openableCount;
     private long lastRecountTick = -1;
+
+    /** Armor + offhand slots walked when counting keys (same coverage as the
+     *  server's tryConsumeKeys; mirrors CsboxScreen.LOCATION_SLOTS). */
+    private static final EquipmentSlot[] LOCATION_SLOTS = new EquipmentSlot[]{
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+            EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
 
     private float rotX = 0;
     private float rotY = 0;
@@ -52,10 +66,25 @@ public class CsboxBulkOverviewScreen extends Screen {
         this.player = this.minecraft != null ? this.minecraft.player : null;
         this.templateBox = this.player != null ? this.player.getItemInHand(InteractionHand.MAIN_HAND).copy() : ItemStack.EMPTY;
         Identifier resolvedKey = null;
+        Set<Identifier> resolvedKeys = Set.of();
         if (this.templateBox.getItem() instanceof ItemCsgoBox) {
             resolvedKey = ItemCsgoBox.getKey(this.templateBox);
+            List<Identifier> keyIds = new ArrayList<>();
+            for (String acceptedKeyId : ItemCsgoBox.getAcceptedKeys(this.templateBox)) {
+                Identifier rl;
+                try {
+                    rl = Identifier.parse(acceptedKeyId);
+                } catch (Exception e) {
+                    continue;
+                }
+                if (!rl.equals(Identifier.parse("minecraft:air"))) {
+                    keyIds.add(rl);
+                }
+            }
+            resolvedKeys = Set.copyOf(keyIds);
         }
         this.keyId = resolvedKey;
+        this.acceptedKeyIds = resolvedKeys;
         recount();
     }
 
@@ -75,13 +104,20 @@ public class CsboxBulkOverviewScreen extends Screen {
         }
         int totalBoxes = 0;
         int totalKeys = 0;
-        boolean noKeyRequired = this.keyId == null || this.keyId.equals(Identifier.parse("minecraft:air"));
+        boolean noKeyRequired = this.acceptedKeyIds.isEmpty();
         for (ItemStack stack : this.player.getInventory().getNonEquipmentItems()) {
             if (stack.getItem() instanceof ItemCsgoBox
                     && ItemStack.isSameItemSameComponents(stack, this.templateBox)) {
                 totalBoxes += stack.getCount();
             } else if (!noKeyRequired
-                    && this.keyId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+                    && this.acceptedKeyIds.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+                totalKeys += stack.getCount();
+            }
+        }
+        for (EquipmentSlot slot : LOCATION_SLOTS) {
+            ItemStack stack = this.player.getItemBySlot(slot);
+            if (!noKeyRequired
+                    && this.acceptedKeyIds.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
                 totalKeys += stack.getCount();
             }
         }

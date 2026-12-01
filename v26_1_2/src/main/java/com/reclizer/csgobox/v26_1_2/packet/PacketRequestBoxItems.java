@@ -63,13 +63,27 @@ public record PacketRequestBoxItems(long requestId) implements CustomPacketPaylo
                 grades.add(entry.getValue());
             }
 
+            // Resolve every accepted key id (primary first, any-of extras);
+            // the client gates/counts over the whole list, the primary stack
+            // keeps driving the screen's key label. Unknown ids resolve to AIR
+            // in the defaulted item registry and are skipped.
             ItemStack keyStack = ItemStack.EMPTY;
-            Identifier keyRl = ItemCsgoBox.getKey(box);
-            if (keyRl != null) {
-                Item keyItem = BuiltInRegistries.ITEM.get(keyRl).map(Holder.Reference::value).orElse(null);
-                if (keyItem != null) {
-                    keyStack = new ItemStack(keyItem);
+            List<ItemStack> acceptedKeyStacks = new ArrayList<>();
+            for (String acceptedKeyId : ItemCsgoBox.getAcceptedKeys(box)) {
+                Identifier keyRl;
+                try {
+                    keyRl = Identifier.parse(acceptedKeyId);
+                } catch (Exception e) {
+                    continue;
                 }
+                Item keyItem = BuiltInRegistries.ITEM.get(keyRl).map(Holder.Reference::value).orElse(null);
+                if (keyItem == null) {
+                    continue;
+                }
+                acceptedKeyStacks.add(new ItemStack(keyItem));
+            }
+            if (!acceptedKeyStacks.isEmpty()) {
+                keyStack = acceptedKeyStacks.get(0);
             }
 
             // v2.0.2: pity (保底) hint — how many more opens until the policy
@@ -93,7 +107,8 @@ public record PacketRequestBoxItems(long requestId) implements CustomPacketPaylo
                     grades,
                     weights,
                     keyStack,
-                    pityRemaining
+                    pityRemaining,
+                    acceptedKeyStacks
             ));
         });
     }
