@@ -41,13 +41,20 @@ public final class ModEvents {
         ResourceLocation entityType = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
         float lootingMultiplier = lootingMultiplier(event, mob);
 
+        // v2.1.1 RP-05: global multiplier hook (weekend doubles etc.); the
+        // default equals the configured global percent, so no listener means
+        // unchanged behavior.
+        DropRateEvent rateEvent = new DropRateEvent(CsgoBox.CONFIG.globalDropRatePercent() / 100F);
+        NeoForge.EVENT_BUS.post(rateEvent);
+        float globalRate = rateEvent.getRate();
+
         for (BoxDefinition def : BoxRegistry.getAll()) {
             if (!def.dropEntities().contains(entityType)) {
                 continue;
             }
 
             float effectiveRate = def.getDropRateForEntity(entityType) * lootingMultiplier;
-            effectiveRate *= CsgoBox.CONFIG.globalDropRatePercent() / 100F;
+            effectiveRate *= globalRate;
             effectiveRate = Math.min(effectiveRate, 1.0F);
 
             // v2.0.1 KubeJS: per-drop veto/rate hook — before the RNG roll and
@@ -70,6 +77,45 @@ public final class ModEvents {
                 ItemStack stack = new ItemStack(item);
                 ItemCsgoBox.setBoxId(def.id(), stack);
                 mob.spawnAtLocation(stack);
+            }
+        }
+    }
+
+    /**
+     * v2.1.1 RP-04 (fishing drop source): a reel-in appends every box whose
+     * configured {@code fishing_rate} wins its roll — same RNG discipline and
+     * same DropRateEvent multiplier as the entity-drop pipeline, plus a
+     * per-box BoxFishedEvent veto/rate hook before the roll.
+     */
+    @SubscribeEvent
+    public static void itemFished(net.neoforged.neoforge.event.entity.player.ItemFishedEvent event) {
+        Player player = event.getEntity();
+        if (player == null || player.level().isClientSide()) {
+            return;
+        }
+        DropRateEvent rateEvent = new DropRateEvent(CsgoBox.CONFIG.globalDropRatePercent() / 100F);
+        NeoForge.EVENT_BUS.post(rateEvent);
+        float globalRate = rateEvent.getRate();
+        for (BoxDefinition def : BoxRegistry.getAll()) {
+            float rate = def.fishingRate() * globalRate;
+            if (rate <= 0.0F) {
+                continue;
+            }
+            BoxFishedEvent fishEvent = new BoxFishedEvent(player, event.getHookEntity(), def,
+                    Math.min(rate, 1.0F));
+            NeoForge.EVENT_BUS.post(fishEvent);
+            if (fishEvent.isCanceled()) {
+                continue;
+            }
+            float effectiveRate = fishEvent.getDropRate();
+            if (effectiveRate <= 0.0F) {
+                continue;
+            }
+            if (RANDOM.nextFloat() < effectiveRate) {
+                Item item = ModItems.itemForBox(def.id(), def.isTerminal());
+                ItemStack stack = new ItemStack(item);
+                ItemCsgoBox.setBoxId(def.id(), stack);
+                event.getDrops().add(stack);
             }
         }
     }

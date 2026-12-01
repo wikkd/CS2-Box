@@ -59,7 +59,8 @@ public record BoxDefinition(
         int negotiationTimeoutMinutes,
         float priceBias,
         Optional<UpgradeRule> upgrade,
-        Optional<PityPolicy> pity
+        Optional<PityPolicy> pity,
+        float fishingRate
 ) implements com.reclizer.csgobox.mcshared.terminal.TerminalBoxView,
             com.reclizer.csgobox.mcshared.command.CommandBoxView {
 
@@ -93,6 +94,7 @@ public record BoxDefinition(
         type = (type == null || type.isBlank()) ? "csbox" : type;
         keyItem = keyItem == null ? NO_KEY : keyItem;
         dropRate = BoxGrades.clampDropRate(dropRate);
+        fishingRate = BoxGrades.clampDropRate(fishingRate);
         dropEntities = dropEntities == null ? List.of() : List.copyOf(dropEntities);
         grades = grades == null ? List.of() : List.copyOf(grades);
         sound = sound == null ? Optional.empty() : sound;
@@ -179,6 +181,8 @@ public record BoxDefinition(
             ByteBufCodecs.INT.encode(buf, pity.get().every());
             buf.writeBoolean(pity.get().firstOpen());
         }
+        // v2.1.1 RP-04: fishing drop source (0 = never).
+        buf.writeFloat(def.fishingRate());
     }
 
     private static BoxDefinition read(RegistryFriendlyByteBuf buf) {
@@ -246,6 +250,8 @@ public record BoxDefinition(
             // to no pity — the schema validator reports them at load time.
             pity = Optional.ofNullable(PityPolicy.ofLevel(targetLevel, every, firstOpen));
         }
+        // v2.1.1 RP-04: fishing drop source (0 = never).
+        float fishingRate = buf.readFloat();
 
         return new BoxDefinition(id, name, type, keyItem, dropRate, dropEntities, grades,
                 sound, entityDropRates, enabled, requires, icon, discount,
@@ -253,7 +259,7 @@ public record BoxDefinition(
                 hideOdds, allowBulk, extraKeys, wearMin, wearMax, bonusChance,
                 bonusMode, announceLevel, availableFromMs, availableUntilMs, openCost,
                 negotiationRounds, negotiationTimeoutMinutes, priceBias, upgrade,
-                pity);
+                pity, fishingRate);
     }
 
     /** Whether this definition is a terminal machine: the JSON {@code type}
@@ -440,6 +446,7 @@ public record BoxDefinition(
         private String type = "csbox";
         private ResourceLocation keyItem = NO_KEY;
         private float dropRate = 0.12F;
+        private float fishingRate = 0.0F;
         private final List<ResourceLocation> dropEntities = new ArrayList<>();
         private final List<GradeGroup> grades = new ArrayList<>();
         private Optional<ResourceLocation> sound = Optional.empty();
@@ -501,6 +508,11 @@ public record BoxDefinition(
 
         public Builder dropRate(float rate) {
             this.dropRate = rate;
+            return this;
+        }
+
+        public Builder fishingRate(float rate) {
+            this.fishingRate = rate;
             return this;
         }
 
@@ -646,7 +658,7 @@ public record BoxDefinition(
                     permission, hideOdds, allowBulk, extraKeys, wearMin, wearMax,
                     bonusChance, bonusMode, announceLevel, availableFromMs,
                     availableUntilMs, openCost, negotiationRounds,
-                    negotiationTimeoutMinutes, priceBias, upgrade, pity);
+                    negotiationTimeoutMinutes, priceBias, upgrade, pity, fishingRate);
         }
     }
 }

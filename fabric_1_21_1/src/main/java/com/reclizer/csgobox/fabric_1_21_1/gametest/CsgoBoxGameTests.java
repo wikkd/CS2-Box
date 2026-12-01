@@ -595,6 +595,7 @@ public final class CsgoBoxGameTests implements FabricGameTest {
         if (!a.id().equals(b.id()) || !a.name().equals(b.name())
                 || !a.type().equals(b.type()) || !a.keyItem().equals(b.keyItem())
                 || a.dropRate() != b.dropRate()
+                || a.fishingRate() != b.fishingRate()
                 || !a.dropEntities().equals(b.dropEntities())
                 || a.grades().size() != b.grades().size()
                 || !a.sound().equals(b.sound())

@@ -50,13 +50,20 @@ public final class ModEvents {
         ResourceLocation entityType = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
         float lootingMultiplier = lootingMultiplier(source, mob);
 
+        // v2.1.1 RP-05: global multiplier hook (weekend doubles etc.); the
+        // default equals the configured global percent, so no listener means
+        // unchanged behavior.
+        DropRateEvent rateEvent = new DropRateEvent(CsgoBox.CONFIG.globalDropRatePercent() / 100F);
+        CsgoBus.post(rateEvent);
+        float globalRate = rateEvent.getRate();
+
         for (BoxDefinition def : BoxRegistry.getAll()) {
             if (!def.dropEntities().contains(entityType)) {
                 continue;
             }
 
             float effectiveRate = def.getDropRateForEntity(entityType) * lootingMultiplier;
-            effectiveRate *= CsgoBox.CONFIG.globalDropRatePercent() / 100F;
+            effectiveRate *= globalRate;
             effectiveRate = Math.min(effectiveRate, 1.0F);
 
             // v2.0.1 KubeJS: per-drop veto/rate hook — before the RNG roll and
