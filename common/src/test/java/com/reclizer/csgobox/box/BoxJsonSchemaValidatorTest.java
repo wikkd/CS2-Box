@@ -91,6 +91,51 @@ final class BoxJsonSchemaValidatorTest {
         }
 
         @Test
+        @DisplayName("v2.1.1: fishing_rate in [0,1] is fine")
+        void fishingRateValid() {
+            String json = """
+                    { "name": "lake_box", "fishing_rate": 0.05 }
+                    """;
+            assertTrue(validate(json).isEmpty());
+        }
+
+        @Test
+        @DisplayName("v2.1.1: fishing_rate is not a top-level unknown field")
+        void fishingRateKnownKey() {
+            String json = """
+                    { "name": "lake_box", "fishing_rate": 0, "drop": 0.1 }
+                    """;
+            assertTrue(validate(json).isEmpty());
+        }
+
+        @Test
+        @DisplayName("v2.1.1: fishing_rate above 1 is an error")
+        void fishingRateAboveOne() {
+            String json = """
+                    { "name": "lake_box", "fishing_rate": 1.5 }
+                    """;
+            assertFalse(validate(json).isEmpty());
+        }
+
+        @Test
+        @DisplayName("v2.1.1: fishing_rate negative is an error")
+        void fishingRateNegative() {
+            String json = """
+                    { "name": "lake_box", "fishing_rate": -0.1 }
+                    """;
+            assertFalse(validate(json).isEmpty());
+        }
+
+        @Test
+        @DisplayName("v2.1.1: non-number fishing_rate is an error")
+        void fishingRateNonNumber() {
+            String json = """
+                    { "name": "lake_box", "fishing_rate": "often" }
+                    """;
+            assertFalse(validate(json).isEmpty());
+        }
+
+        @Test
         @DisplayName("entity array of all strings is fine (drop rate defaults)")
         void entityAllStrings() {
             String json = """

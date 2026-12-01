@@ -39,6 +39,8 @@
   "messages.csgobox.open.no_points": "武库点数不足（需要 %s）",
   "tooltips.csgobox.item.open_cost": "开启消耗 %s 武库点数",
   "tooltips.csgobox.item.window": "开放时间：%s ~ %s",
+  "tooltips.csgobox.item.key": "开启钥匙：%s",
+  "tooltips.csgobox.item.key_any": "开启钥匙（任一）：%s",
   "gui.csgobox.terminal.title": "终端机",
   "gui.csgobox.terminal.open": "打开终端机",
   "gui.csgobox.terminal.cancel": "关闭",

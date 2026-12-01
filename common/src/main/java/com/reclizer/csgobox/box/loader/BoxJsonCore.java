@@ -13,6 +13,8 @@ import com.reclizer.csgobox.box.LegacyPriceMigration;
 import com.reclizer.csgobox.box.PriceRange;
 import com.reclizer.csgobox.box.PriceTable;
 import com.reclizer.csgobox.box.PriceTableRegistry;
+import com.reclizer.csgobox.box.TradeUpConfig;
+import com.reclizer.csgobox.box.TradeUpRegistry;
 import com.reclizer.csgobox.logic.PityPolicy;
 import com.reclizer.csgobox.terminal.TierStockManager;
 import org.slf4j.Logger;
@@ -194,7 +196,8 @@ public final class BoxJsonCore<T, D> {
             int negotiationRounds,
             int negotiationTimeoutMinutes,
             float priceBias,
-            PityPolicy pity
+            PityPolicy pity,
+            float fishingRate
     ) {
     }
 
@@ -317,6 +320,9 @@ public final class BoxJsonCore<T, D> {
                     priceTable.size(), PriceTable.FILE_NAME);
         }
 
+        // v2.1.1 RP-01: optional trade-up rules; missing file = stock defaults.
+        TradeUpRegistry.set(loadTradeUpConfig(boxesDir));
+
         List<Path> scannedFiles = new ArrayList<>();
         int[] loaded = {0};
         int[] skipped = {0};
@@ -380,6 +386,9 @@ public final class BoxJsonCore<T, D> {
         // _prices.json picks up immediately (cache entries are keyed by hash).
         PriceTable priceTable = loadPriceTable(boxesDir);
         PriceTableRegistry.set(priceTable);
+
+        // v2.1.1 RP-01: trade-up rules re-read on every reload too.
+        TradeUpRegistry.set(loadTradeUpConfig(boxesDir));
 
         Set<String> previousIds = new HashSet<>(ops.currentBoxIds());
         Set<String> seenIds = new HashSet<>();
@@ -674,6 +683,9 @@ public final class BoxJsonCore<T, D> {
                 return Optional.empty();
             }
             float dropRate = getFloat(json, "drop", 0.12F);
+            // v2.1.1 RP-04: fishing drop source (0 = disabled; the default
+            // keeps boxes that predate the field out of the fishing roll).
+            float fishingRate = getFloat(json, "fishing_rate", 0.0F);
 
             // v2.x: a "grades" array replaces the legacy random/grade1..5
             // format entirely; the legacy weights array is then unused.
@@ -858,7 +870,7 @@ public final class BoxJsonCore<T, D> {
                     soundId, hideOdds, allowBulk, extraKeys, wearMin, wearMax,
                     bonusChance, bonusMode, announceLevel, availableFromMs, availableUntilMs,
                     openCost, upgrade, negotiationRounds, negotiationTimeoutMinutes,
-                    priceBias, pity));
+                    priceBias, pity, fishingRate));
         } catch (IllegalArgumentException e) {
             logger.error("Invalid identifier in {}: {}", file, e.getMessage());
             recordLoadError(file, fileName,
@@ -1190,6 +1202,36 @@ public final class BoxJsonCore<T, D> {
             recordLoadError(file, PriceTable.FILE_NAME,
                     "Failed to load price table: " + e.getMessage());
             return PriceTable.EMPTY;
+        }
+    }
+
+    /**
+     * v2.1.1 RP-01: the optional trade-up configuration ({@code _tradeups.json}),
+     * read beside the price table. Missing file = {@link TradeUpConfig#DEFAULT}
+     * (feature on with stock rules); malformed sections keep their defaults
+     * and are recorded as diagnostics.
+     */
+    private TradeUpConfig loadTradeUpConfig(Path boxesDir) {
+        Path file = boxesDir.resolve(TradeUpConfig.FILE_NAME);
+        if (!Files.exists(file)) {
+            return TradeUpConfig.DEFAULT;
+        }
+        try {
+            JsonObject json = GSON.fromJson(
+                    new String(Files.readAllBytes(file), StandardCharsets.UTF_8),
+                    JsonObject.class);
+            List<String> issues = new ArrayList<>();
+            TradeUpConfig config = TradeUpConfig.parse(json, issues);
+            for (String issue : issues) {
+                logger.warn("Trade-up config issue in {}: {}", file, issue);
+                recordLoadError(file, TradeUpConfig.FILE_NAME, "TradeUp: " + issue);
+            }
+            return config;
+        } catch (Exception e) {
+            logger.error("Failed to load trade-up config {}: {}", file, e.getMessage());
+            recordLoadError(file, TradeUpConfig.FILE_NAME,
+                    "Failed to load trade-up config: " + e.getMessage());
+            return TradeUpConfig.DEFAULT;
         }
     }
 

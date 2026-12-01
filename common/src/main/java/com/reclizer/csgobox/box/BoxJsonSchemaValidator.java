@@ -38,6 +38,7 @@ public final class BoxJsonSchemaValidator {
         validateRandom(json, issues);
         validatePity(json, issues);
         validateDrop(json, issues);
+        validateFishingRate(json, issues);
         validateGrades(json, issues);
         validateGradesArray(json, issues);
         validateEntity(json, issues);
@@ -64,7 +65,9 @@ public final class BoxJsonSchemaValidator {
             "format_version", "restock_minutes",
             "hide_odds", "allow_bulk", "keys", "wear", "bonus",
             "announce_above", "available_from", "available_until", "open_cost",
-            "sound", "negotiation", "upgrade");
+            "sound", "negotiation", "upgrade",
+            // v2.1.1 RP-04 drop-source expansion.
+            "fishing_rate");
 
     /** Tier-level fields of the custom {@code "grades"} array. */
     private static final java.util.Set<String> KNOWN_TIER_KEYS = java.util.Set.of(
@@ -413,6 +416,22 @@ public final class BoxJsonSchemaValidator {
         if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isNumber()) {
             issues.add(new SchemaIssue("drop",
                     "Expected number 0.0-1.0, got " + typeOf(elem)));
+        }
+    }
+
+    /** v2.1.1 RP-04: {@code fishing_rate} is a probability in [0, 1]. */
+    private static void validateFishingRate(JsonObject json, List<SchemaIssue> issues) {
+        if (!json.has("fishing_rate")) return;
+        JsonElement elem = json.get("fishing_rate");
+        if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isNumber()) {
+            issues.add(new SchemaIssue("fishing_rate",
+                    "Expected number 0.0-1.0, got " + typeOf(elem)));
+            return;
+        }
+        double value = elem.getAsDouble();
+        if (value < 0.0 || value > 1.0) {
+            issues.add(new SchemaIssue("fishing_rate",
+                    "Expected number 0.0-1.0, got " + value));
         }
     }
 

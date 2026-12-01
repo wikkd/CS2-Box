@@ -39,6 +39,8 @@
   "messages.csgobox.open.no_points": "Not enough Armory Points (needs %s)",
   "tooltips.csgobox.item.open_cost": "Costs %s Armory Points to open",
   "tooltips.csgobox.item.window": "Available: %s ~ %s",
+  "tooltips.csgobox.item.key": "Key: %s",
+  "tooltips.csgobox.item.key_any": "Key (any of): %s",
   "gui.csgobox.terminal.title": "Terminal",
   "gui.csgobox.terminal.open": "Open Terminal",
   "gui.csgobox.terminal.cancel": "Close",
