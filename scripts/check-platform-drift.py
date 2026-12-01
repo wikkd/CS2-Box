@@ -43,6 +43,11 @@ FAMILIES = [
 PACKAGE_RE = re.compile(r"^\s*package\s+")
 SELF_IMPORT_RE = re.compile(
     r"^\s*import\s+com\.reclizer\.csgobox\.(v26_1_2|v26_2|forge_26_1_2|forge_26_2)\.CsgoBox\s*;")
+# A family member may reference its own package by fully-qualified name (e.g.
+# `com.reclizer.csgobox.v26_1_2.box.BoxDefinition.MAX_KEYS` inside a packet
+# class). The sibling spells the same reference with ITS package token, which
+# is the intended shape, not divergence — fold the token before comparing.
+FAMILY_TOKEN_RE = re.compile(r"(v26_1_2|v26_2|forge_26_1_2|forge_26_2)")
 
 
 def norm(source: pathlib.Path) -> list[str]:
@@ -54,7 +59,7 @@ def norm(source: pathlib.Path) -> list[str]:
     for line in lines:
         if PACKAGE_RE.match(line) or SELF_IMPORT_RE.match(line):
             continue
-        out.append(line.rstrip())
+        out.append(FAMILY_TOKEN_RE.sub("<family>", line.rstrip()))
     return out
 
 
