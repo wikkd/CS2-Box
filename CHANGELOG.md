@@ -2,7 +2,30 @@
 
 ## [2.1.1] - 未发布
 
-> 开发中：2.1.1 批次范围待定（候选方向见 `docs/ROADMAP.md`）。条目随开发推进累积至此，发布时定稿日期。
+> 开发中：工程收口 + 玩法批次（Trade Up / 掉落源 / 事件扩充）。条目随开发推进累积至此，发布时定稿日期。
+
+### 新增（玩法）
+
+- **Trade Up 升级合成（RP-01，八平台）**：CS:GO「N 换 1」——N 件同档盖章物品合成 1 件高一档物品，产出从来源箱的目标档物品池按权重掷取（保底不参与），磨损/随机附魔照常掷取，产出携带档位与来源箱印记（`csgobox:grade` / `csgobox:box_id`，开箱、批量、终端购买三路奖励现已盖来源箱章）。原版合成格交付：3x3 满格 9 件（数量可配 5 或 9，受合成格上限约束）；专属配方序列化器按四代 API 各自实现（26.x 的 `RecipeSerializer` 是 `(codec, streamCodec)` record、1.18.2 用 `SimpleRecipeSerializer`）。规则文件 `config/csbox/_tradeups.json`（可选，缺省 = 全档开启、目标 +1、同箱池内、数量 9；支持逐档开关/目标覆盖/跨箱开关），随 `/csbox reload` 热重载。loot_table 占位条目不进升级池（合成上下文无 Level，掷到即重掷）。合成预览独立掷骰、确认时服务端权威重掷。
+- **掉落源扩展：钓鱼（RP-04 第一部分，八平台）**：箱子 JSON 新增可选 `fishing_rate`（0.0–1.0，缺省/0 = 不启用，向后兼容）——收竿时按箱独立掷骰，中奖箱子直接加入本次渔获；掷骰复用实体掉落线的 CSPRNG 静态随机源与全服掉率倍率。钩子逐平台实现：NeoForge 1.21.1/26.x 与 Forge 1.18.2/1.20.1/26.x 走各自的 `ItemFishedEvent`（追加 `getDrops()`），Fabric 无对应事件，经 `FishingHook.retrieve` 内 `LootTable.getRandomItems` 的 `@Redirect` 包裹追加（项目第二个 mixin）。逐箱 `BoxFishedEvent`（可取消 / 可改率）在掷骰前触发。结构/宝箱战利品源（RP-04 第二部分）的两种实现路线（表注入 vs 容器开启授予）与 RNG 纪律冲突分析已记入 ROADMAP 待拍板。
+- **KubeJS 事件扩充（RP-05，八平台四套总线形态）**：`GradeRolledEvent`（档位落定通知，单开 + 批量逐件）、`PityTriggerEvent`（保底到期强制掷骰的离散时刻：单开保底 + 批量 first_open；批量中途连击算术不触发）、`DropRateEvent`（每次实体死亡掉落评估的全局倍率钩，缺省 = 配置值零行为变化，`setRate(0)` 即全局关闭；逐箱 `BoxEntityDropEvent` 覆盖槽保持叠加）、`TradeUpAttemptEvent`（升级合成服务端否决钩，配方无玩家上下文已注明）。`docs/KUBEJS-EVENTS.md` 事件表与脚本示例同步。
+
+### 修复
+
+- **多钥匙 any-of 客户端门禁七平台补齐（2.1.0 遗留镜像债）**：同步包 `PacketSyncBoxItems` 在七平台补携带 `acceptedKeys` 全列表（wire 上限 `MAX_KEYS+1`），开箱屏门禁/钥匙计数、批量总览计数改按全列表——此前七平台客户端只认主钥匙，只持 any-of 备用钥匙时显示「未找到钥匙」拒绝发包（服务端本会接受）。legacy 批量总览屏顺带补齐盔甲槽位键计数（1.20.1/1.18.2 原本漏扫，双计防护已按段位规避）。
+- **箱子 tooltip 钥匙行（八平台）**：需要钥匙的箱子在 tooltip 新增钥匙行（单钥匙 `Key: %s`、多钥匙 any-of `Key (any of): %s`），中英双语。
+- **裸串文本宽容化（八平台 + NBT 两线）**：`custom_name` / `item_name` / `lore` 的值若是裸字符串（非 JSON 文档形态）自动包层为 `{"text": ...}`——原版 FLAT codec 语义要求文档形态，裸串此前靠解码器宽松碰巧存活；NBT 时代对 `display.Name` / `display.Lore` 字符串做同语义包层。文档形输入逐字节原样放行（common `TextComponentTolerance` 单点判定 + 14 用例）。
+
+### 修复（经济）
+
+- **拆解台变体定价（八平台）**：回收台输入定价接入 `_prices.json` 的 `id#变体` 子键——4 个 TACZ 平台的堆栈侧变体读取补 `AttachmentId`（GunId → AmmoId → AttachmentId → VariantId 优先级，对齐定价内核）；26.x 四平台此前恒按裸物品 id 计价，现读取 `custom_data` 变体标记。终端机与拆解台对同一件变体物品的定价口径一致。
+
+### 工程
+
+- **`forge_1_20_1` `checkDistSafety` 隐式依赖声明**：`merge-source-sets` 使探针路径与 `processResources` 输出目录重叠，Gradle 9 严格校验下两者同调用即失败——显式 `dependsOn` 后合并调用可用（CI 分步调用不受影响）。
+- **`scripts/test-forge-1201.sh` 门禁脚本**：1.20.1 基线平台的 L0–L3 一键回归（clean 编译 / checkDistSafety / renameJar + SRG 字节码抽查 / 版本四同步 / AnimRenderOps 漂移 / 冒烟），形态对齐 2612/262 门禁脚本。
+- **发布自动化（RP-10）**：`publish-stores.yml` 手动触发的 Modrinth / CurseForge 八产物上传工作流——默认 `dry_run=true` 只构建并打印计划；逐 jar 独立上传步保证 game-version 精确；changelog 自动抽取 CHANGELOG 对应段。需仓库预配 `MODRINTH_TOKEN` / `CURSEFORGE_TOKEN` secrets 与项目 id/slug variables。
+- **平台漂移门禁增强**：`check-platform-drift.py` 归一化折叠家族包名（`v26_1_2|v26_2|forge_26_1_2|forge_26_2` → 占位符）——家族内以全限定名引用自身包（如 packet 里的 `BoxDefinition.MAX_KEYS`）不再计为漂移；同批清理 `v26_1_2` `BoxDefinition` 三份重复的 negotiation clamp 历史冗余。
 
 ## [2.1.0] - 2026-11-26
 

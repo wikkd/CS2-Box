@@ -1,6 +1,6 @@
 # 平台差异矩阵（自 AGENTS.md 迁出 · 2026-11-29）
 
-### 平台 Java 文件差异矩阵（2026-11-26 发布前重数：含 2.1.0 线的检视拆分/预览策略链/音频与预览接口接线等）
+### 平台 Java 文件差异矩阵（2026-12-01 重数：含 2.1.1 线的 Trade Up 配方/掉落源事件/KubeJS 事件扩充等）
 
 | 文件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 |
 |------|:-------:|:-------:|:-----:|:------------:|:----------:|:------------:|
@@ -16,11 +16,11 @@
 | `PacketSyncBoxDefinitions` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Networking`（Forge 专用） | — | — | — | ✅ | ✅ | ✅ |
 | Create 集成 | 4 文件 | ❌ | ❌ | — | — | 4 文件 |
-| **文件数** | **115** | **106** | **107** | **93** | **94** | **120** |
+| **文件数** | **118** | **111** | **112** | **98** | **99** | **123** |
 
 - **刷新纪律**：文件数格子易过期（上一次「刷新」只改了标题没改数字），改矩阵必须实际 `find <module>/src/main/java -name '*.java' | wc -l` 重数后再填。
 
-### 新平台补充矩阵（2026-11-26 发布前重数，`fabric_1_21_1` / `forge_1_18_2`，文件数实数）
+### 新平台补充矩阵（2026-12-01 重数，`fabric_1_21_1` / `forge_1_18_2`，文件数实数）
 
 | 项目 | fabric_1_21_1 | forge_1_18_2 |
 |---|---|---|
@@ -29,7 +29,7 @@
 | Jade / TOP / WTHIT | ✅ 3 / ❌ / ✅ 2（+mcshared 1） | ✅ 3 / ❌ / ❌（1.18.2 无 WTHIT 构建，mcshared/wthit 排除编译） |
 | Create | ⚠️ 1（`create/CreatePlatformItems` 反射降级，无 Fabric 构建） | ⚠️ 1（同左，1.18.2 API 差异未移植 deployer） |
 | `PacketSyncBoxDefinitions` / Networking | ✅ / —（Fabric custom payload） | ✅ / `Networking`（SimpleChannel，FG5） |
-| **文件数** | **109** | **98** |
+| **文件数** | **113** | **102** |
 
 - TACZ：`v1_21_1`（unofficial 1.21.1 port，`scripts/download-tacz.sh`）、`forge_1_20_1`（official 1.20.1，`scripts/download-tacz-1201.sh`）与 `fabric_1_21_1`（TaCZ: Refabricated 1.21.1 Fabric 移植，`scripts/download-tacz-fabric.sh`，modCompileOnly）有 `compileOnly` 依赖，其它平台不需要；`forge_1_20_1` 的 gun NBT 在 ItemStack 顶层 tag（无 DataComponent 系统），`BoxItemCodec.validateTacz` 直接读写 `stack.getTag()`，枪 tag 的 `GunFireMode` 规范化在内联修正
 - ButtonPalette：`v26_1_2`/`v26_2` 的 26.x 辅助类，Forge 三平台已同步移植（forge_1_20_1 亦接入），仅 `v1_21_1` 未采用（非功能阻塞）

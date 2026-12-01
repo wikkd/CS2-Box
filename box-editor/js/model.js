@@ -95,6 +95,7 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       negRounds: '', // negotiation: {rounds 0=5, timeout_minutes 0=180, price_bias}
       negTimeout: '',
       negBias: '',
+      fishingRate: '', // fishing_rate: float 0..1 (RP-04, 0/absent = disabled)
     };
   }
 
@@ -609,6 +610,8 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       if (negBias !== '') neg.price_bias = Math.min(Math.max(negBias, -0.9), 9);
       obj.negotiation = neg;
     }
+    const fishingRate = numOrEmpty(meta.fishingRate);
+    if (fishingRate !== '' && fishingRate > 0) obj.fishing_rate = clamp01(fishingRate);
 
     // grades: the v2.x custom tier array replaces random/grade1..5 entirely
     // (the runtime parses either format, custom wins); empty tiers are
@@ -849,6 +852,7 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       m.negTimeout = intOrEmpty(obj.negotiation.timeout_minutes);
       m.negBias = numOrEmpty(obj.negotiation.price_bias);
     }
+    m.fishingRate = numOrEmpty(obj.fishing_rate);
 
     const migrations = [];
     if (Array.isArray(obj.grades)) {

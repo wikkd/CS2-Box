@@ -97,6 +97,8 @@
 
 ### RP-04 · 掉落源扩展
 
+**进度（2026-12-01，2.1.1 周期）**：钓鱼源已落地（八平台，2.1.1 交付）——箱子 JSON 新增可选 `fishing_rate`（0 = 不启用，缺省向后兼容）；钩子 = NeoForge/Forge 线的 `ItemFishedEvent`（可改 drops 列表，26.1.2 universal jar 实证存在）+ fabric 的 `FishingHook.getRandomItems` `@WrapOperation` mixin（项目已有 mixin 基建）；掷骰复用实体掉落线的 SecureRandom 静态派生，逐箱 `BoxFishedEvent`（可取消、可调率）在掷骰前触发，全局 `DropRateEvent` 倍率同样适用。**chest / structure loot 仍未做，存在实现路线分叉待拍板**：①战利品表注入（fabric `LootTableEvents` / Forge `LootTableLoadEvent` 家族）——实现最省，但 RNG 走原版表 RNG，与「CSPRNG 派生」纪律冲突；②容器开启授予（`PlayerContainerEvent.Open` / fabric `UseBlockCallback` + `RandomizableContainer` 未生成 loot 守卫）——纪律合规，但首次打开时序与原版懒填充的竞态需要逐家族实测。倾向②，需 L4 验证窗口。
+
 **目标**：箱子掉落从「实体击杀」扩展到可配置来源：`source: entity | fishing | chest|structure_loot`（钓鱼钓到箱 / 地牢宝箱开出箱 / 结构战利品表注入）。
 
 - **复用点**：`BoxEntityDropEvent` → 新增 `BoxFishedEvent` / `BoxLootTableEvent`（或统一 `BoxDropSourceEvent`），RNG 纪律与现有实体掉落一致（CSPRNG 派生、可取消、可调概率）

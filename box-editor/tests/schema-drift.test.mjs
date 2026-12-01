@@ -96,6 +96,8 @@ probe('bonus chance outside [0,1]',       (s) => { s.meta.bonusChance = 2; }, 'm
 probe('announce_above unknown tier id',   (s) => { s.meta.announceText = 'nope'; }, 'meta.announce_above');
 probe('announce_above negative level',    (s) => { s.meta.announceText = '-1'; }, 'meta.announce_above');
 probe('available_from without timezone',  (s) => { s.meta.availableFrom = '2026-12-24T00:00:00'; }, 'meta.available');
+probe('fishing_rate above 1',             (s) => { s.meta.fishingRate = '1.5'; }, 'meta.fishing_rate');
+probe('fishing_rate negative',            (s) => { s.meta.fishingRate = '-0.1'; }, 'meta.fishing_rate');
 probe('available_until without timezone', (s) => { s.meta.availableUntil = '2027-01-01T00:00:00'; }, 'meta.available');
 probe('open_cost below 0',                (s) => { s.meta.openCost = -5; }, 'meta.open_cost');
 probe('sound not a registry id',          (s) => { s.meta.sound = 'pling'; }, 'meta.sound');
@@ -147,6 +149,8 @@ const COVERED = new Set([
   // v2.0.4 gameplay fields
   'grades', 'keys', 'wear', 'bonus', 'announce_above', 'available_from',
   'available_until', 'open_cost', 'sound', 'upgrade', 'negotiation',
+  // v2.1.1 drop-source expansion (RP-04)
+  'fishing_rate',
 ]);
 
 const SKIPPED = new Map([

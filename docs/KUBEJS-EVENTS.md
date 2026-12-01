@@ -17,6 +17,11 @@ CS2-Box 通过 **NeoForge 原生事件总线**（forge 实验模块为 Forge 事
 | `BoxEntityDropEvent` | 实体掉落箱子前（掷骰前） | ✅ | 掉落黑名单、活动概率调整（v2.0.1） |
 | `TerminalBuyEvent` | 终端机成交后 | ❌ | 首次获得登记、武库点数经济记录 |
 | `ArmoryRecycleEvent` | 回收站消耗物品前 | ✅ | 物品黑名单（刷点屏蔽） |
+| `GradeRolledEvent` | 单档掷骰落定（单开 + 批量逐件） | ❌ | 统计、保底进度播报、稀有度预警（v2.1.1） |
+| `BoxFishedEvent` | 钓鱼收竿、逐箱掷骰前（`fishing_rate` 箱） | ✅ | 钓鱼掉落黑名单、活动概率（v2.1.1） |
+| `PityTriggerEvent` | 保底到期强制掷骰（离散触发点） | ❌ | 保底播报、活动统计（v2.1.1） |
+| `DropRateEvent` | 每次实体死亡掉落评估开头（每箱迭代前） | ❌（`setRate(0)` 即全局关闭） | 周末双倍、全服掉率倍率（v2.1.1） |
+| `TradeUpAttemptEvent` | Trade Up 合成即将匹配（服务端） | ✅ | 升级合成权限/活动门（v2.1.1） |
 
 ---
 
@@ -275,6 +280,122 @@ NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.BoxEntityDropEvent',
 
 > 与 `BoxOpeningEvent` 一样，自定义掉落箱子的**取消与调概率是唯一安全干预点**；
 > 掷骰后、物品生成前没有可取消事件（保持「服务端权威 + 客户端动画一致」契约）。
+
+## GradeRolledEvent（掷骰落定，通知，v2.1.1）
+
+每次开箱的服务端档位掷骰落定后触发——单开一次、批量逐件各一次。在保底/降档仲裁**之后**、
+物品发放**之前**。只读：档位已决定物品池；要在开箱前拦截请用 `BoxOpeningEvent`。
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| `getEntity()` | `Player` | 开箱玩家 |
+| `getBoxId()` | `ResourceLocation` / `Identifier` | 箱子 id |
+| `getGrade()` | `int` | 落定档位（1..档位总数；自定义档位含在内） |
+| `isBulk()` | `boolean` | 是否批量开箱中的一件 |
+
+```js
+// 稀有度预警：开出 4 档及以上全服播报（可与 announce_above 叠加做自定义文案）
+NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.GradeRolledEvent', event => {
+    if (event.getGrade() >= 4 && !event.isBulk()) {
+        event.getEntity().server.tell(
+            `[csgobox] ${event.getEntity().name.string} rolled grade ${event.getGrade()}!`)
+    }
+})
+```
+
+## PityTriggerEvent（保底到期，通知，v2.1.1）
+
+保底（`pity` / `pity.first_open`）**到期并强制掷骰**时触发——两个离散时刻：单开保底
+命中、批量开箱的 first_open 强制。批量中途按连击算术推进的强制不触发（那不是离散
+时刻）。只读：保底是开箱契约的一部分，取消会破坏保证；要拦截整次开箱请用
+`BoxOpeningEvent`。
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| `getEntity()` | `Player` | 开箱玩家 |
+| `getBoxId()` | `ResourceLocation` / `Identifier` | 触发保底的箱子 id |
+| `getTargetGrade()` | `int` | 保底策略目标档位 |
+| `isFirstOpen()` | `boolean` | 是否 first_open（首开保底）而非连击保底 |
+
+```js
+// 保底播报
+NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.PityTriggerEvent', event => {
+    if (event.isFirstOpen()) return
+    event.getEntity().server.tell(
+        `[csgobox] pity fired for ${event.getEntity().name.string} (target grade ${event.getTargetGrade()})`)
+})
+```
+
+## DropRateEvent（全局掉率倍率，v2.1.1）
+
+每次实体死亡掉落评估的开头触发一次（逐箱迭代之前）。初始值 = 配置的全局掉率
+（`globalDropRatePercent / 100`）；监听器可覆盖——周末双倍 `setRate(2.0)`。该值
+乘进每个匹配箱子的有效概率（逐箱仍钳制 0–1；逐箱的 `BoxEntityDropEvent` 另有
+自己的覆盖槽）。不可取消：`setRate(0)` 即本次评估全部关闭，效果等同。
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| `getRate()` | `float` | 当前全局倍率（≥ 0） |
+| `setRate(float)` | — | 覆盖全局倍率（负值钳 0） |
+
+```js
+// 周末双倍掉率
+NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.DropRateEvent', event => {
+    let day = new Date().getDay()
+    if (day === 0 || day === 6) {
+        event.setRate(event.getRate() * 2)
+    }
+})
+```
+
+## BoxFishedEvent（钓鱼收竿、掷骰前，可取消，v2.1.1）
+
+箱子 JSON 配置了 `fishing_rate` 的箱子，在玩家收竿、即将掷钓鱼战利品时逐箱触发——
+在 RNG 掷骰与箱子加入渔获**之前**。可取消（`setCanceled(true)`）或用
+`setDropRate` 调整有效概率（钳制 0–1，0 等同取消）。掷骰复用实体掉落线的
+CSPRNG 静态随机源；全局 `DropRateEvent` 倍率同样作用于 `fishing_rate`，
+逐箱在此处覆盖。
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| `getEntity()` | `Player` | 收竿玩家 |
+| `getHook()` | `FishingHook` | 收起的鱼钩（只读；其位置即落点） |
+| `getDefinition()` | `BoxDefinition` | 即将掷骰的箱子定义（只读） |
+| `getDropRate()` | `float` | 有效概率（`fishing_rate` × 全局倍率，钳制 0–1） |
+| `setDropRate(float)` | — | 覆盖有效概率（钳制 0–1；0 不掷骰） |
+
+```js
+// 活动：只在雨天允许钓鱼出箱
+NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.BoxFishedEvent', event => {
+    let level = event.getHook().level()
+    if (!level.isRaining()) {
+        event.setDropRate(0)
+    }
+})
+```
+
+## TradeUpAttemptEvent（Trade Up 合成匹配前，可取消，v2.1.1）
+
+Trade Up 升级合成（`_tradeups.json` 驱动的 N 换 1 合成，RP-01）在服务端即将匹配时
+触发——任何掷骰之前。可取消（例如把升级合成挂在权限或活动门后）。原版合成配方拿不到
+玩家上下文，本事件只携带盖章身份；玩家维度的事件可配合原版 `ItemCraftedEvent`。
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| `getBoxId()` | `String` | 输入物品来源箱子的 id（字符串形态） |
+| `getSourceGrade()` | `int` | 全部输入的共同档位 |
+| `getTargetGrade()` | `int` | 本次合成将掷取的目标档位 |
+| `getInputCount()` | `int` | 配置的输入数量（5 或 9） |
+
+```js
+// 活动门：只在周末允许 Trade Up
+NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.TradeUpAttemptEvent', event => {
+    let day = new Date().getDay()
+    if (day !== 0 && day !== 6) {
+        event.cancel()
+    }
+})
+```
 
 ## 其他 KubeJS 用法（v2.0.1 补充）
 

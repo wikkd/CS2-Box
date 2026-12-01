@@ -2,7 +2,7 @@
 
 ## 配方
 
-`common/src/main/resources/data/csgobox/recipe/`（单数 `recipe`）。`csgo_key3` 仅锻造台（`smithing_transform`）。
+`common/src/main/resources/data/csgobox/recipe/`（单数 `recipe`）。`csgo_key3` 仅锻造台（`smithing_transform`）。**v2.1.1 新增 `trade_up.json`（RP-01 Trade Up，特殊配方 `csgobox:trade_up`）**：六文件时代副本其中 `forge_1_20_1` / `forge_1_18_2` 的 `recipes/trade_up.json`（1.20.1 带 `category`，1.18.2 无）；序列化器由各平台 `crafting/ModRecipes` 注册，四代 API 差异见 KEY-FILES.md「v2.1.1 批次新增面」。
 **时代注意（2026-11-06 修复）**：单数目录是 1.21（24w21a）布局——`forge_1_20_1` / `forge_1_18_2` 只读复数名，靠各平台 `recipes/` / `advancements/` / `loot_tables/`（1.20.1 另有 `structures/`）时代映射副本生效（字段翻译：`icon/result` 的 `"id"`→`"item"`、`ItemPredicate.items` 裸字符串→数组；1.18.2 的 `csgo_key3_smithing` 用旧 `minecraft:smithing`，无 template 项），两平台 `processResources` 同时排除死单数目录；common 继续单源，改共享配方后必须同步重生成两平台副本。1.18.2 无 `netherite_upgrade_smithing_template` 物品。
 
 ## 测试

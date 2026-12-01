@@ -2878,6 +2878,7 @@
         '</select></span>') +
       field('gp.announce', 'gp.announceHelp', input('meta.announceText', m.announceText, 'classified', false)) +
       field('gp.openCost', 'gp.openCostHelp', input('meta.openCost', m.openCost, '0', false)) +
+      field('gp.fishing', 'gp.fishingHelp', input('meta.fishingRate', m.fishingRate, '0', false)) +
       field('gp.availableFrom', 'gp.availableHelp', input('meta.availableFrom', m.availableFrom, '2026-12-24T00:00:00+08:00', false)) +
       field('gp.availableUntil', 'gp.availableHelp', input('meta.availableUntil', m.availableUntil, '2027-01-06T23:59:59+08:00', false)) +
       field('gp.sound', 'gp.soundHelp', input('meta.sound', m.sound, 'minecraft:entity.player.levelup', false)) +

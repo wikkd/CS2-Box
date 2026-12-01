@@ -153,6 +153,11 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       add(issues, 'error', 'meta.bonus', 'v.badBonus');
     }
 
+    // v2.1.1 fishing_rate (RP-04): float 0..1; 0/empty = disabled.
+    if (meta.fishingRate !== '' && meta.fishingRate != null && !numOk(meta.fishingRate, 0, 1)) {
+      add(issues, 'error', 'meta.fishing_rate', 'v.badFishing');
+    }
+
     const ann = (meta.announceText || '').trim();
     if (ann !== '') {
       if (/^-?\d+$/.test(ann)) {

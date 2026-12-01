@@ -27,6 +27,12 @@
       "maximum": 1.0,
       "description": "Default entity drop chance (0.0-1.0)."
     },
+    "fishing_rate": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "v2.1.1: chance that reeling in a fishing rod also grants this box (0.0-1.0; 0 or absent = never). Rolls once per reel-in alongside the normal fishing loot, scaled by the global drop multiplier."
+    },
     "random": {
       "type": "array",
       "minItems": 5,
