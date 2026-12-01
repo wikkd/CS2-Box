@@ -125,11 +125,78 @@ public final class BoxItemResolver {
             return;
         }
         lookup.listElements().forEach(holder -> {
-            Enchantment ench = holder.value();
-            if (ench.canEnchant(stack)) {
+            if (holder.value().canEnchant(stack)) {
                 candidates.add(holder);
             }
         });
+        applyEnchantFromCandidates(stack, enchantSpec, rng, candidates);
+    }
+
+    /**
+     * v2.1.1 RP-01 trade-up output resolution: count ranges and random
+     * enchants roll exactly as at open time, but loot-table placeholders are
+     * not resolvable inside a crafting recipe (assemble() has no ServerLevel)
+     * — they return null so the recipe re-picks from the pool. 26.x's
+     * assemble carries no registry access at all and enchantments are a
+     * dynamic registry, so enchant rolls read the live server registry
+     * (preview rolls simply skip the enchant).
+     */
+    public static ItemStack resolveTradeUpOutput(ItemStack stack, Random rng) {
+        if (stack == null || stack.isEmpty()) {
+            return stack;
+        }
+        String spec = stack.get(ItemCsgoBox.ITEM_SPEC.get());
+        if (spec == null || spec.isBlank()) {
+            return stack;
+        }
+        try {
+            JsonObject obj = JsonParser.parseString(spec).getAsJsonObject();
+            if (obj.has("l")) {
+                return null;
+            }
+            if (obj.has("c")) {
+                JsonArray range = obj.get("c").getAsJsonArray();
+                int min = range.get(0).getAsInt();
+                int max = range.get(1).getAsInt();
+                int count = min + (max > min ? rng.nextInt(max - min + 1) : 0);
+                stack.setCount(Math.min(count, stack.getMaxStackSize()));
+            }
+            if (obj.has("e")) {
+                applyTradeUpEnchant(stack, obj.get("e"), rng);
+            }
+            stack.remove(ItemCsgoBox.ITEM_SPEC.get());
+            return stack;
+        } catch (Exception e) {
+            CsgoBox.LOGGER.warn("Failed to resolve trade-up spec '{}': {}", spec, e.getMessage());
+            stack.remove(ItemCsgoBox.ITEM_SPEC.get());
+            return stack;
+        }
+    }
+
+    /** Random enchant for the crafting context: same pick logic as
+     *  {@link #applyRandomEnchant} but reading the live server registry
+     *  (assemble has no level; preview rolls skip the enchant). */
+    private static void applyTradeUpEnchant(ItemStack stack, com.google.gson.JsonElement enchantSpec, Random rng) {
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            return;
+        }
+        var lookup = server.registryAccess().lookup(Registries.ENCHANTMENT).orElse(null);
+        if (lookup == null) {
+            return;
+        }
+        List<Holder<Enchantment>> candidates = new ArrayList<>();
+        lookup.listElements().forEach(holder -> {
+            if (holder.value().canEnchant(stack)) {
+                candidates.add(holder);
+            }
+        });
+        applyEnchantFromCandidates(stack, enchantSpec, rng, candidates);
+    }
+
+    /** Shared pick/range/id logic behind both enchant callers. */
+    private static void applyEnchantFromCandidates(ItemStack stack, com.google.gson.JsonElement enchantSpec,
+                                                   Random rng, List<Holder<Enchantment>> candidates) {
         if (candidates.isEmpty()) {
             return;
         }

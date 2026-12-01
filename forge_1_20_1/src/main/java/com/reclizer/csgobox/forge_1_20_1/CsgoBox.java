@@ -172,6 +172,7 @@ public class CsgoBox {
         ModSounds.SOUNDS.register(modEventBus);
         ModItems.register(modEventBus);
         ModItems.registerTab(modEventBus);
+        com.reclizer.csgobox.forge_1_20_1.crafting.ModRecipes.register(modEventBus);
         com.reclizer.csgobox.forge_1_20_1.block.ModBlocks.register(modEventBus);
         ModMenus.register(modEventBus);
         com.reclizer.csgobox.forge_1_20_1.villager.ModVillagers.register(modEventBus);

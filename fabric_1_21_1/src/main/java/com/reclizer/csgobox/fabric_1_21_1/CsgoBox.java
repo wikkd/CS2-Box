@@ -115,6 +115,7 @@ public class CsgoBox implements ModInitializer {
         ItemCsgoBox.registerDataComponents();
         ModItems.register();
         ModItems.registerTab();
+        com.reclizer.csgobox.fabric_1_21_1.crafting.ModRecipes.register();
         ModBlocks.register();
         ModMenus.register();
         ModVillagers.register();

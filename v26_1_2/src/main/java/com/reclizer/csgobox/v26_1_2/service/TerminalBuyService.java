@@ -195,6 +195,8 @@ public final class TerminalBuyService {
         // The wear comes from the server-sampled offer, never the client echo.
         OpenService.applyWearDamage(toGive, roundData.offer().wearVal());
         toGive.set(ItemCsgoBox.GRADE.get(), grade);
+        // v2.1.1 RP-01: bought items carry their source box (trade-up provenance).
+        toGive.set(ItemCsgoBox.BOX_ID.get(), heldBox);
         boolean added = sp.getInventory().add(toGive);
         if (!added && !toGive.isEmpty()) {
             sp.drop(toGive, false);

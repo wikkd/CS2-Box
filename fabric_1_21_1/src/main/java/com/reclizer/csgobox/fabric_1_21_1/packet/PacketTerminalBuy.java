@@ -235,6 +235,10 @@ public record PacketTerminalBuy(
         // The wear comes from the server-sampled offer, never the client echo.
         PacketCsgoProgress.applyWearDamage(toGive, roundData.offer().wearVal());
         toGive.set(ItemCsgoBox.GRADE.get(), grade);
+        // v2.1.1 RP-01: bought items carry their source box (trade-up provenance).
+        if (heldBox != null) {
+            toGive.set(ItemCsgoBox.BOX_ID.get(), heldBox);
+        }
         boolean added = sp.getInventory().add(toGive);
         if (!added && !toGive.isEmpty()) {
             sp.drop(toGive, false);

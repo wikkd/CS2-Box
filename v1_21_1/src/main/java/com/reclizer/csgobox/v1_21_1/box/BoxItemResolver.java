@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.reclizer.csgobox.v1_21_1.CsgoBox;
 import com.reclizer.csgobox.v1_21_1.item.ItemCsgoBox;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -121,11 +122,72 @@ public final class BoxItemResolver {
         // (like ModEvents), exposing Registry.holders().
         var registry = serverLevel.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
         registry.holders().forEach(holder -> {
-            Enchantment ench = holder.value();
-            if (ench.canEnchant(stack)) {
+            if (holder.value().canEnchant(stack)) {
                 candidates.add(holder);
             }
         });
+        applyEnchantFromCandidates(stack, enchantSpec, rng, candidates);
+    }
+
+    /**
+     * v2.1.1 RP-01 trade-up output resolution: count ranges and random
+     * enchants roll exactly as at open time, but loot-table placeholders are
+     * not resolvable inside a crafting recipe (assemble() has no ServerLevel)
+     * — they return null so the recipe re-picks from the pool. Enchant rolls
+     * read the enchantment registry through the assemble-time
+     * {@link net.minecraft.core.HolderLookup.Provider} (enchantments are a
+     * dynamic, data-driven registry — never in BuiltInRegistries).
+     */
+    public static ItemStack resolveTradeUpOutput(ItemStack stack, Random rng,
+                                                 net.minecraft.core.HolderLookup.Provider registries) {
+        if (stack == null || stack.isEmpty()) {
+            return stack;
+        }
+        String spec = stack.get(ItemCsgoBox.ITEM_SPEC.get());
+        if (spec == null || spec.isBlank()) {
+            return stack;
+        }
+        try {
+            JsonObject obj = JsonParser.parseString(spec).getAsJsonObject();
+            if (obj.has("l")) {
+                return null;
+            }
+            if (obj.has("c")) {
+                JsonArray range = obj.get("c").getAsJsonArray();
+                int min = range.get(0).getAsInt();
+                int max = range.get(1).getAsInt();
+                int count = min + (max > min ? rng.nextInt(max - min + 1) : 0);
+                stack.setCount(Math.min(count, stack.getMaxStackSize()));
+            }
+            if (obj.has("e")) {
+                applyTradeUpEnchant(stack, obj.get("e"), rng, registries);
+            }
+            stack.remove(ItemCsgoBox.ITEM_SPEC.get());
+            return stack;
+        } catch (Exception e) {
+            CsgoBox.LOGGER.warn("Failed to resolve trade-up spec '{}': {}", spec, e.getMessage());
+            stack.remove(ItemCsgoBox.ITEM_SPEC.get());
+            return stack;
+        }
+    }
+
+    /** Random enchant for the crafting context: same pick logic as
+     *  {@link #applyRandomEnchant} but reading the assemble-time registry
+     *  provider. */
+    private static void applyTradeUpEnchant(ItemStack stack, com.google.gson.JsonElement enchantSpec, Random rng,
+                                            net.minecraft.core.HolderLookup.Provider registries) {
+        List<Holder<Enchantment>> candidates = new ArrayList<>();
+        registries.lookupOrThrow(Registries.ENCHANTMENT).listElements().forEach(holder -> {
+            if (holder.value().canEnchant(stack)) {
+                candidates.add(holder);
+            }
+        });
+        applyEnchantFromCandidates(stack, enchantSpec, rng, candidates);
+    }
+
+    /** Shared pick/range/id logic behind both enchant callers. */
+    private static void applyEnchantFromCandidates(ItemStack stack, com.google.gson.JsonElement enchantSpec,
+                                                   Random rng, List<Holder<Enchantment>> candidates) {
         if (candidates.isEmpty()) {
             return;
         }

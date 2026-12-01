@@ -84,6 +84,47 @@ public final class BoxItemResolver {
         }
     }
 
+    /**
+     * v2.1.1 RP-01 trade-up output resolution: count ranges and random
+     * enchants roll exactly as at open time (the enchant pool reads the
+     * Forge registry — no level needed), but loot-table placeholders are not
+     * resolvable inside a crafting recipe (assemble() has no ServerLevel) —
+     * they return null so the recipe re-picks from the pool.
+     */
+    public static ItemStack resolveTradeUpOutput(ItemStack stack, Random rng) {
+        if (stack == null || stack.isEmpty()) {
+            return stack;
+        }
+        String spec = BoxItemCodec.readItemSpec(stack);
+        if (spec == null || spec.isBlank()) {
+            return stack;
+        }
+        try {
+            JsonObject obj = JsonParser.parseString(spec).getAsJsonObject();
+            if (obj.has("l")) {
+                return null;
+            }
+            if (obj.has("c")) {
+                JsonArray range = obj.get("c").getAsJsonArray();
+                int min = range.get(0).getAsInt();
+                int max = range.get(1).getAsInt();
+                int count = min + (max > min ? rng.nextInt(max - min + 1) : 0);
+                stack.setCount(Math.min(count, stack.getMaxStackSize()));
+            }
+            if (obj.has("e")) {
+                applyRandomEnchant(stack, obj.get("e"), rng);
+            }
+            stack.removeTagKey(ItemCsgoBox.TAG_ITEM_SPEC);
+            stack.removeTagKey(ItemCsgoBox.TAG_LOOT_TABLE);
+            return stack;
+        } catch (Exception e) {
+            CsgoBox.LOGGER.warn("Failed to resolve trade-up spec '{}': {}", spec, e.getMessage());
+            stack.removeTagKey(ItemCsgoBox.TAG_ITEM_SPEC);
+            stack.removeTagKey(ItemCsgoBox.TAG_LOOT_TABLE);
+            return stack;
+        }
+    }
+
     /** Rolls the loot table once. Returns the first stack (or a merged stack
      *  when multiple items drop); an empty draw yields an empty stack. */
     private static ItemStack resolveLootTable(String tableId, ServerLevel level, Random rng) {

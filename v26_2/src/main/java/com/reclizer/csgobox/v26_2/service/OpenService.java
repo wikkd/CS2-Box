@@ -19,6 +19,8 @@ import com.reclizer.csgobox.v26_2.box.BoxRegistry;
 import com.reclizer.csgobox.v26_2.box.GradeGroup;
 import com.reclizer.csgobox.v26_2.event.BoxOpeningEvent;
 import com.reclizer.csgobox.v26_2.event.BoxOpenedEvent;
+import com.reclizer.csgobox.v26_2.event.GradeRolledEvent;
+import com.reclizer.csgobox.v26_2.event.PityTriggerEvent;
 import com.reclizer.csgobox.v26_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.v26_2.item.ItemTerminal;
 import com.reclizer.csgobox.v26_2.item.ModItems;
@@ -230,6 +232,9 @@ public final class OpenService {
                             // re-checks shouldForce(streak) internally — pass the armed value).
                             Math.max(pityStreak, pity.every() - 1));
             if (pityRoll.forced()) {
+                // v2.1.1 RP-05: discrete pity-fired notification (KubeJS hook).
+                NeoForge.EVENT_BUS.post(new PityTriggerEvent(
+                        sp, boxId, pity.targetLevel(), false));
                 ItemStack pityItem = gradeMap.pickRandom(rng, pityRoll.grade());
                 if (pityItem == null) {
                     pityItem = gradeMap.findFallback(pityRoll.grade());
@@ -328,6 +333,11 @@ public final class OpenService {
 
         ItemStack toGive = giveItem.copy();
         toGive.set(ItemCsgoBox.GRADE.get(), finalGrade);
+        // v2.1.1 RP-01: rewards carry their source box (trade-up provenance;
+        // same-box pooling keys off this stamp).
+        toGive.set(ItemCsgoBox.BOX_ID.get(), boxId);
+        // v2.1.1 RP-05: per-roll notification (after pity/fallback arbitration).
+        NeoForge.EVENT_BUS.post(new GradeRolledEvent(sp, boxId, finalGrade, false));
         boolean added = sp.getInventory().add(toGive);
         if (!added && !toGive.isEmpty()) {
             sp.drop(toGive, false);
@@ -540,6 +550,11 @@ public final class OpenService {
             // the first box of the batch (single-open parity).
             final boolean firstOpenForce = pity != null && pity.firstOpen()
                     && !PityTracker.hasRecord(player.getStringUUID(), boxId.toString());
+            if (firstOpenForce) {
+                // v2.1.1 RP-05: bulk first_open is the other discrete trigger.
+                NeoForge.EVENT_BUS.post(new PityTriggerEvent(
+                        player, boxId, pity.targetLevel(), true));
+            }
 
             final Player playerFinal = player;
             try {
@@ -917,6 +932,11 @@ public final class OpenService {
             }
             ItemStack toGive = r.resultItem().copy();
             toGive.set(ItemCsgoBox.GRADE.get(), r.resultGrade());
+            // v2.1.1 RP-01: rewards carry their source box (trade-up provenance).
+            toGive.set(ItemCsgoBox.BOX_ID.get(), snapshot.boxId());
+            // v2.1.1 RP-05: per-roll notification for each bulk item.
+            NeoForge.EVENT_BUS.post(new GradeRolledEvent(
+                    sp, snapshot.boxId(), r.resultGrade(), true));
             if (!sp.getInventory().add(toGive) && !toGive.isEmpty()) {
                 sp.drop(toGive, false);
             }

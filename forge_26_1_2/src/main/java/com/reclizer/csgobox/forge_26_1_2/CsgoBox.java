@@ -153,6 +153,7 @@ public class CsgoBox {
         ItemCsgoBox.registerDataComponents(modEventBus);
         ModItems.register(modEventBus);
         ModItems.registerTab(modEventBus);
+        com.reclizer.csgobox.forge_26_1_2.crafting.ModRecipes.register(modEventBus);
         com.reclizer.csgobox.forge_26_1_2.block.ModBlocks.register(modEventBus);
         ModMenus.register(modEventBus);
         com.reclizer.csgobox.forge_26_1_2.villager.ModVillagers.register(modEventBus);

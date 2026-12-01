@@ -16,6 +16,8 @@ import com.reclizer.csgobox.forge_1_18_2.box.BoxItemResolver;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxRegistry;
 import com.reclizer.csgobox.forge_1_18_2.event.BoxOpeningEvent;
 import com.reclizer.csgobox.forge_1_18_2.event.BoxOpenedEvent;
+import com.reclizer.csgobox.forge_1_18_2.event.GradeRolledEvent;
+import com.reclizer.csgobox.forge_1_18_2.event.PityTriggerEvent;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemTerminal;
 import com.reclizer.csgobox.forge_1_18_2.item.ModItems;
@@ -220,6 +222,9 @@ public final class BoxOpenExecutor {
                             // re-checks shouldForce(streak) internally — pass the armed value).
                             Math.max(pityStreak, pity.every() - 1));
             if (pityRoll.forced()) {
+                // v2.1.1 RP-05: discrete pity-fired notification (KubeJS hook).
+                PityTriggerEvent.BUS.post(new PityTriggerEvent(
+                        player, boxId, pity.targetLevel(), false));
                 ItemStack pityItem = gradeMap.pickRandom(rng, pityRoll.grade());
                 if (pityItem == null) {
                     pityItem = gradeMap.findFallback(pityRoll.grade());
@@ -322,6 +327,13 @@ public final class BoxOpenExecutor {
 
         ItemStack stampedGive = giveItem.copy();
         ItemCsgoBox.setGrade(stampedGive, finalGrade);
+        // v2.1.1 RP-01: rewards carry their source box (trade-up provenance;
+        // same-box pooling keys off this stamp).
+        if (boxId != null) {
+            stampedGive.getOrCreateTag().putString(ItemCsgoBox.TAG_BOX_ID, boxId.toString());
+        }
+        // v2.1.1 RP-05: per-roll notification (after pity/fallback arbitration).
+        GradeRolledEvent.BUS.post(new GradeRolledEvent(player, boxId, finalGrade, false));
 
         if (giveToPlayer) {
             // Inventory.add has consume semantics (vanilla transfers the
@@ -680,6 +692,13 @@ public final class BoxOpenExecutor {
             }
             ItemStack toGive = r.resultItem().copy();
             ItemCsgoBox.setGrade(toGive, r.resultGrade());
+            // v2.1.1 RP-01: rewards carry their source box (trade-up provenance).
+            if (snapshot.boxId() != null) {
+                toGive.getOrCreateTag().putString(ItemCsgoBox.TAG_BOX_ID, snapshot.boxId().toString());
+            }
+            // v2.1.1 RP-05: per-roll notification for each bulk item.
+            GradeRolledEvent.BUS.post(new GradeRolledEvent(
+                    sp, snapshot.boxId(), r.resultGrade(), true));
             if (!sp.getInventory().add(toGive) && !toGive.isEmpty()) {
                 sp.drop(toGive, false);
             }
@@ -901,6 +920,11 @@ public final class BoxOpenExecutor {
         // the first box of the batch (single-open parity).
         final boolean firstOpenForce = pity != null && pity.firstOpen()
                 && !PityTracker.hasRecord(player.getStringUUID(), boxId.toString());
+        if (firstOpenForce) {
+            // v2.1.1 RP-05: bulk first_open is the other discrete trigger.
+            PityTriggerEvent.BUS.post(new PityTriggerEvent(
+                    player, boxId, pity.targetLevel(), true));
+        }
 
         final Player playerFinal = player;
         try {

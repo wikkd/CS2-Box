@@ -213,6 +213,10 @@ public class PacketTerminalBuy {
         toGive.setCount(1);
         PacketCsgoProgress.applyWearDamage(toGive, roundData.offer().wearVal());
         ItemCsgoBox.setGrade(toGive, grade);
+        // v2.1.1 RP-01: bought items carry their source box (trade-up provenance).
+        if (heldBox != null) {
+            toGive.getOrCreateTag().putString(ItemCsgoBox.TAG_BOX_ID, heldBox.toString());
+        }
         boolean added = sp.getInventory().add(toGive);
         if (!added && !toGive.isEmpty()) {
             sp.drop(toGive, false);
