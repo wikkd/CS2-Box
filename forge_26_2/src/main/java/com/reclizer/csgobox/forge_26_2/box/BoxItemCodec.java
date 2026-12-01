@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import com.reclizer.csgobox.box.loader.TextComponentTolerance;
 import com.reclizer.csgobox.forge_26_2.CsgoBox;
 import com.reclizer.csgobox.forge_26_2.item.ItemCsgoBox;
 import net.minecraft.core.Holder;
@@ -380,6 +381,10 @@ public final class BoxItemCodec {
                     continue;
                 }
                 JsonElement value = entry.getValue();
+                // v2.1.1: wrap bare strings in text-component values
+                // (custom_name/item_name/lore) so hand-written configs survive
+                // strict codecs — see common TextComponentTolerance.
+                value = TextComponentTolerance.tolerantValue(key, value);
                 if (value.isJsonNull()) {
                     builder.remove(type);
                     continue;

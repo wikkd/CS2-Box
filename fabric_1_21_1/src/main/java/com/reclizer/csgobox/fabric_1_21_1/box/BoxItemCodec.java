@@ -9,6 +9,7 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import com.reclizer.csgobox.box.loader.TextComponentTolerance;
 import com.reclizer.csgobox.fabric_1_21_1.CsgoBox;
 import com.reclizer.csgobox.fabric_1_21_1.item.ItemCsgoBox;
 import com.tacz.guns.api.TimelessAPI;
@@ -613,6 +614,10 @@ public final class BoxItemCodec {
                     continue;
                 }
                 JsonElement value = entry.getValue();
+                // v2.1.1: wrap bare strings in text-component values
+                // (custom_name/item_name/lore) so hand-written configs survive
+                // strict codecs — see common TextComponentTolerance.
+                value = TextComponentTolerance.tolerantValue(key, value);
                 if (value.isJsonNull()) {
                     builder.remove(type);
                     continue;
@@ -883,6 +888,10 @@ public final class BoxItemCodec {
             }
             if (tag.contains(TACZ_AMMO_ID_TAG, 8)) {
                 String v = tag.getString(TACZ_AMMO_ID_TAG).trim();
+                return v.isEmpty() ? null : v;
+            }
+            if (tag.contains(TACZ_ATTACHMENT_ID_TAG, 8)) {
+                String v = tag.getString(TACZ_ATTACHMENT_ID_TAG).trim();
                 return v.isEmpty() ? null : v;
             }
             // Generic variant marker (any mod; e.g. SlashBlade Resharped

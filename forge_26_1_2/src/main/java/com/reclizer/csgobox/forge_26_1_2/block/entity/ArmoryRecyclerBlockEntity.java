@@ -11,6 +11,8 @@ import com.reclizer.csgobox.forge_26_1_2.menu.ArmoryRecyclerMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -19,6 +21,7 @@ import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
@@ -82,11 +85,36 @@ public class ArmoryRecyclerBlockEntity extends BaseContainerBlockEntity implemen
         return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
-    /** Price-table variant id of the stack (TACZ GunId/AmmoId). This platform
-     *  has no TACZ compat inside the item codec, so stacks price by plain id. */
+    /** Price-table variant id of the stack — the {@code GunId} / {@code AmmoId}
+     *  / {@code AttachmentId} (TACZ) or generic {@code VariantId} marker inside
+     *  the stack's {@code minecraft:custom_data}, or null when absent (the
+     *  stack then prices by plain id). 26.x has no TACZ build, but box JSON
+     *  entries can declare custom_data variants and the load-time price table
+     *  keys them as id#variant — the recycler must match that pricing. */
     private static String variantIdOf(ItemStack stack) {
-        return null;
+        try {
+            if (stack == null || stack.isEmpty()) {
+                return null;
+            }
+            CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+            CompoundTag tag = customData != null ? customData.copyTag() : null;
+            if (tag == null) {
+                return null;
+            }
+            for (String field : VARIANT_FIELDS) {
+                String v = tag.getStringOr(field, "").trim();
+                if (!v.isEmpty()) {
+                    return v;
+                }
+            }
+            return null;
+        } catch (Throwable t) {
+            return null;
+        }
     }
+
+    /** Variant marker priority, mirroring common PriceTable.variantField. */
+    private static final String[] VARIANT_FIELDS = {"GunId", "AmmoId", "AttachmentId", "VariantId"};
 
     public void tick() {
         if (level == null || level.isClientSide()) return;

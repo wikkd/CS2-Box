@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.reclizer.csgobox.box.loader.TextComponentTolerance;
 import com.reclizer.csgobox.forge_1_18_2.CsgoBox;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IGun;
@@ -68,6 +69,7 @@ public final class BoxItemCodec {
     /** Mirrors com.tacz.guns.api.item.nbt.GunItemDataAccessor constants. */
     private static final String TACZ_GUN_ID_TAG = "GunId";
     private static final String TACZ_AMMO_ID_TAG = "AmmoId";
+    private static final String TACZ_ATTACHMENT_ID_TAG = "AttachmentId";
     private static final String TACZ_FIRE_MODE_TAG = "GunFireMode";
     private static final String TACZ_ATTACHMENT_PREFIX = "Attachment";
     private static final String TACZ_EMPTY_GUN_ID = "tacz:empty";
@@ -307,10 +309,41 @@ public final class BoxItemCodec {
                     }
                 }
             }
+            // v2.1.1: wrap bare strings in display.Name/Lore (hover-time JSON
+            // documents in NBT era) — mirrors the component-path tolerance.
+            wrapDisplayTextValues(tag);
             stack.setTag(tag);
         } catch (Exception e) {
             CsgoBox.LOGGER.warn("Failed to parse NBT tag for item {}: {}", obj.get("id"), e.getMessage());
             warnings.add("invalid NBT tag: " + e.getMessage());
+        }
+    }
+
+    /** v2.1.1: wrap bare strings in {@code display.Name} / {@code display.Lore}
+     *  (NBT era stores the JSON document as a plain string, parsed at hover
+     *  time) — same tolerance as the data-component path. */
+    private static void wrapDisplayTextValues(CompoundTag tag) {
+        CompoundTag display = tag.getCompound("display");
+        if (display.isEmpty()) {
+            return;
+        }
+        if (display.contains("Name", 8)) {
+            String wrapped = TextComponentTolerance.tolerantTextString(display.getString("Name"));
+            if (wrapped != null) {
+                display.putString("Name", wrapped);
+            }
+        }
+        if (display.contains("Lore", 9)) {
+            net.minecraft.nbt.ListTag lore = display.getList("Lore", 9);
+            for (int i = 0; i < lore.size(); i++) {
+                net.minecraft.nbt.Tag element = lore.get(i);
+                if (element instanceof net.minecraft.nbt.StringTag stringTag) {
+                    String wrapped = TextComponentTolerance.tolerantTextString(stringTag.getAsString());
+                    if (wrapped != null) {
+                        lore.set(i, net.minecraft.nbt.StringTag.valueOf(wrapped));
+                    }
+                }
+            }
         }
     }
 
@@ -735,10 +768,11 @@ public final class BoxItemCodec {
     }
     /**
      * v2.0.1: price-table variant id of a stack — the legacy NBT {@code GunId}
-     * or {@code AmmoId} (TACZ) that the central price table keys as
-     * {@code id#variant}, or null. Best-effort and TACZ-class-free: reads the
-     * stack's top-level tag; a missing / blank field yields null and the
-     * caller falls back to the plain id, then the grade ladder.
+     * / {@code AmmoId} / {@code AttachmentId} (TACZ) that the central price
+     * table keys as {@code id#variant}, or null. Best-effort and
+     * TACZ-class-free: reads the stack's top-level tag; a missing / blank
+     * field yields null and the caller falls back to the plain id, then the
+     * grade ladder.
      */
     public static String priceVariantId(ItemStack stack) {
         try {
@@ -752,6 +786,10 @@ public final class BoxItemCodec {
             }
             if (tag.contains(TACZ_AMMO_ID_TAG, 8)) {
                 String v = tag.getString(TACZ_AMMO_ID_TAG).trim();
+                return v.isEmpty() ? null : v;
+            }
+            if (tag.contains(TACZ_ATTACHMENT_ID_TAG, 8)) {
+                String v = tag.getString(TACZ_ATTACHMENT_ID_TAG).trim();
                 return v.isEmpty() ? null : v;
             }
             // Generic variant marker (any mod; e.g. SlashBlade Resharped
