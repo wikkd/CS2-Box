@@ -6,7 +6,7 @@
 
 ### 新增（检视/预览）
 
-- **检视页附魔名面板（八平台）**：检视页渲染附魔物品时，工具栏「更多」按钮弹出附魔名卡片——逐行显示每条附魔的完整名称（名称 + 等级，与物品 tooltip 同源 `getFullname`，诅咒附魔保持红色样式），卡片锚定在「更多」按钮上方、与磨损 ⓘ 面板同一卡片视觉语言（1.21.1 线带开合缓动动画，1.20.1/1.18.2/forge 26.x 沿用各自既有的静态面板形态），按钮激活时亮下划线；附魔卡片与磨损卡片互斥（开一张关另一张）；无附魔物品时按钮保持惰性（「更多」此前全线无点击分支，属死钮复活）。附魔读取按时代分线：1.18.2/1.20.1 走 `EnchantmentHelper.getEnchantments`（附魔书的存储附魔同源可见）、1.21.1/fabric/26.x 走 `getEnchantmentsForCrafting` + 静态 `Enchantment.getFullname(Holder, level)`（javap 逐代实证）。
+- **检视页附魔名面板（八平台）**：检视页渲染附魔物品时，工具栏「更多」按钮弹出附魔名卡片——逐行显示每条附魔的完整名称（名称 + 等级，与物品 tooltip 同源 `getFullname`，诅咒附魔保持红色样式），卡片锚定在「更多」按钮上方、与磨损 ⓘ 面板同一卡片视觉语言（1.21.1 线带开合缓动动画，1.20.1/1.18.2/forge 26.x 沿用各自既有的静态面板形态），按钮激活时亮下划线；附魔卡片与磨损卡片互斥（开一张关另一张）；无附魔物品时按钮保持惰性（「更多」此前全线无点击分支，属死钮复活）。附魔读取按时代分线：1.18.2/1.20.1 走 `EnchantmentHelper.getEnchantments`（带附魔书分支，存储附魔同源可见）、1.21.1/fabric/26.x 走 `getEnchantmentsForCrafting` + `DataComponents.STORED_ENCHANTMENTS` 双组件合并（附魔书的附魔存于独立组件，仅读 crafting 源会漏书）+ 静态 `Enchantment.getFullname(Holder, level)`（javap 逐代实证）。
 
 ### 新增（玩法）
 
@@ -18,6 +18,7 @@
 
 - **多钥匙 any-of 客户端门禁七平台补齐（2.1.0 遗留镜像债）**：同步包 `PacketSyncBoxItems` 在七平台补携带 `acceptedKeys` 全列表（wire 上限 `MAX_KEYS+1`），开箱屏门禁/钥匙计数、批量总览计数改按全列表——此前七平台客户端只认主钥匙，只持 any-of 备用钥匙时显示「未找到钥匙」拒绝发包（服务端本会接受）。legacy 批量总览屏顺带补齐盔甲槽位键计数（1.20.1/1.18.2 原本漏扫，双计防护已按段位规避）。
 - **箱子 tooltip 钥匙行（八平台）**：需要钥匙的箱子在 tooltip 新增钥匙行（单钥匙 `Key: %s`、多钥匙 any-of `Key (any of): %s`），中英双语。
+- **组件时代 `BoxItemCodec` 接入 `RegistryOps`（1.21.1 / fabric / 26.x 六平台）**：`decodeComponents`、legacy `tag` 转组件以及 `serializeItemStack`（`/csbox nbt hand` / `nbt look`）在服务端已就绪时改用 `server.registryAccess().createSerializationContext(JsonOps/NbtOps)`（启动前及无头单测回退裸 `JsonOps`/`NbtOps`），修复 `minecraft:enchantments` / `minecraft:stored_enchantments` 等动态注册表组件在箱子 JSON 解析与导出时报 `Can't access registry` 被静默丢弃的问题；`BoxJsonCore` 同步新增 `clearCache()`，六个平台在 `onServerStarting` / `onServerStopping` 清空解析缓存，避免单人切换世界时跨 `RegistryAccess` 复用旧 `Holder` 导致同步崩溃。
 - **裸串文本宽容化（八平台 + NBT 两线）**：`custom_name` / `item_name` / `lore` 的值若是裸字符串（非 JSON 文档形态）自动包层为 `{"text": ...}`——原版 FLAT codec 语义要求文档形态，裸串此前靠解码器宽松碰巧存活；NBT 时代对 `display.Name` / `display.Lore` 字符串做同语义包层。文档形输入逐字节原样放行（common `TextComponentTolerance` 单点判定 + 14 用例）。
 
 ### 修复（经济）

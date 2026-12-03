@@ -1,6 +1,6 @@
 {
  "forge_26_1_2|forge_26_2": {
-  "CsgoBox.java": 308,
+  "CsgoBox.java": 309,
   "advancement/ModLoadedTrigger.java": 2,
   "advancement/OpenedBoxTrigger.java": 2,
   "advancement/TerminalBrokeTrigger.java": 3,
@@ -41,7 +41,7 @@
   "event/TradeUpAttemptEvent.java": 0,
   "gui/ArmoryRecyclerScreen.java": 0,
   "gui/BoxScreenOpener.java": 3,
-  "gui/CsLookItemScreen.java": 908,
+  "gui/CsLookItemScreen.java": 924,
   "gui/CsboxBulkOverviewScreen.java": 1,
   "gui/CsboxBulkResultScreen.java": 527,
   "gui/CsboxProgressScreen.java": 580,
@@ -142,7 +142,7 @@
   "gametest/CsgoBoxGameTests.java": 0,
   "gui/ArmoryRecyclerScreen.java": 0,
   "gui/BoxScreenOpener.java": 3,
-  "gui/CsLookItemScreen.java": 237,
+  "gui/CsLookItemScreen.java": 238,
   "gui/CsboxBulkOverviewScreen.java": 1,
   "gui/CsboxBulkResultScreen.java": 548,
   "gui/CsboxProgressScreen.java": 575,
