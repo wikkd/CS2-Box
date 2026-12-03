@@ -28,6 +28,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import com.reclizer.csgobox.box.BoxGrades;
+import com.reclizer.csgobox.box.BoxOdds;
+import com.reclizer.csgobox.forge_1_18_2.box.BoxDefinition;
+import com.reclizer.csgobox.forge_1_18_2.box.BoxRegistry;
+import com.reclizer.csgobox.forge_1_18_2.box.GradeGroup;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -61,6 +67,11 @@ public class CsLookItemScreen extends Screen {
      *  above the bottom divider. */
     private List<FormattedCharSequence> loreRows;
     private static final int MAX_LORE_ROWS = 6;
+    /** Source box id for grid-inspect entries (null elsewhere); feeds the
+     *  more panel's drop-chance line. */
+    private final ResourceLocation boxId;
+    /** Lazily-built odds line for the more panel (null = no computable chance). */
+    private String oddsText;
     /** Skips the entry finish chime when the screen is reopened by
      *  {@link #openQuietly} right after a first-person inspect finishes. */
     private static boolean quietReopen = false;
@@ -179,11 +190,18 @@ public class CsLookItemScreen extends Screen {
      * {@code previousScreen} on close instead of closing to the world.
      */
     public CsLookItemScreen(ItemStack item, int grade, Screen previousScreen) {
+        this(item, grade, previousScreen, null);
+    }
+
+    /** Grid-inspect entry: carries the source box id so the more panel can
+     *  show the item's exact drop chance from the client-synced registry. */
+    public CsLookItemScreen(ItemStack item, int grade, Screen previousScreen, ResourceLocation boxId) {
         super(new TextComponent("look_item"));
         this.player = Minecraft.getInstance().player;
         this.openItem = item == null ? ItemStack.EMPTY : item.copy();
         this.grade = grade;
         this.previousScreen = previousScreen;
+        this.boxId = boxId;
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         if (!this.openItem.isEmpty() && this.openItem.isDamageableItem() && this.openItem.getDamageValue() > 0) {
             int maxDamage = this.openItem.getMaxDamage();
@@ -526,6 +544,9 @@ public class CsLookItemScreen extends Screen {
         if (this.enchantRows == null) {
             this.enchantRows = collectEnchantRows();
         }
+        if (this.oddsText == null) {
+            this.oddsText = oddsLine();
+        }
         float scale = 0.7F;
         int rowH = 13;
         int padX = 8;
@@ -535,7 +556,7 @@ public class CsLookItemScreen extends Screen {
             maxRowW = Math.max(maxRowW, (int) (this.font.width(row) * scale));
         }
         int cardW = maxRowW + padX * 2;
-        int cardH = this.enchantRows.size() * rowH + padY * 2;
+        int cardH = (this.enchantRows.size() + (this.oddsText != null ? 1 : 0)) * rowH + padY * 2;
         int moreSlot = showsShipment() ? 3 : 2;
         int anchorX = toolbarButtonX(moreSlot) + toolbarButtonSize() / 2;
         int cardX = anchorX - cardW / 2;
@@ -548,6 +569,10 @@ public class CsLookItemScreen extends Screen {
             RenderFontTool.drawString(pose, this.font, row,
                     cardX + padX, textY, 0, 0, scale, 0xFFD8D8D8);
             textY += rowH;
+        }
+        if (this.oddsText != null) {
+            RenderFontTool.drawString(pose, this.font, new TextComponent(this.oddsText).getVisualOrderText(),
+                    cardX + padX, textY, 0, 0, scale, 0xFF9A9A9A);
         }
     }
 
@@ -608,6 +633,48 @@ public class CsLookItemScreen extends Screen {
                     (alpha << 24) | 0xB0B0B0);
             y += rowH;
         }
+    }
+
+    /** Odds line for the more panel ("Odds: 5.0%"), or null when the source
+     *  box is unknown, hides odds, or cannot roll this item. */
+    private String oddsLine() {
+        if (this.boxId == null || this.grade < 1) {
+            return null;
+        }
+        BoxDefinition def = BoxRegistry.get(this.boxId);
+        if (def == null || def.hideOdds()) {
+            return null;
+        }
+        List<GradeGroup> groups = def.grades();
+        GradeGroup group = null;
+        for (int gi = 0; gi < groups.size(); gi++) {
+            if (BoxGrades.levelAt(groups.size(), gi) == this.grade) {
+                group = groups.get(gi);
+                break;
+            }
+        }
+        if (group == null) {
+            return null;
+        }
+        double gradeChance = BoxOdds.gradeChance(def.getWeightArray(), this.grade);
+        int itemIdx = group.items().indexOf(this.openItem);
+        double chance = itemIdx >= 0
+                ? BoxOdds.itemChance(gradeChance, group.itemWeightAt(itemIdx),
+                        group.items().size(), group.positiveItemWeightSum())
+                : BoxOdds.itemChance(gradeChance, group.items().size());
+        if (chance <= 0) {
+            return null;
+        }
+        return I18n.get("gui.csgobox.csgo_box.odds_line", BoxOdds.percent(chance));
+    }
+
+    /** True when the more button has something to show: enchantments or a
+     *  computable drop chance (grid-inspect entries carry the source box). */
+    private boolean hasMoreDetails() {
+        if (this.enchantRows == null) {
+            this.enchantRows = collectEnchantRows();
+        }
+        return !this.enchantRows.isEmpty() || oddsLine() != null;
     }
 
     private List<FormattedCharSequence> collectEnchantRows() {
@@ -762,7 +829,7 @@ public class CsLookItemScreen extends Screen {
         int moreX = toolbarButtonX(moreSlot);
         int moreY = toolbarButtonY() + toolbarEnterRise(moreSlot);
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, moreX, moreY, infoSize, infoSize)) {
-            if (this.hasEnchantments()) {
+            if (this.hasMoreDetails()) {
                 this.showEnchantPanel = !this.showEnchantPanel;
                 if (this.showEnchantPanel) {
                     this.showInfoPanel = false;

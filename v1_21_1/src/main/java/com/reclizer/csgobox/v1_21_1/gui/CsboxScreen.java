@@ -1,12 +1,7 @@
 package com.reclizer.csgobox.v1_21_1.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.reclizer.csgobox.box.BoxGrades;
-import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.v1_21_1.CsgoBox;
-import com.reclizer.csgobox.v1_21_1.box.BoxDefinition;
-import com.reclizer.csgobox.v1_21_1.box.BoxRegistry;
-import com.reclizer.csgobox.v1_21_1.box.GradeGroup;
 import com.reclizer.csgobox.v1_21_1.item.ItemCsgoBox;
 import com.reclizer.csgobox.v1_21_1.sounds.ModSounds;
 import com.reclizer.csgobox.v1_21_1.packet.PacketCsgoProgress;
@@ -274,7 +269,6 @@ public class CsboxScreen extends Screen {
         this.renderBg(guiGraphics, partialTicks, mouseX, mouseY);
         this.renderLabels(guiGraphics, mouseX, mouseY, partialTicks);
         this.inspectMenu.render(guiGraphics, mouseX, mouseY);
-        this.renderOddsTooltip(guiGraphics, mouseX, mouseY);
         if (this.hint != null) {
             float scale = 0.9F;
             float w = this.font.width(this.hint) * scale;
@@ -431,83 +425,6 @@ public class CsboxScreen extends Screen {
         int frameW = this.width * 8 / 100;
         int frameH = this.height * 11 / 100;
         AnimRenderOps.fill(guiGraphics, x + 1, y + 1, x + frameW - 1, y + frameH - 3, 0x2EFFFFFF);
-    }
-
-    /** CS2-style hover card: item name, tier (tier colour) and — unless the
-     *  box hides odds or the client registry has not synced yet — the exact
-     *  per-item drop chance from the same {@link BoxOdds} source the JEI
-     *  category and the server roll share. */
-    private void renderOddsTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if (this.hoverCell < 0 || this.hoverCell >= itemsList.size()) return;
-        ItemStack item = itemsList.get(this.hoverCell);
-        int grade = gradeList.get(this.hoverCell);
-
-        BoxDefinition def = this.expectedBoxId.isPresent()
-                ? BoxRegistry.get(this.expectedBoxId.get()) : null;
-        GradeGroup group = null;
-        if (def != null) {
-            List<GradeGroup> groups = def.grades();
-            for (int gi = 0; gi < groups.size(); gi++) {
-                if (BoxGrades.levelAt(groups.size(), gi) == grade) {
-                    group = groups.get(gi);
-                    break;
-                }
-            }
-        }
-
-        Component nameText = item.getItem().getName(item);
-        Component gradeText = def != null && def.tierDisplayName(grade) != null
-                ? Component.literal(def.tierDisplayName(grade))
-                : (grade >= 1 && grade <= 5
-                        ? Component.translatable("gui.csgobox.csgo_box.grade" + grade)
-                        : Component.translatable("gui.csgobox.csgo_box.grade_n", grade));
-        int gradeColor = group != null ? group.color() : ColorTools.colorItems(grade);
-
-        // Odds line only when the config exposes them and the roll can
-        // actually produce this grade (weight × intra-grade weight).
-        String oddsText = null;
-        if (def != null && !def.hideOdds() && group != null) {
-            double gradeChance = BoxOdds.gradeChance(def.getWeightArray(), grade);
-            int itemIdx = group.items().indexOf(item);
-            double chance = itemIdx >= 0
-                    ? BoxOdds.itemChance(gradeChance, group.itemWeightAt(itemIdx),
-                            group.items().size(), group.positiveItemWeightSum())
-                    : BoxOdds.itemChance(gradeChance, group.items().size());
-            if (chance > 0) {
-                oddsText = I18n.get("gui.csgobox.csgo_box.odds_line", BoxOdds.percent(chance));
-            }
-        }
-
-        float scale = 0.7F;
-        int rowH = 12;
-        int padX = 8;
-        int padY = 5;
-        int rows = oddsText != null ? 3 : 2;
-        int cardW = Math.max(
-                (int) (this.font.width(nameText.getVisualOrderText()) * scale),
-                Math.max(
-                        (int) (this.font.width(gradeText.getVisualOrderText()) * scale),
-                        oddsText != null ? (int) (this.font.width(oddsText) * scale) : 0)) + padX * 2;
-        int cardH = rows * rowH + padY * 2;
-        int cardX = mouseX + 12;
-        if (cardX + cardW > this.width - 2) {
-            cardX = mouseX - cardW - 8;
-        }
-        cardX = Math.max(2, cardX);
-        int cardY = mouseY - cardH - 6;
-        cardY = Math.max(2, Math.min(cardY, this.height - cardH - 2));
-        AnimRenderOps.fill(guiGraphics, cardX, cardY, cardX + cardW, cardY + cardH, 0xE0101014);
-        int textY = cardY + padY;
-        RenderFontTool.drawString(guiGraphics, this.font, nameText.getVisualOrderText(),
-                cardX + padX, textY, 0, 0, scale, 0xFFFFFFFF);
-        textY += rowH;
-        RenderFontTool.drawString(guiGraphics, this.font, gradeText.getVisualOrderText(),
-                cardX + padX, textY, 0, 0, scale, 0xFF000000 | (gradeColor & 0xFFFFFF));
-        if (oddsText != null) {
-            textY += rowH;
-            RenderFontTool.drawString(guiGraphics, this.font, Component.literal(oddsText).getVisualOrderText(),
-                    cardX + padX, textY, 0, 0, scale, 0xFF9A9A9A);
-        }
     }
 
     private void drawButton(GuiGraphics guiGraphics, int x, int y, int w, int h,
@@ -826,7 +743,7 @@ public class CsboxScreen extends Screen {
             return;
         }
         Minecraft.getInstance().setScreen(
-                new CsLookItemScreen(rightClickedItem, rightClickedGrade, this));
+                new CsLookItemScreen(rightClickedItem, rightClickedGrade, this, expectedBoxId.orElse(null)));
     }
 
     @Override
