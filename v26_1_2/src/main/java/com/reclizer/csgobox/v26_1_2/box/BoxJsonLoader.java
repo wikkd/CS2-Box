@@ -171,6 +171,10 @@ public final class BoxJsonLoader {
         CORE.loadAll();
     }
 
+    public static void clearCache() {
+        CORE.clearCache();
+    }
+
     public static void reloadPreserving() {
         CORE.reloadPreserving();
     }

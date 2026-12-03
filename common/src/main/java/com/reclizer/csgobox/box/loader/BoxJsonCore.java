@@ -292,6 +292,13 @@ public final class BoxJsonCore<T, D> {
         loadAllInto(era.boxesDir());
     }
 
+    /** Drops the per-file parse cache. Called across server lifecycles so
+     *  registry-backed data components (dynamic-registry enchantments on
+     *  1.21.1+) never reuse Holders bound to a previous world's RegistryAccess. */
+    public void clearCache() {
+        parseCache.clear();
+    }
+
     private void loadAllInto(Path boxesDir) {
         if (!Files.exists(boxesDir)) {
             try {

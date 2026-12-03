@@ -308,6 +308,7 @@ public class CsgoBox {
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
+        BoxJsonLoader.clearCache();
         if (CONFIG.loadDefaultBoxes()) {
             BoxJsonLoader.loadAll();
         }
@@ -319,6 +320,7 @@ public class CsgoBox {
     public void onServerStopping(ServerStoppingEvent event) {
         com.reclizer.csgobox.v1_21_1.terminal.TerminalSessionManager.saveNow();
         com.reclizer.csgobox.v1_21_1.terminal.TerminalSessionManager.unbindServer();
+        BoxJsonLoader.clearCache();
         com.reclizer.csgobox.logic.BoxConstraintTracker.reset();
         com.reclizer.csgobox.logic.PityTracker.reset();
         com.reclizer.csgobox.terminal.TerminalStockManager.reset();

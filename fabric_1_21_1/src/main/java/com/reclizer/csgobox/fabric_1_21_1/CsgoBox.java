@@ -166,6 +166,7 @@ public class CsgoBox implements ModInitializer {
     }
 
     private static void onServerStarting(MinecraftServer server) {
+        BoxJsonLoader.clearCache();
         if (CONFIG.loadDefaultBoxes()) {
             BoxJsonLoader.loadAll();
         }
@@ -176,6 +177,7 @@ public class CsgoBox implements ModInitializer {
     private static void onServerStopping() {
         com.reclizer.csgobox.fabric_1_21_1.terminal.TerminalSessionManager.saveNow();
         com.reclizer.csgobox.fabric_1_21_1.terminal.TerminalSessionManager.unbindServer();
+        BoxJsonLoader.clearCache();
         com.reclizer.csgobox.logic.BoxConstraintTracker.reset();
         com.reclizer.csgobox.logic.PityTracker.reset();
         com.reclizer.csgobox.terminal.TerminalStockManager.reset();

@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
 import com.reclizer.csgobox.box.loader.TextComponentTolerance;
 import com.reclizer.csgobox.fabric_1_21_1.CsgoBox;
@@ -499,7 +500,7 @@ public final class BoxItemCodec {
             stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         } else {
             DataResult<DataComponentPatch> result =
-                    DataComponentPatch.CODEC.parse(NbtOps.INSTANCE, tag);
+                    DataComponentPatch.CODEC.parse(nbtOps(), tag);
             result.resultOrPartial(err -> warnings.add(
                     "NBT 'tag' components parse failed: " + err))
                     .filter(p -> !p.isEmpty())
@@ -596,9 +597,31 @@ public final class BoxItemCodec {
      * {@code null} value means "remove this component" (the JSON form
      * {@code DataComponentPatch} itself encodes removals as).
      */
+    /** JSON serialization ops carrying the running server's dynamic registries
+     *  (required by data-driven codecs such as {@code minecraft:enchantments}
+     *  and {@code minecraft:stored_enchantments}); falls back to bare
+     *  {@link JsonOps#INSTANCE} before a server starts (e.g. commonSetup or
+     *  headless unit tests). */
+    private static DynamicOps<JsonElement> jsonOps() {
+        var server = CsgoBox.currentServer();
+        return server != null
+                ? server.registryAccess().createSerializationContext(JsonOps.INSTANCE)
+                : JsonOps.INSTANCE;
+    }
+
+    /** NBT serialization ops carrying the running server's dynamic registries,
+     *  mirroring {@link #jsonOps()}. */
+    private static DynamicOps<Tag> nbtOps() {
+        var server = CsgoBox.currentServer();
+        return server != null
+                ? server.registryAccess().createSerializationContext(NbtOps.INSTANCE)
+                : NbtOps.INSTANCE;
+    }
+
     static DecodeResult decodeComponents(JsonObject componentsJson) {
         DataComponentPatch.Builder builder = DataComponentPatch.builder();
         List<String> errors = new ArrayList<>();
+        DynamicOps<JsonElement> ops = jsonOps();
         for (Map.Entry<String, JsonElement> entry : componentsJson.entrySet()) {
             String key = entry.getKey();
             try {
@@ -622,7 +645,7 @@ public final class BoxItemCodec {
                     builder.remove(type);
                     continue;
                 }
-                DataResult<?> result = codec.parse(JsonOps.INSTANCE, value);
+                DataResult<?> result = codec.parse(ops, value);
                 result.resultOrPartial(err -> errors.add("components." + key + ": " + err))
                         .ifPresent(v -> setComponent(builder, type, v));
             } catch (Exception e) {
@@ -916,7 +939,7 @@ public final class BoxItemCodec {
         DataComponentPatch patch = stack.getComponentsPatch();
         if (!patch.isEmpty()) {
             try {
-                var result = DataComponentPatch.CODEC.encodeStart(JsonOps.INSTANCE, patch);
+                var result = DataComponentPatch.CODEC.encodeStart(jsonOps(), patch);
                 result.resultOrPartial(err -> CsgoBox.LOGGER.warn(
                                 "Partial components serialization for item {}: {}", itemId, err))
                         .ifPresent(elem -> obj.add("components", elem));
