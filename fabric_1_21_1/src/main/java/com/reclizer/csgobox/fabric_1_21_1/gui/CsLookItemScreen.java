@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
@@ -563,20 +564,35 @@ public class CsLookItemScreen extends Screen {
     }
 
     /** Enchant name rows for the inspected item, one per enchantment in
-     *  component order (the order the item tooltip shows them). */
+     *  component order (the order the item tooltip shows them): the item's
+     *  own enchantments first, then an enchanted book's stored ones - books
+     *  keep their enchantments in a separate component the crafting getter
+     *  never reads. */
     private List<FormattedCharSequence> collectEnchantRows() {
         List<FormattedCharSequence> rows = new ArrayList<>();
-        ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(openItem);
-        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
-            rows.add(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText());
-        }
+        appendEnchantRows(rows, EnchantmentHelper.getEnchantmentsForCrafting(openItem));
+        appendEnchantRows(rows,
+                openItem.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
         return rows;
     }
 
+    private static void appendEnchantRows(List<FormattedCharSequence> rows, ItemEnchantments enchants) {
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
+            rows.add(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText());
+        }
+    }
+
     /** True when the inspected item carries at least one enchantment; the
-     *  more button only opens the panel then. */
+     *  more button only opens the panel then (enchanted books count - their
+     *  stored enchantments live in a separate component). */
     private boolean hasEnchantments() {
-        return !openItem.isEmpty() && !EnchantmentHelper.getEnchantmentsForCrafting(openItem).isEmpty();
+        if (openItem.isEmpty()) {
+            return false;
+        }
+        if (!EnchantmentHelper.getEnchantmentsForCrafting(openItem).isEmpty()) {
+            return true;
+        }
+        return !openItem.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
     }
 
 
