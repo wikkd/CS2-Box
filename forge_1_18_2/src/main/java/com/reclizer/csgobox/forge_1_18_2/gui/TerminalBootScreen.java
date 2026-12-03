@@ -179,8 +179,21 @@ public class TerminalBootScreen extends Screen {
             AnimRenderOps.fillGradientOp(pose, 0, 0, this.width, this.height, fill, fill);
         }
         GuiRegion.Region listArea = GuiRegion.list(this.width, this.height);
-        AnimRenderOps.fill(pose, listArea.x(), listArea.y(), listArea.right(), listArea.y() + 1,
-                OverlayColor.divider());
+                // List divider drawn in two segments around the centred CS2 caption
+        // ("open and receive one of the following"); renderLabels draws the
+        // text itself. Falls back to no gap when the caption overflows.
+        int lineY = listArea.y();
+        float capW = this.font.width(new TranslatableComponent(
+                "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F;
+        float capX = (this.width - capW) / 2.0F;
+        int leftEnd = Math.max(listArea.x(), (int) (capX - 10));
+        int rightStart = Math.min(listArea.right(), (int) (capX + capW + 10));
+        if (leftEnd > listArea.x()) {
+            AnimRenderOps.fill(pose, listArea.x(), lineY, leftEnd, lineY + 1, OverlayColor.divider());
+        }
+        if (rightStart < listArea.right()) {
+            AnimRenderOps.fill(pose, rightStart, lineY, listArea.right(), lineY + 1, OverlayColor.divider());
+        }
         GuiRegion.Region footer = GuiRegion.fullWidthRow(this.width, this.height, 92, 1);
         AnimRenderOps.fill(pose, footer.x(), footer.y(), footer.right(), footer.bottom(),
                 OverlayColor.divider());
@@ -301,7 +314,9 @@ public class TerminalBootScreen extends Screen {
                 boxNameMaxWidth, titleColor);
 
         renderText(pose, new TranslatableComponent("gui.csgobox.csgo_box.label_items").withStyle(style).getVisualOrderText(),
-                this.width * 3F / 100F, this.height * 50.3F / 100F, 0.8F);
+                (this.width - this.font.width(new TranslatableComponent(
+                        "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F) / 2.0F,
+                this.height * 50.3F / 100F, 0.8F);
 
         renderText(pose, new TranslatableComponent("gui.csgobox.terminal.boot_title").withStyle(style).getVisualOrderText(),
                 middleOf(I18n.get("gui.csgobox.terminal.boot_title"), 2),

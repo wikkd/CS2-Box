@@ -30,6 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -62,6 +63,11 @@ public class CsLookItemScreen extends Screen {
     /** Enchant name rows (tooltip styling: curses render red), built once —
      *  the inspected item never changes while the screen is open. */
     private List<FormattedCharSequence> enchantRows;
+    /** Item lore rows (tooltip styling), built once. CS2 shows flavour text
+     *  under the model; we render up to {@link #MAX_LORE_ROWS} lines centred
+     *  above the bottom divider. */
+    private List<FormattedCharSequence> loreRows;
+    private static final int MAX_LORE_ROWS = 6;
     /** Skips the entry finish chime when the screen is reopened by
      *  {@link #openQuietly} right after a first-person inspect finishes. */
     private static boolean quietReopen = false;
@@ -369,6 +375,8 @@ public class CsLookItemScreen extends Screen {
             }
         }
 
+        renderLore(guiGraphics);
+
         int btnX = backButtonX();
         int btnY = backButtonY();
         int btnW = backButtonWidth();
@@ -597,6 +605,48 @@ public class CsLookItemScreen extends Screen {
     private static void appendEnchantRows(List<FormattedCharSequence> rows, ItemEnchantments enchants) {
         for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
             rows.add(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText());
+        }
+    }
+
+    /** Lore rows in the tooltip's own styling (vanilla gray), capped at
+     *  {@link #MAX_LORE_ROWS} so huge lore blocks cannot swamp the model. */
+    private List<FormattedCharSequence> collectLoreRows() {
+        ItemLore lore = openItem.get(DataComponents.LORE);
+        if (lore == null || lore.styledLines().isEmpty()) {
+            return List.of();
+        }
+        List<FormattedCharSequence> rows = new ArrayList<>();
+        for (Component line : lore.styledLines()) {
+            if (rows.size() >= MAX_LORE_ROWS) {
+                break;
+            }
+            rows.add(line.getVisualOrderText());
+        }
+        return rows;
+    }
+
+    /** CS2-style flavour text block: lore lines centred just above the
+     *  bottom divider (drawn before the panels, so an open wear/enchant
+     *  card covers it the same way it covers the model). Rows keep their
+     *  tooltip styling — drawn via the styled drawString like the enchant
+     *  card, no flattening. */
+    private void renderLore(GuiGraphics guiGraphics) {
+        if (openItem.isEmpty()) return;
+        if (this.loreRows == null) {
+            this.loreRows = collectLoreRows();
+        }
+        if (this.loreRows.isEmpty()) return;
+        int alpha = (int) (0xFF * enterE()) & 0xFF;
+        float scale = 0.8F;
+        int rowH = 12;
+        int dividerY = this.height - 18 - toolbarButtonSize();
+        int y = dividerY - 8 - this.loreRows.size() * rowH;
+        for (FormattedCharSequence row : this.loreRows) {
+            float rowW = this.font.width(row) * scale;
+            RenderFontTool.drawString(guiGraphics, this.font, row,
+                    (this.width - rowW) / 2.0F, y, 0, 0, scale,
+                    (alpha << 24) | 0xB0B0B0);
+            y += rowH;
         }
     }
 

@@ -25,6 +25,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -53,6 +56,11 @@ public class CsLookItemScreen extends Screen {
     /** Enchant name rows (tooltip styling: curses render red), built once —
      *  the inspected item never changes while the screen is open. */
     private List<FormattedCharSequence> enchantRows;
+    /** Item lore rows (tooltip styling), built once. CS2 shows flavour text
+     *  under the model; we render up to {@link #MAX_LORE_ROWS} lines centred
+     *  above the bottom divider. */
+    private List<FormattedCharSequence> loreRows;
+    private static final int MAX_LORE_ROWS = 6;
     /** Skips the entry finish chime when the screen is reopened by
      *  {@link #openQuietly} right after a first-person inspect finishes. */
     private static boolean quietReopen = false;
@@ -360,6 +368,7 @@ public class CsLookItemScreen extends Screen {
         boolean hoverButton = ButtonPalette.isInside(mouseX, mouseY, btnX, btnY, btnW, btnH);
         ButtonPalette.drawButton(pose, ButtonPalette.DANGER, btnX, btnY, btnW, btnH, hoverButton);
 
+        renderLore(pose);
         renderInfoPanel(pose);
         renderEnchantPanel(pose);
         renderToolbar(pose, mouseX, mouseY);
@@ -544,6 +553,63 @@ public class CsLookItemScreen extends Screen {
 
     /** Enchant name rows for the inspected item, one per enchantment in
      *  component order (the order the item tooltip shows them). */
+    /** Lore rows from the item's NBT display.Lore (JSON components), capped
+     *  at {@link #MAX_LORE_ROWS}; unparseable raw strings render literally. */
+    private List<FormattedCharSequence> collectLoreRows() {
+        List<FormattedCharSequence> rows = new ArrayList<>();
+        if (openItem.isEmpty() || !openItem.hasTag()) {
+            return rows;
+        }
+        CompoundTag tag = openItem.getTag();
+        if (tag == null || !tag.contains("display", Tag.TAG_COMPOUND)) {
+            return rows;
+        }
+        CompoundTag display = tag.getCompound("display");
+        if (!display.contains("Lore", Tag.TAG_LIST)) {
+            return rows;
+        }
+        ListTag lore = display.getList("Lore", Tag.TAG_STRING);
+        for (int i = 0; i < lore.size() && rows.size() < MAX_LORE_ROWS; i++) {
+            String raw = lore.getString(i);
+            Component line;
+            try {
+                line = Component.Serializer.fromJson(raw);
+            } catch (Exception e) {
+                line = null;
+            }
+            if (line == null) {
+                line = new TextComponent(raw);
+            }
+            rows.add(line.getVisualOrderText());
+        }
+        return rows;
+    }
+
+    /** CS2-style flavour text block: lore lines centred just above the
+     *  bottom divider (drawn before the panels, so an open wear/enchant
+     *  card covers it the same way it covers the model). Rows keep their
+     *  tooltip styling — drawn via the styled drawString like the enchant
+     *  card, no flattening. */
+    private void renderLore(PoseStack pose) {
+        if (openItem.isEmpty()) return;
+        if (this.loreRows == null) {
+            this.loreRows = collectLoreRows();
+        }
+        if (this.loreRows.isEmpty()) return;
+        int alpha = (int) (0xFF * enterE()) & 0xFF;
+        float scale = 0.8F;
+        int rowH = 12;
+        int dividerY = this.height - 18 - toolbarButtonSize();
+        int y = dividerY - 8 - this.loreRows.size() * rowH;
+        for (FormattedCharSequence row : this.loreRows) {
+            float rowW = this.font.width(row) * scale;
+            RenderFontTool.drawString(pose, this.font, row,
+                    (this.width - rowW) / 2.0F, y, 0, 0, scale,
+                    (alpha << 24) | 0xB0B0B0);
+            y += rowH;
+        }
+    }
+
     private List<FormattedCharSequence> collectEnchantRows() {
         List<FormattedCharSequence> rows = new ArrayList<>();
         for (Map.Entry<Enchantment, Integer> entry : EnchantmentHelper.getEnchantments(openItem).entrySet()) {

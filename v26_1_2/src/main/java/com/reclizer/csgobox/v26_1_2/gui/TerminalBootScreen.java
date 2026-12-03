@@ -179,8 +179,20 @@ public class TerminalBootScreen extends Screen {
             AnimRenderOps.fillGradient(gg, 0, 0, this.width, this.height, fill, fill);
         }
         GuiRegion.Region listArea = GuiRegion.list(this.width, this.height);
-        AnimRenderOps.fill(gg, listArea.x(), listArea.y(), listArea.right(), listArea.y() + 1,
-                OverlayColor.divider());
+        // List divider split around the centred items caption (drawn in the
+        // label pass) — same CS2 divider language as CsboxScreen.
+        int lineY = listArea.y();
+        float capW = this.font.width(Component.translatable(
+                "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F;
+        float capX = (this.width - capW) / 2.0F;
+        int leftEnd = Math.max(listArea.x(), (int) (capX - 10));
+        int rightStart = Math.min(listArea.right(), (int) (capX + capW + 10));
+        if (leftEnd > listArea.x()) {
+            AnimRenderOps.fill(gg, listArea.x(), lineY, leftEnd, lineY + 1, OverlayColor.divider());
+        }
+        if (rightStart < listArea.right()) {
+            AnimRenderOps.fill(gg, rightStart, lineY, listArea.right(), lineY + 1, OverlayColor.divider());
+        }
         GuiRegion.Region footer = GuiRegion.fullWidthRow(this.width, this.height, 92, 1);
         AnimRenderOps.fill(gg, footer.x(), footer.y(), footer.right(), footer.bottom(),
                 OverlayColor.divider());
@@ -301,7 +313,9 @@ public class TerminalBootScreen extends Screen {
                 boxNameMaxWidth, titleColor);
 
         renderText(gg, Component.translatable("gui.csgobox.csgo_box.label_items").withStyle(style).getVisualOrderText(),
-                this.width * 3F / 100F, this.height * 50.3F / 100F, 0.8F);
+                (this.width - this.font.width(Component.translatable(
+                        "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F) / 2.0F,
+                this.height * 50.3F / 100F, 0.8F);
 
         renderText(gg, Component.translatable("gui.csgobox.terminal.boot_title").withStyle(style).getVisualOrderText(),
                 middleOf(I18n.get("gui.csgobox.terminal.boot_title"), 2),

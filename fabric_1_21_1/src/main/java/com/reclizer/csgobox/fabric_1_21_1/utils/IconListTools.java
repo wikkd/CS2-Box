@@ -63,7 +63,9 @@ public final class IconListTools {
     private static void renderRarity(GuiGraphics guiGraphics, int pX0, int pY0, int toX, int toY, int color, int alpha) {
         AnimRenderOps.fillGradient(guiGraphics, pX0, pY0, toX, toY,
                 ColorTools.withAlpha(0xFF696969, alpha), ColorTools.withAlpha(0xFFD3D3D3, alpha));
-        AnimRenderOps.fill(guiGraphics, pX0, pY0, pX0 + 2, toY, ColorTools.withAlpha(color, alpha));
+        // CS2-style rarity bar: a 3px strip along the cell's bottom edge
+        // (drawn inside the frame so item names sitting below stay clear).
+        AnimRenderOps.fill(guiGraphics, pX0, toY - 3, toX, toY, ColorTools.withAlpha(color, alpha));
     }
 
     /** {@code alpha} (0..255) fades the whole frame (gradient, rarity bar,
@@ -82,7 +84,7 @@ public final class IconListTools {
         if (grade == 5) {
             AnimRenderOps.fillGradient(guiGraphics, pX, pY, toX, toY,
                     ColorTools.withAlpha(0xFF533c00, alpha), ColorTools.withAlpha(0xFFb69008, alpha));
-            AnimRenderOps.fill(guiGraphics, pX, pY, pX + 2, toY, ColorTools.withAlpha(color, alpha));
+            AnimRenderOps.fill(guiGraphics, pX, toY - 3, toX, toY, ColorTools.withAlpha(color, alpha));
             blitGoldItemAspect(guiGraphics, pX + 2, pY + 2,
                     frameWidth - 4, frameHeight - 4, alpha);
         } else {

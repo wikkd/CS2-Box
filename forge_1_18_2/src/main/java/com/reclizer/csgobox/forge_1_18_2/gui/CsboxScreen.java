@@ -1,6 +1,13 @@
 package com.reclizer.csgobox.forge_1_18_2.gui;
 
+import com.reclizer.csgobox.box.BoxGrades;
+import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.forge_1_18_2.CsgoBox;
+import com.reclizer.csgobox.forge_1_18_2.box.BoxDefinition;
+import com.reclizer.csgobox.utils.ColorTools;
+import com.reclizer.csgobox.forge_1_18_2.box.BoxRegistry;
+import com.reclizer.csgobox.forge_1_18_2.box.GradeGroup;
+import com.reclizer.csgobox.forge_1_18_2.sounds.ModSounds;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.util.FormattedCharSequence;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemCsgoBox;
@@ -49,6 +56,14 @@ public class CsboxScreen extends Screen {
     /** Item + grade remembered when the menu opens (target of the inspect). */
     private ItemStack rightClickedItem = ItemStack.EMPTY;
     private int rightClickedGrade = 0;
+
+    /** Grid cell index under the mouse (-1 = none): drives the CS2-style
+     *  hover highlight and the odds tooltip. Only valid while no page-turn
+     *  animation is running and the context menu is closed. */
+    private int hoverCell = -1;
+    /** Last cell the hover tick sound fired for — the sound plays on cell
+     *  CHANGE, not on every frame the pointer rests inside a cell. */
+    private int hoverSoundCell = -1;
 
     private Map<ItemStack, Integer> itemGroup;
 
@@ -228,9 +243,11 @@ public class CsboxScreen extends Screen {
     @Override
     public void render(PoseStack pose, int mouseX, int mouseY, float partialTicks) {
         super.render(pose, mouseX, mouseY, partialTicks);
+        this.updateHover(mouseX, mouseY);
         this.renderBg(pose, partialTicks, mouseX, mouseY);
         this.renderLabels(pose, mouseX, mouseY);
         this.inspectMenu.render(pose, mouseX, mouseY);
+        this.renderOddsTooltip(pose, mouseX, mouseY);
     }
 
     protected void renderBg(PoseStack pose, float partialTicks, int gx, int gy) {
@@ -239,7 +256,20 @@ public class CsboxScreen extends Screen {
             AnimRenderOps.fillGradientOp(pose, 0, 0, this.width, this.height, fill, fill);
         }
         GuiRegion.Region listArea = GuiRegion.list(this.width, this.height);
-        AnimRenderOps.fill(pose, listArea.x(), listArea.y(), listArea.right(), listArea.y() + 1, OverlayColor.divider());
+                // List divider drawn in two segments around the centred CS2 caption
+        // ("open and receive one of the following"); renderLabels draws the
+        // text itself. Falls back to no gap when the caption overflows.
+        int lineY = listArea.y();
+        float capW = listCaptionWidth();
+        float capX = (this.width - capW) / 2.0F;
+        int leftEnd = Math.max(listArea.x(), (int) (capX - 10));
+        int rightStart = Math.min(listArea.right(), (int) (capX + capW + 10));
+        if (leftEnd > listArea.x()) {
+            AnimRenderOps.fill(pose, listArea.x(), lineY, leftEnd, lineY + 1, OverlayColor.divider());
+        }
+        if (rightStart < listArea.right()) {
+            AnimRenderOps.fill(pose, rightStart, lineY, listArea.right(), lineY + 1, OverlayColor.divider());
+        }
         GuiRegion.Region footer = GuiRegion.fullWidthRow(this.width, this.height, 92, 1);
         AnimRenderOps.fill(pose, footer.x(), footer.y(), footer.right(), footer.bottom(), OverlayColor.divider());
 
@@ -278,6 +308,14 @@ public class CsboxScreen extends Screen {
             }
         }
 
+        // CS2-style hover highlight over the cell background. Item sprites
+        // render above flat fills on every platform, so the wash lightens the
+        // frame gradient while leaving the icon crisp — drawn late (after the
+        // grid) but still under the icon, which is exactly the CS2 look.
+        if (this.hoverCell >= 0) {
+            drawCellHighlight(pose, this.hoverCell);
+        }
+
         if (itemKey != null) {
             IconListTools.renderGuiItem(this.entity, pose, itemKey,
                     this.width * 25F / 100, this.height * 93F / 100, 1);
@@ -285,6 +323,118 @@ public class CsboxScreen extends Screen {
 
         drawOpenButton(pose, gx, gy);
         drawBackButton(pose, gx, gy);
+    }
+
+    /** Refreshes {@link #hoverCell} from the pointer position (suppressed
+     *  during the page-turn animation and while the context menu is open)
+     *  and fires the soft hover tick whenever the pointer enters a new cell. */
+    private void updateHover(int mouseX, int mouseY) {
+        this.hoverCell = this.inspectMenu.isOpen() ? -1 : itemCellAt(mouseX, mouseY);
+        if (this.hoverCell >= 0 && this.hoverCell != this.hoverSoundCell) {
+            this.hoverSoundCell = this.hoverCell;
+            if (this.entity != null) {
+                // Subtle CS2-style UI tick: same sound as the opening reel,
+                // quieter and pitched up so it reads as a pointer cue.
+                this.entity.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
+            }
+        } else if (this.hoverCell < 0) {
+            this.hoverSoundCell = -1;
+        }
+    }
+
+    /** Light wash over the hovered cell's background. Geometry mirrors
+     *  {@link #itemCellAt} exactly; the bottom 3px stay untinted so the new
+     *  CS2-style rarity bar keeps its full colour. */
+    private void drawCellHighlight(PoseStack pose, int idx) {
+        GuiRegion.Region listArea = GuiRegion.list(this.width, this.height);
+        int px = idx - this.page * ITEMS_PER_PAGE;
+        int py = 55;
+        if (px > 9) {
+            py = 73;
+            px -= 10;
+        }
+        int x = listArea.x() + px * GuiRegion.pctW(this.width, 9);
+        int y = GuiRegion.pctH(this.height, py);
+        int frameW = this.width * 8 / 100;
+        int frameH = this.height * 11 / 100;
+        AnimRenderOps.fill(pose, x + 1, y + 1, x + frameW - 1, y + frameH - 3, 0x2EFFFFFF);
+    }
+
+    /** CS2-style hover card: item name, tier (tier colour) and — unless the
+     *  box hides odds or the client registry has not synced yet — the exact
+     *  per-item drop chance from the same {@link BoxOdds} source the JEI
+     *  category and the server roll share. */
+    private void renderOddsTooltip(PoseStack pose, int mouseX, int mouseY) {
+        if (this.hoverCell < 0 || this.hoverCell >= itemsList.size()) return;
+        ItemStack item = itemsList.get(this.hoverCell);
+        int grade = gradeList.get(this.hoverCell);
+
+        BoxDefinition def = this.expectedBoxId.isPresent()
+                ? BoxRegistry.get(this.expectedBoxId.get()) : null;
+        GradeGroup group = null;
+        if (def != null) {
+            List<GradeGroup> groups = def.grades();
+            for (int gi = 0; gi < groups.size(); gi++) {
+                if (BoxGrades.levelAt(groups.size(), gi) == grade) {
+                    group = groups.get(gi);
+                    break;
+                }
+            }
+        }
+
+        Component nameText = item.getItem().getName(item);
+        Component gradeText = def != null && def.tierDisplayName(grade) != null
+                ? new TextComponent(def.tierDisplayName(grade))
+                : (grade >= 1 && grade <= 5
+                        ? new TranslatableComponent("gui.csgobox.csgo_box.grade" + grade)
+                        : new TranslatableComponent("gui.csgobox.csgo_box.grade_n", grade));
+        int gradeColor = group != null ? group.color() : ColorTools.colorItems(grade);
+
+        // Odds line only when the config exposes them and the roll can
+        // actually produce this grade (weight × intra-grade weight).
+        String oddsText = null;
+        if (def != null && !def.hideOdds() && group != null) {
+            double gradeChance = BoxOdds.gradeChance(def.getWeightArray(), grade);
+            int itemIdx = group.items().indexOf(item);
+            double chance = itemIdx >= 0
+                    ? BoxOdds.itemChance(gradeChance, group.itemWeightAt(itemIdx),
+                            group.items().size(), group.positiveItemWeightSum())
+                    : BoxOdds.itemChance(gradeChance, group.items().size());
+            if (chance > 0) {
+                oddsText = I18n.get("gui.csgobox.csgo_box.odds_line", BoxOdds.percent(chance));
+            }
+        }
+
+        float scale = 0.7F;
+        int rowH = 12;
+        int padX = 8;
+        int padY = 5;
+        int rows = oddsText != null ? 3 : 2;
+        int cardW = Math.max(
+                (int) (this.font.width(nameText.getVisualOrderText()) * scale),
+                Math.max(
+                        (int) (this.font.width(gradeText.getVisualOrderText()) * scale),
+                        oddsText != null ? (int) (this.font.width(oddsText) * scale) : 0)) + padX * 2;
+        int cardH = rows * rowH + padY * 2;
+        int cardX = mouseX + 12;
+        if (cardX + cardW > this.width - 2) {
+            cardX = mouseX - cardW - 8;
+        }
+        cardX = Math.max(2, cardX);
+        int cardY = mouseY - cardH - 6;
+        cardY = Math.max(2, Math.min(cardY, this.height - cardH - 2));
+        AnimRenderOps.fill(pose, cardX, cardY, cardX + cardW, cardY + cardH, 0xE0101014);
+        int textY = cardY + padY;
+        RenderFontTool.drawString(pose, this.font, nameText.getVisualOrderText(),
+                cardX + padX, textY, 0, 0, scale, 0xFFFFFFFF);
+        textY += rowH;
+        RenderFontTool.drawString(pose, this.font, gradeText.getVisualOrderText(),
+                cardX + padX, textY, 0, 0, scale, 0xFF000000 | (gradeColor & 0xFFFFFF));
+        if (oddsText != null) {
+            textY += rowH;
+            RenderFontTool.drawString(pose, this.font, new TextComponent(oddsText).getVisualOrderText(),
+                    cardX + padX, textY, 0, 0, scale, 0xFF9A9A9A);
+        }
     }
 
     private void drawOpenButton(PoseStack pose, int mouseX, int mouseY) {
@@ -381,17 +531,21 @@ public class CsboxScreen extends Screen {
                     this.height * 50.3F / 100F, pageScale);
         }
         // v2.0.2 pity (保底) hint: the counter is server-authoritative, so the
-        // client can only render what the preview packet carried. Sits on the
-        // list header line AFTER the "items" caption — the old anchor was the
-        // caption's own spot (3%/51% vs the caption at 50.3%) and the two
-        // strings fully overlapped (2026-11-29 overlap report).
+        // client can only render what the preview packet carried. Right-aligned
+        // on the list header line, just left of the page counter — the CS2
+        // divider caption owns the line's centre now.
         if (this.pityRemaining >= 0) {
-            float itemsCaptionWidth = this.font.width(new TranslatableComponent(
-                    "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F;
-            renderText(pose, new TranslatableComponent("gui.csgobox.pity_remaining",
-                    String.valueOf(this.pityRemaining)).getVisualOrderText(),
-                    this.width * 3 / 100F + itemsCaptionWidth + 10F,
-                    this.height * 51 / 100F, 0.6F);
+            String pageText = (this.page + 1) + "/" + pageCount();
+            float smallScale = 0.6F;
+            float pageW = pageCount() > 1
+                    ? this.font.width(new TextComponent(pageText).getVisualOrderText()) * smallScale + 12F
+                    : 0F;
+            FormattedCharSequence pitySeq = new TranslatableComponent("gui.csgobox.pity_remaining",
+                    String.valueOf(this.pityRemaining)).getVisualOrderText();
+            float pityW = this.font.width(pitySeq) * smallScale;
+            renderText(pose, pitySeq,
+                    GuiRegion.list(this.width, this.height).right() - pageW - pityW,
+                    this.height * 50.3F / 100F, smallScale);
         }
 
         int boxNameMaxWidth = Math.round(this.width * 54F / 100F);
@@ -424,7 +578,9 @@ public class CsboxScreen extends Screen {
         }
 
         renderText(pose, new TranslatableComponent("gui.csgobox.csgo_box.label_items").withStyle(style).getVisualOrderText(),
-                this.width * 3F / 100F, this.height * 50.3F / 100F, 0.8F);
+                (this.width - this.font.width(new TranslatableComponent(
+                        "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F) / 2.0F,
+                this.height * 50.3F / 100F, 0.8F);
 
         renderText(pose, new TranslatableComponent("gui.csgobox.csgo_box.title").withStyle(style).getVisualOrderText(),
                 middleOf(I18n.get("gui.csgobox.csgo_box.title"), 2), this.height * 5.9F / 100F, 2F);
@@ -455,6 +611,14 @@ public class CsboxScreen extends Screen {
     private int buttonTextColor(int mouseX, int mouseY, int x, int y, int w, int h, ButtonPalette.Style style) {
         boolean hover = ButtonPalette.isInside(mouseX, mouseY, x, y, w, h);
         return hover ? style.textColorHover() : style.textColor();
+    }
+
+    /** Width of the centred list caption ("receive one of the following")
+     *  at its 0.8 render scale — shared by the divider split in renderBg
+     *  and the caption draw in renderLabels. */
+    private float listCaptionWidth() {
+        return this.font.width(new TranslatableComponent(
+                "gui.csgobox.csgo_box.receive_one").getVisualOrderText()) * 0.8F;
     }
 
     private float middleOf(String text, float scale) {
