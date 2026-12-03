@@ -15,6 +15,10 @@ name: Publish Stores (Modrinth / CurseForge)
 #     MODRINTH_PROJECT_ID   — Modrinth project id (e.g. AAAAAAAA)
 #     CURSEFORGE_PROJECT_SLUG — CurseForge project slug (e.g. cs2-box)
 #
+# CurseForge uploads auto-skip until BOTH CURSEFORGE_TOKEN and
+# CURSEFORGE_PROJECT_SLUG are set (slug presence is the step gate);
+# Modrinth-only releases are fine and leave the workflow green.
+#
 # The jar list mirrors docs/RELEASE.md §4 (8 assets; forge 1.18.2 / 1.20.1
 # ship the SRG-remapped jars). Each jar gets its own mc-publish step so its
 # declared game version is exact — a single shared call would tag the 1.21.1
@@ -282,7 +286,7 @@ jobs:
 
       # ---- CurseForge: same eight uploads, slug from repo variables ----
       - name: CurseForge — NeoForge 1.21.1
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
@@ -297,7 +301,7 @@ jobs:
           changelog-file: build/release-notes.md
 
       - name: CurseForge — NeoForge 26.1.2
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
@@ -312,7 +316,7 @@ jobs:
           changelog-file: build/release-notes.md
 
       - name: CurseForge — NeoForge 26.2
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
@@ -327,7 +331,7 @@ jobs:
           changelog-file: build/release-notes.md
 
       - name: CurseForge — Fabric 1.21.1
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
@@ -344,7 +348,7 @@ jobs:
           changelog-file: build/release-notes.md
 
       - name: CurseForge — Forge 1.18.2
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
@@ -359,7 +363,7 @@ jobs:
           changelog-file: build/release-notes.md
 
       - name: CurseForge — Forge 1.20.1
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
@@ -374,7 +378,7 @@ jobs:
           changelog-file: build/release-notes.md
 
       - name: CurseForge — Forge 26.1.2
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
@@ -389,7 +393,7 @@ jobs:
           changelog-file: build/release-notes.md
 
       - name: CurseForge — Forge 26.2
-        if: ${{ inputs.dry_run == false }}
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
