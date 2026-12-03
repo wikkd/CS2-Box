@@ -35,6 +35,7 @@
   "gui.csgobox.csgo_box.grade_n": "等级 %s",
   "gui.csgobox.csgo_box.receive_one": "开启并获得以下之一",
   "gui.csgobox.csgo_box.odds_line": "概率：%s",
+  "gui.csgobox.csgo_box.inspect_items": "检视物品",
   "messages.csgobox.announce.rare": "%s 从 %s 开出了 %s（%s）！",
   "messages.csgobox.bonus": "额外奖励：%s × %s",
   "messages.csgobox.open.window": "该箱子不在开放时间内",

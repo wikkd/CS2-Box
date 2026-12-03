@@ -34,6 +34,7 @@
   "gui.csgobox.csgo_box.grade5": "Classified",
   "gui.csgobox.csgo_box.receive_one": "Open and receive one of the following",
   "gui.csgobox.csgo_box.odds_line": "Odds: %s",
+  "gui.csgobox.csgo_box.inspect_items": "Inspect Items",
   "gui.csgobox.csgo_box.grade_n": "Grade %s",
   "messages.csgobox.announce.rare": "%s just unboxed %s (%s) from %s!",
   "messages.csgobox.bonus": "Bonus: %s x %s",

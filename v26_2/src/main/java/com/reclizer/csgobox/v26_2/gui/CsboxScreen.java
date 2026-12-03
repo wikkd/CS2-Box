@@ -559,6 +559,24 @@ public class CsboxScreen extends Screen {
                     this.height * 50.3F / 100F, smallScale);
         }
 
+        // CS2-style "inspect items" entry, far right on the divider row: the
+        // visible counterpart of the grid's hidden right-click inspect.
+        int[] entryRect = inspectEntryRect();
+        if (entryRect != null) {
+            Component entry = Component.translatable("gui.csgobox.csgo_box.inspect_items");
+            float entryW = this.font.width(entry.getVisualOrderText()) * 0.8F;
+            float entryY = this.height * 50.3F / 100F;
+            float entryX = entryRect[2] - entryW;
+            boolean entryHover = mouseX >= entryRect[0] && mouseX <= entryRect[2]
+                    && mouseY >= entryRect[1] && mouseY <= entryRect[3];
+            RenderFontTool.drawString(guiGraphics, this.font, entry.getVisualOrderText(),
+                    entryX, entryY, 0, 0, 0.8F, entryHover ? 0xFFFFFFFF : 0xFFD3D3D3);
+            if (entryHover) {
+                int ulY = (int) (entryY + this.font.lineHeight * 0.8F) + 1;
+                AnimRenderOps.fill(guiGraphics, (int) entryX, ulY, (int) (entryX + entryW), ulY + 1, 0xFFFFFFFF);
+            }
+        }
+
         // Box item name rendered as a centered title-style heading. Max width
         // caps a long localised name so it cannot bleed past the screen edge;
         // when truncation kicks in, the ellipsis stays centered because
@@ -646,6 +664,31 @@ public class CsboxScreen extends Screen {
     /** Width of the centred list caption ("receive one of the following")
      *  at its 0.8 render scale — shared by the divider split in renderBg
      *  and the caption draw in renderLabels. */
+    /** Hit box {x0, y0, x1, y1} of the top-right "inspect items" text entry
+     *  (null when the box is empty). The right-cluster math mirrors the page
+     *  counter and pity draws on the same row — keep the three in sync. */
+    private int[] inspectEntryRect() {
+        if (this.boxEmpty) {
+            return null;
+        }
+        GuiRegion.Region listArea = GuiRegion.list(this.width, this.height);
+        float cursor = listArea.right();
+        if (pageCount() > 1) {
+            String pageText = (this.page + 1) + "/" + pageCount();
+            cursor -= this.font.width(pageText) * 0.6F + 12F;
+        }
+        if (this.pityRemaining >= 0) {
+            Component pityText = Component.translatable("gui.csgobox.pity_remaining",
+                    String.valueOf(this.pityRemaining));
+            cursor -= this.font.width(pityText.getVisualOrderText()) * 0.6F + 12F;
+        }
+        float entryW = this.font.width(Component.translatable("gui.csgobox.csgo_box.inspect_items").getVisualOrderText()) * 0.8F;
+        int x1 = (int) cursor;
+        int y0 = (int) (this.height * 50.3F / 100F);
+        return new int[]{x1 - (int) entryW - 4, y0 - 2, x1 + 4,
+                y0 + (int) (this.font.lineHeight * 0.8F) + 2};
+    }
+
     private float listCaptionWidth() {
         return this.font.width(Component.translatable(
                 "gui.csgobox.csgo_box.receive_one").getVisualOrderText()) * 0.8F;
@@ -794,6 +837,29 @@ public class CsboxScreen extends Screen {
             }
             return true;
         }
+
+        // "Inspect items" entry: direct look screen for the hovered cell, else
+        // the first real item of the current page. Routed through the
+        // right-click fields so openInspect stays the single open path.
+        if (event.button() == 0) {
+            int[] entryRect = inspectEntryRect();
+            if (entryRect != null
+                    && mx >= entryRect[0] && mx <= entryRect[2]
+                    && my >= entryRect[1] && my <= entryRect[3]) {
+                int idx = this.hoverCell;
+                if (idx < 0 || idx >= itemsList.size()) {
+                    int start = this.page * ITEMS_PER_PAGE;
+                    idx = (start < itemsList.size() && gradeList.get(start) <= 4) ? start : -1;
+                }
+                if (idx >= 0) {
+                    this.rightClickedItem = itemsList.get(idx);
+                    this.rightClickedGrade = gradeList.get(idx);
+                    this.openInspect();
+                }
+                return true;
+            }
+        }
+
         if (event.button() == 0) {
             int openX = openButtonX();
             int openY = this.height * 94 / 100;
