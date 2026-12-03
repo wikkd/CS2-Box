@@ -815,6 +815,17 @@ public class CsboxScreen extends Screen {
                 new CsLookItemScreen(rightClickedItem, rightClickedGrade, this, expectedBoxId.orElse(null)));
     }
 
+    /** Opens the CS2-style browse view over the whole box content list
+     *  (the "inspect items" entry): starts at the first item, arrows cycle. */
+    private void openBrowseInspect() {
+        if (itemsList.isEmpty()) {
+            return;
+        }
+        Component boxName = itemMenu.getItem().getName(itemMenu);
+        Minecraft.getInstance().setScreenAndShow(
+                new CsLookItemScreen(itemsList, gradeList, 0, this, expectedBoxId.orElse(null), boxName));
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         int mx = (int) event.x();
@@ -846,16 +857,7 @@ public class CsboxScreen extends Screen {
             if (entryRect != null
                     && mx >= entryRect[0] && mx <= entryRect[2]
                     && my >= entryRect[1] && my <= entryRect[3]) {
-                int idx = this.hoverCell;
-                if (idx < 0 || idx >= itemsList.size()) {
-                    int start = this.page * ITEMS_PER_PAGE;
-                    idx = (start < itemsList.size() && gradeList.get(start) <= 4) ? start : -1;
-                }
-                if (idx >= 0) {
-                    this.rightClickedItem = itemsList.get(idx);
-                    this.rightClickedGrade = gradeList.get(idx);
-                    this.openInspect();
-                }
+                this.openBrowseInspect();
                 return true;
             }
         }

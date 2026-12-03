@@ -48,8 +48,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class CsLookItemScreen extends Screen {
     private final Player player;
-    private final ItemStack openItem;
-    private final int grade;
+    private ItemStack openItem;
+    private int grade;
     /** Screen to return to on close; {@code null} in the unboxing flow (the
      *  screen then closes to the world). Non-null when opened from the
      *  right-click "检视" context menu to inspect an item from a preview page. */
@@ -72,8 +72,15 @@ public class CsLookItemScreen extends Screen {
     /** Source box id for grid-inspect entries (null elsewhere); feeds the
      *  more panel's drop-chance line. */
     private final Identifier boxId;
-    /** Lazily-built odds line for the more panel (null = no computable chance). */
     private String oddsText;
+    /** Browse mode (the CS2-style "inspect items" entry): the box's full
+     *  content list with per-item grades and the current index; null =
+     *  single inspect (reward / right-click flows). */
+    private List<ItemStack> browseItems;
+    private List<Integer> browseGrades;
+    private int browseIndex = -1;
+    /** Box display name for the browse header ("Inspecting <box> i/n"). */
+    private Component browseBoxName;
     private final float wearValue;
     private final int patternSeed;
     private final int skinId;
@@ -177,6 +184,17 @@ public class CsLookItemScreen extends Screen {
     private boolean mobAnimMode = false;
 
 
+
+    /** CS2-style browse entry ("inspect items"): walks the box's whole
+     *  content list; the side arrows cycle previous / next. */
+    public CsLookItemScreen(List<ItemStack> browseItems, List<Integer> browseGrades, int startIndex,
+                            Screen previousScreen, Identifier boxId, Component boxName) {
+        this(browseItems.get(startIndex), browseGrades.get(startIndex), previousScreen, boxId);
+        this.browseItems = List.copyOf(browseItems);
+        this.browseGrades = List.copyOf(browseGrades);
+        this.browseIndex = startIndex;
+        this.browseBoxName = boxName;
+    }
 
     /** Displays the server-authoritative reward after the progress animation completes. */
     public CsLookItemScreen(ItemStack item, int grade) {
@@ -566,6 +584,65 @@ public class CsLookItemScreen extends Screen {
      *  own enchantments first, then an enchanted book's stored ones - books
      *  keep their enchantments in a separate component the crafting getter
      *  never reads. */
+    /** True while the screen walks the box's whole content list. */
+    private boolean isBrowsing() {
+        return this.browseItems != null;
+    }
+
+    /** Builds the top-centre browse header ("Inspecting <box> i/n"). */
+    private FormattedCharSequence browseHeader() {
+        String name = this.browseBoxName != null ? this.browseBoxName.getString() : "";
+        String header = I18n.get("gui.csgobox.inspect.browsing", name)
+                + "  " + (this.browseIndex + 1) + "/" + this.browseItems.size();
+        return Component.literal(header).getVisualOrderText();
+    }
+
+    /** Switches the browsed item: rebuilds the per-item lazy state (lore,
+     *  enchant rows, odds), closes the panels and ticks the UI. */
+    private void switchTo(int newIndex) {
+        if (newIndex < 0 || newIndex >= this.browseItems.size() || newIndex == this.browseIndex) {
+            return;
+        }
+        this.browseIndex = newIndex;
+        this.openItem = this.browseItems.get(newIndex);
+        this.grade = this.browseGrades.get(newIndex);
+        this.loreRows = null;
+        this.enchantRows = null;
+        this.oddsText = null;
+        this.showInfoPanel = false;
+        this.showEnchantPanel = false;
+        DiscInspect.stop();
+        if (this.player != null) {
+            this.player.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
+        }
+    }
+
+    /** Hit box {x0, y0, x1, y1} of a browse arrow: side -1 = previous, 1 = next. */
+    private int[] browseArrowRect(int side) {
+        int w = 44;
+        int edge = Math.max(6, this.width * 3 / 100);
+        int x0 = side < 0 ? edge : this.width - edge - w;
+        int y0 = this.height * 4 / 100;
+        return new int[]{x0, y0, x0 + w, y0 + this.height * 10 / 100};
+    }
+
+    /** Tier colour for the browse peeks: configured group colour when the
+     *  source box is known, canonical palette otherwise. */
+    private int gradeColor(int tier) {
+        if (this.boxId != null) {
+            BoxDefinition def = BoxRegistry.get(this.boxId);
+            if (def != null) {
+                List<GradeGroup> groups = def.grades();
+                for (int gi = 0; gi < groups.size(); gi++) {
+                    if (BoxGrades.levelAt(groups.size(), gi) == tier) {
+                        return groups.get(gi).color();
+                    }
+                }
+            }
+        }
+        return ColorTools.colorItems(tier);
+    }
+
     /** Lore rows in the tooltip's own styling (vanilla gray), capped at
      *  {@link #MAX_LORE_ROWS} so huge lore blocks cannot swamp the model. */
     private List<FormattedCharSequence> collectLoreRows() {
@@ -680,6 +757,56 @@ public class CsLookItemScreen extends Screen {
 
     private void renderLabels(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         if (openItem.isEmpty()) return;
+        // CS2-style browse chrome: header line, side arrows, neighbour peeks.
+        if (isBrowsing()) {
+            FormattedCharSequence header = browseHeader();
+            float headerW = this.font.width(header) * 0.7F;
+            RenderFontTool.drawString(guiGraphics, this.font, header,
+                    (this.width - headerW) / 2.0F, this.height * 1.5F / 100F, 0, 0, 0.7F, 0xFFCCCCCC);
+
+            int[] prevRect = browseArrowRect(-1);
+            int[] nextRect = browseArrowRect(1);
+            boolean prevHover = mouseX >= prevRect[0] && mouseX <= prevRect[2]
+                    && mouseY >= prevRect[1] && mouseY <= prevRect[3];
+            boolean nextHover = mouseX >= nextRect[0] && mouseX <= nextRect[2]
+                    && mouseY >= nextRect[1] && mouseY <= nextRect[3];
+            boolean hasPrev = this.browseIndex > 0;
+            boolean hasNext = this.browseIndex < this.browseItems.size() - 1;
+            RenderFontTool.drawString(guiGraphics, this.font,
+                    Component.literal("<").getVisualOrderText(),
+                    prevRect[0] + 14, prevRect[1] + 2, 0, 0, 2.2F,
+                    !hasPrev ? 0xFF484848 : prevHover ? 0xFFFFFFFF : 0xFFB0B0B0);
+            RenderFontTool.drawString(guiGraphics, this.font,
+                    Component.literal(">").getVisualOrderText(),
+                    nextRect[0] + 14, nextRect[1] + 2, 0, 0, 2.2F,
+                    !hasNext ? 0xFF484848 : nextHover ? 0xFFFFFFFF : 0xFFB0B0B0);
+
+            // Neighbour peeks: name + rarity-coloured dot beside each arrow.
+            if (hasPrev) {
+                ItemStack prevItem = this.browseItems.get(this.browseIndex - 1);
+                Component prevName = prevItem.getItem().getName(prevItem);
+                float peekW = this.font.width(prevName.getVisualOrderText()) * 0.6F;
+                float peekX = prevRect[0];
+                float peekY = prevRect[3] + 6;
+                RenderFontTool.drawString(guiGraphics, this.font, prevName.getVisualOrderText(),
+                        peekX, peekY, 0, 0, 0.6F, 0xFFAAAAAA);
+                AnimRenderOps.fill(guiGraphics, (int) (peekX + peekW + 4), (int) peekY + 2,
+                        (int) (peekX + peekW + 8), (int) peekY + 6,
+                        0xFF000000 | (gradeColor(this.browseGrades.get(this.browseIndex - 1)) & 0xFFFFFF));
+            }
+            if (hasNext) {
+                ItemStack nextItem = this.browseItems.get(this.browseIndex + 1);
+                Component nextName = nextItem.getItem().getName(nextItem);
+                float peekW = this.font.width(nextName.getVisualOrderText()) * 0.6F;
+                float peekX = nextRect[2] - peekW - 10;
+                float peekY = nextRect[3] + 6;
+                RenderFontTool.drawString(guiGraphics, this.font, nextName.getVisualOrderText(),
+                        peekX, peekY, 0, 0, 0.6F, 0xFFAAAAAA);
+                AnimRenderOps.fill(guiGraphics, (int) (peekX + peekW + 4), (int) peekY + 2,
+                        (int) (peekX + peekW + 8), (int) peekY + 6,
+                        0xFF000000 | (gradeColor(this.browseGrades.get(this.browseIndex + 1)) & 0xFFFFFF));
+            }
+        }
 
         Style style = Style.EMPTY.withBold(true);
         int titleMaxWidth = Math.round(this.width * 54F / 100F);
@@ -752,6 +879,22 @@ public class CsLookItemScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+
+        // Browse arrows: previous / next item in the box's content list.
+        if (isBrowsing() && event.button() == 0) {
+            double cx = event.x();
+            double cy = event.y();
+            int[] prevRect = browseArrowRect(-1);
+            int[] nextRect = browseArrowRect(1);
+            if (cx >= prevRect[0] && cx <= prevRect[2] && cy >= prevRect[1] && cy <= prevRect[3]) {
+                switchTo(this.browseIndex - 1);
+                return true;
+            }
+            if (cx >= nextRect[0] && cx <= nextRect[2] && cy >= nextRect[1] && cy <= nextRect[3]) {
+                switchTo(this.browseIndex + 1);
+                return true;
+            }
+        }
         int btnX = backButtonX();
         int btnY = backButtonY();
         int btnW = backButtonWidth();
