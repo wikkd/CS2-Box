@@ -69,10 +69,12 @@ public final class LookToolbar {
      *  {@code specialInspect} lights the inspect button's green underline
      *  while a special inspect mode (mob animation / EF battle inspect /
      *  music) is active; {@code infoActive} lights the wear button while
-     *  the info panel shows. */
+     *  the info panel shows; {@code enchantActive} lights the more button
+     *  while the enchant panel shows. */
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH,
                        int mouseX, int mouseY, int screenTicks,
-                       boolean shipment, boolean specialInspect, boolean infoActive) {
+                       boolean shipment, boolean specialInspect, boolean infoActive,
+                       boolean enchantActive) {
         int size = LookLayout.toolbarButtonSize(screenH);
         int y = LookLayout.toolbarButtonY(screenH);
         // The wear (ⓘ) button ships only in shipment flows; the inspect
@@ -96,7 +98,8 @@ public final class LookToolbar {
             // default mode (own 3D drag preview); its underline turns green
             // while a special inspect mode (mob animation / EF battle inspect)
             // is active.
-            boolean active = i == 0 || (i == 1 && infoActive);
+            boolean active = i == 0 || (i == 1 && infoActive)
+                    || (i == icons.length - 1 && enchantActive);
             int inner = active ? INNER_ACTIVE_COLOR : INNER_COLOR;
             guiGraphics.fill(x, by, x + size, by + size, (alpha << 24) | (OUTER_COLOR & 0xFFFFFF));
             guiGraphics.fill(x + 1, by + 1, x + size - 1, by + size - 1, (alpha << 24) | (inner & 0xFFFFFF));

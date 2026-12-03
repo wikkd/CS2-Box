@@ -23,7 +23,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -47,6 +52,12 @@ public class CsLookItemScreen extends Screen {
 
     /** Wear panel visibility, toggled by the info (ⓘ) toolbar button. */
     private boolean showInfoPanel = false;
+    /** Enchant panel visibility, toggled by the more toolbar button; the
+     *  button is only armed when the item actually carries enchantments. */
+    private boolean showEnchantPanel = false;
+    /** Enchant name rows (tooltip styling: curses render red), built once —
+     *  the inspected item never changes while the screen is open. */
+    private List<FormattedCharSequence> enchantRows;
     /** Skips the entry finish chime when the screen is reopened by
      *  {@link #openQuietly} right after a first-person inspect finishes. */
     private static boolean quietReopen = false;
@@ -237,6 +248,7 @@ public class CsLookItemScreen extends Screen {
         ButtonPalette.drawButton(guiGraphics, ButtonPalette.DANGER, btnX, btnY, btnW, btnH, hoverButton);
 
         renderInfoPanel(guiGraphics);
+        renderEnchantPanel(guiGraphics);
         renderToolbar(guiGraphics, mouseX, mouseY);
     }
 
@@ -244,7 +256,8 @@ public class CsLookItemScreen extends Screen {
         boolean specialInspect = this.mobAnimMode || EpicFightInspect.isActive()
                 || SlashBladeComboInspect.isActive() || DiscInspect.isPlaying();
         this.toolbar.render(guiGraphics, this.font, this.width, this.height,
-                mouseX, mouseY, this.screenTicks, showsShipment(), specialInspect, this.showInfoPanel);
+                mouseX, mouseY, this.screenTicks, showsShipment(), specialInspect, this.showInfoPanel,
+                this.showEnchantPanel);
     }
 
     private void renderInfoPanel(GuiGraphics guiGraphics) {
@@ -309,6 +322,57 @@ public class CsLookItemScreen extends Screen {
         float valueWidth = this.font.width(value.getVisualOrderText()) * scale;
         RenderFontTool.drawString(guiGraphics, this.font, value.getVisualOrderText(),
                 valueRight - valueWidth, y, 0, 0, scale, 0xFFFFFFFF);
+    }
+
+    /** Enchant panel (the more button's card): one row per enchantment, in
+     *  the tooltip's own styling — names in their default colour, curses in
+     *  red. Anchored above the more button, the same card language as the
+     *  wear panel above the info button. */
+    private void renderEnchantPanel(GuiGraphics guiGraphics) {
+        if (!this.showEnchantPanel || openItem.isEmpty()) return;
+        if (this.enchantRows == null) {
+            this.enchantRows = collectEnchantRows();
+        }
+        float scale = 0.7F;
+        int rowH = 13;
+        int padX = 8;
+        int padY = 6;
+        int maxRowW = 0;
+        for (FormattedCharSequence row : this.enchantRows) {
+            maxRowW = Math.max(maxRowW, (int) (this.font.width(row) * scale));
+        }
+        int cardW = maxRowW + padX * 2;
+        int cardH = this.enchantRows.size() * rowH + padY * 2;
+        int moreSlot = showsShipment() ? 3 : 2;
+        int anchorX = toolbarButtonX(moreSlot) + toolbarButtonSize() / 2;
+        int cardX = anchorX - cardW / 2;
+        cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
+        int cardBottom = toolbarButtonY() - 8;
+        int cardY = cardBottom - cardH;
+        renderRoundedRect(guiGraphics, cardX, cardY, cardW, cardH, 4, 0xE0101014);
+        int textY = cardY + padY;
+        for (FormattedCharSequence row : this.enchantRows) {
+            RenderFontTool.drawString(guiGraphics, this.font, row,
+                    cardX + padX, textY, 0, 0, scale, 0xFFD8D8D8);
+            textY += rowH;
+        }
+    }
+
+    /** Enchant name rows for the inspected item, one per enchantment in
+     *  component order (the order the item tooltip shows them). */
+    private List<FormattedCharSequence> collectEnchantRows() {
+        List<FormattedCharSequence> rows = new ArrayList<>();
+        for (Map.Entry<Enchantment, Integer> entry : EnchantmentHelper.getEnchantments(openItem).entrySet()) {
+            rows.add(entry.getKey().getFullname(entry.getValue()).getVisualOrderText());
+        }
+        return rows;
+    }
+
+    /** True when the inspected item carries at least one enchantment; the
+     *  more button only opens the panel then (enchanted books count — their
+     *  stored enchantments come through the same getter). */
+    private boolean hasEnchantments() {
+        return !openItem.isEmpty() && !EnchantmentHelper.getEnchantments(openItem).isEmpty();
     }
 
 
@@ -475,6 +539,9 @@ public class CsLookItemScreen extends Screen {
             int infoY = toolbarButtonY() + toolbarEnterRise(1);
             if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, infoX, infoY, infoSize, infoSize)) {
                 this.showInfoPanel = !this.showInfoPanel;
+                if (this.showInfoPanel) {
+                    this.showEnchantPanel = false;
+                }
                 return true;
             }
         }
@@ -484,6 +551,20 @@ public class CsLookItemScreen extends Screen {
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, stickerX, stickerY, infoSize, infoSize)) {
             this.sceneryRig.randomize(this.minecraft, this.player);
             return true;
+        }
+        // More (last slot): enchanted items toggle the enchant panel; the
+        // cards are mutually exclusive so the two anchors never overlap.
+        int moreSlot = this.showsShipment() ? 3 : 2;
+        int moreX = toolbarButtonX(moreSlot);
+        int moreY = toolbarButtonY() + toolbarEnterRise(moreSlot);
+        if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, moreX, moreY, infoSize, infoSize)) {
+            if (this.hasEnchantments()) {
+                this.showEnchantPanel = !this.showEnchantPanel;
+                if (this.showEnchantPanel) {
+                    this.showInfoPanel = false;
+                }
+                return true;
+            }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
