@@ -201,6 +201,18 @@ configurations.configureEach {
             details.useVersion '5.0.7'
             details.because 'dynamic 5.0.+ is unresolvable through the mirror repo set; 5.0.7 is what Forge 40.3.x ships'
         }
+        // Same disease as the eventbus pin above: accesstransformers 8.0.4's
+        // POM requests log4j as `2.11.+`; once Gradle's metadata cache expires
+        // the re-list goes through bmclapi's CDN, whose redirect endpoints
+        // intermittently stop resolving entirely (2026-12-03 observed:
+        // bmclapi20.sakura.sld.tw unknown host, and --offline cannot
+        // re-resolve an expired dynamic). Pin the concrete version the graph
+        // selects anyway (2.17.1 > 2.17.0 vanilla and > any 2.11.x).
+        if (details.requested.group == 'org.apache.logging.log4j'
+                && details.requested.version == '2.11.+') {
+            details.useVersion '2.17.1'
+            details.because 'dynamic 2.11.+ re-lists through the mirror CDN once the metadata cache expires; 2.17.1 is what conflict resolution already selects here'
+        }
     }
 }
 

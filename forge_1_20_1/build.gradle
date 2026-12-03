@@ -120,6 +120,25 @@ repositories {
     }
 }
 
+// The Forge userdev metadata pulls accesstransformers/unsafe, whose POMs
+// request log4j as a dynamic `2.11.+`. Gradle re-lists dynamic versions once
+// its metadata cache expires, and the mirror repo set on network-constrained
+// machines (init-mirror keeps bmclapi in first position) then re-lists through
+// bmclapi's CDN — whose redirect endpoints intermittently stop resolving
+// entirely (2026-12-03 observed: bmclapi20.sakura.sld.tw unknown host), and
+// with --offline the expired dynamic still cannot re-resolve. Pin the concrete
+// version Minecraft 1.20.1 itself ships (mavenizer mojang cache), which the
+// graph conflict-resolution would select anyway (2.19.0 > any 2.11.x).
+configurations.configureEach {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'org.apache.logging.log4j'
+                && details.requested.version == '2.11.+') {
+            details.useVersion '2.19.0'
+            details.because 'dynamic 2.11.+ re-lists through the mirror CDN once the metadata cache expires; 2.19.0 is what MC 1.20.1 ships and always outranks the 2.11.x range'
+        }
+    }
+}
+
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${mc_version_forge_1_20_1}-${forge_version_forge_1_20_1}")
 
