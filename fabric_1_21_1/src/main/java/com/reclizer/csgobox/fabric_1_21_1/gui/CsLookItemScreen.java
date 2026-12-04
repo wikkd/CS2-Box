@@ -92,6 +92,8 @@ public class CsLookItemScreen extends Screen {
 
     private static final ResourceLocation ICON_INSPECT =
             ResourceLocation.parse("csgobox:textures/gui/toolbar/inspect.png");
+    private static final ResourceLocation ICON_FIRST_PERSON =
+            ResourceLocation.parse("csgobox:textures/gui/toolbar/gloves.png");
     private static final ResourceLocation ICON_PERSON =
             ResourceLocation.parse("csgobox:textures/gui/toolbar/model.png");
     private static final ResourceLocation ICON_INFO =
@@ -110,6 +112,10 @@ public class CsLookItemScreen extends Screen {
      *  positional arrays. */
     private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
     private static final int[][] COMPACT_CONTENT = {{30, 29}, {28, 30}, {30, 23}, {5, 21}};
+    /** The armed first-person slot (TACZ weapons) inserts the gloves glyph
+     *  (30x20 in the 32x32 texture) at index 1 and shifts every later slot. */
+    private static final int[][] SHIPMENT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
+    private static final int[][] COMPACT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {30, 23}, {5, 21}};
 
     /** Tooltip lang keys per toolbar button (shipment toolbar, with wear). */
     private static final String[] TOOLTIP_KEYS = {
@@ -123,6 +129,22 @@ public class CsLookItemScreen extends Screen {
      *  right-click inspect flow confirms nothing about an item's wear). */
     private static final String[] TOOLTIP_KEYS_INSPECT = {
             "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.person",
+            "gui.csgobox.csgo_box.toolbar.sticker",
+            "gui.csgobox.csgo_box.toolbar.more"
+    };
+    /** Tooltip keys with the armed first-person slot at index 1. */
+    private static final String[] TOOLTIP_KEYS_FP = {
+            "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.first_person",
+            "gui.csgobox.csgo_box.toolbar.person",
+            "gui.csgobox.csgo_box.toolbar.info",
+            "gui.csgobox.csgo_box.toolbar.sticker",
+            "gui.csgobox.csgo_box.toolbar.more"
+    };
+    private static final String[] TOOLTIP_KEYS_INSPECT_FP = {
+            "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.first_person",
             "gui.csgobox.csgo_box.toolbar.person",
             "gui.csgobox.csgo_box.toolbar.sticker",
             "gui.csgobox.csgo_box.toolbar.more"
@@ -446,18 +468,47 @@ public class CsLookItemScreen extends Screen {
         renderToolbar(guiGraphics, mouseX, mouseY);
     }
 
+    /** True while the TACZ first-person inspect button is armed (gloves
+     *  slot at index 1); it shifts the person/info/sticker/more slots by
+     *  one and is absent for every non-TACZ item. */
+    private boolean firstPersonArmed() {
+        return TaczInspectViewport.isAvailable(this.openItem);
+    }
+
+    /** Toolbar slot of the person button (shifted when the first-person
+     *  inspect button is armed). */
+    private int personSlot() {
+        return firstPersonArmed() ? 2 : 1;
+    }
+
     private void renderToolbar(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         int size = toolbarButtonSize();
         int y = toolbarButtonY();
         float anim = this.infoPanelAnim;
         // The wear (ⓘ) button ships only in shipment flows; the inspect
         // toolbar is compact [inspect, sticker, more] with no dead slot.
+        // The first-person inspect button (TACZ weapons) rides slot 1 when
+        // armed and shifts every later slot by one.
         boolean shipment = this.showsShipment();
-        ResourceLocation[] icons = shipment
-                ? new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
-                : new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
-        String[] tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
-        int[][] contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
+        boolean fpArmed = TaczInspectViewport.isAvailable(this.openItem);
+        int personSlot = fpArmed ? 2 : 1;
+        int infoSlot = shipment ? personSlot + 1 : -1;
+        ResourceLocation[] icons;
+        String[] tooltips;
+        int[][] contents;
+        if (fpArmed) {
+            icons = shipment
+                    ? new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                    : new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_STICKER, ICON_MORE};
+            tooltips = shipment ? TOOLTIP_KEYS_FP : TOOLTIP_KEYS_INSPECT_FP;
+            contents = shipment ? SHIPMENT_CONTENT_FP : COMPACT_CONTENT_FP;
+        } else {
+            icons = shipment
+                    ? new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                    : new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
+            tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
+            contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
+        }
         this.hoveredButton = -1;
         for (int i = 0; i < icons.length; i++) {
             int x = toolbarButtonX(i);
@@ -472,8 +523,8 @@ public class CsLookItemScreen extends Screen {
             // square unless person mode takes it; its green edge lights only
             // while the mob-animation inspect mode is active.
             boolean specialInspect = this.mobAnimMode || DiscInspect.isPlaying();
-            boolean active = (i == 0 && !this.personMode) || (i == 1 && this.personMode)
-                    || (i == 2 && shipment && this.showInfoPanel)
+            boolean active = (i == 0 && !this.personMode) || (i == personSlot && this.personMode)
+                    || (i == infoSlot && this.showInfoPanel)
                     || (i == icons.length - 1 && this.showEnchantPanel);
             if (hover && !active) {
                 AnimRenderOps.fill(guiGraphics, x, by, x + size, by + size,
@@ -570,7 +621,7 @@ public class CsLookItemScreen extends Screen {
         int padY = 6;
         int cardW = this.infoMaxRowW + padX * 2;
         int cardH = INFO_LABEL_KEYS.length * rowH + padY * 2;
-        int anchorX = toolbarButtonX(2) + toolbarButtonSize() / 2;
+        int anchorX = toolbarButtonX(personSlot() + 1) + toolbarButtonSize() / 2;
         int cardX = anchorX - cardW / 2;
         cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
         int cardBottom = toolbarButtonY() - 8;
@@ -630,7 +681,7 @@ public class CsLookItemScreen extends Screen {
         }
         int cardW = maxRowW + padX * 2;
         int cardH = (this.enchantRows.size() + (this.oddsText != null ? 1 : 0)) * rowH + padY * 2;
-        int moreSlot = this.showsShipment() ? 4 : 3;
+        int moreSlot = this.showsShipment() ? personSlot() + 3 : personSlot() + 2;
         int anchorX = toolbarButtonX(moreSlot) + toolbarButtonSize() / 2;
         int cardX = anchorX - cardW / 2;
         cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
@@ -1034,10 +1085,23 @@ public class CsLookItemScreen extends Screen {
             this.personMode = false;
             return true;
         }
+        // First-person inspect (TACZ weapons, gloves slot): close the GUI,
+        // then let TACZ play its native first-person inspect behind a
+        // transparent input-lock screen; FirstPersonInspectHandler reopens
+        // this screen when the animation finishes or the player presses Esc.
+        if (firstPersonArmed() && button == 0 && this.minecraft != null
+                && this.minecraft.player != null
+                && isInside(mouseX, mouseY, toolbarButtonX(1),
+                        toolbarButtonY() + toolbarEnterRise(1), infoSize, infoSize)) {
+            this.onClose();
+            FirstPersonInspectHandler.start(this.minecraft.player, this.openItem, this.grade,
+                    null, this.previousScreen);
+            return true;
+        }
         // Person button (slot 1): CS2 agent-style inspect of the viewer's own
         // character holding the item. Creature-backed items are excluded —
         // the item tab's 3D preview already renders their entity model.
-        int personX = toolbarButtonX(1);
+        int personX = toolbarButtonX(personSlot());
         int personY = toolbarButtonY() + toolbarEnterRise(1);
         if (button == 0 && !AnimRenderOps.hasPreviewMobInstance()
                 && isInside(mouseX, mouseY, personX, personY, infoSize, infoSize)) {
@@ -1051,7 +1115,7 @@ public class CsLookItemScreen extends Screen {
         // Wear (ⓘ, slot 2) exists in shipment flows only: the inspect flow
         // (previousScreen set) confirms nothing, so wear stays unviewable.
         if (this.showsShipment()) {
-            int infoX = toolbarButtonX(2);
+            int infoX = toolbarButtonX(personSlot() + 1);
             int infoY = toolbarButtonY() + toolbarEnterRise(2);
             if (button == 0 && isInside(mouseX, mouseY, infoX, infoY, infoSize, infoSize)) {
                 this.showInfoPanel = !this.showInfoPanel;
@@ -1061,7 +1125,7 @@ public class CsLookItemScreen extends Screen {
                 return true;
             }
         }
-        int stickerSlot = this.showsShipment() ? 3 : 2;
+        int stickerSlot = this.showsShipment() ? personSlot() + 2 : personSlot() + 1;
         int stickerX = toolbarButtonX(stickerSlot);
         int stickerY = toolbarButtonY() + toolbarEnterRise(stickerSlot);
         if (button == 0 && isInside(mouseX, mouseY, stickerX, stickerY, infoSize, infoSize)) {
@@ -1070,7 +1134,7 @@ public class CsLookItemScreen extends Screen {
         }
         // More (last slot): enchanted items toggle the enchant panel; the
         // cards are mutually exclusive so the two anchors never overlap.
-        int moreSlot = this.showsShipment() ? 4 : 3;
+        int moreSlot = this.showsShipment() ? personSlot() + 3 : personSlot() + 2;
         int moreX = toolbarButtonX(moreSlot);
         int moreY = toolbarButtonY() + toolbarEnterRise(moreSlot);
         if (button == 0 && isInside(mouseX, mouseY, moreX, moreY, infoSize, infoSize)) {

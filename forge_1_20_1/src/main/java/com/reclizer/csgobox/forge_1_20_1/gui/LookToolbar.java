@@ -26,6 +26,10 @@ public final class LookToolbar {
      *  cannot share positional arrays. */
     private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
     private static final int[][] COMPACT_CONTENT = {{30, 29}, {28, 30}, {30, 23}, {5, 21}};
+    /** The armed first-person slot (TACZ weapons) inserts the gloves glyph
+     *  (30x20 in the 32x32 texture) at index 1 and shifts every later slot. */
+    private static final int[][] SHIPMENT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
+    private static final int[][] COMPACT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {30, 23}, {5, 21}};
 
     /** Tooltip lang keys per toolbar button (shipment toolbar, with wear). */
     private static final String[] TOOLTIP_KEYS = {
@@ -43,9 +47,27 @@ public final class LookToolbar {
             "gui.csgobox.csgo_box.toolbar.sticker",
             "gui.csgobox.csgo_box.toolbar.more"
     };
+    /** Tooltip keys with the armed first-person slot at index 1. */
+    private static final String[] TOOLTIP_KEYS_FP = {
+            "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.first_person",
+            "gui.csgobox.csgo_box.toolbar.person",
+            "gui.csgobox.csgo_box.toolbar.info",
+            "gui.csgobox.csgo_box.toolbar.sticker",
+            "gui.csgobox.csgo_box.toolbar.more"
+    };
+    private static final String[] TOOLTIP_KEYS_INSPECT_FP = {
+            "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.first_person",
+            "gui.csgobox.csgo_box.toolbar.person",
+            "gui.csgobox.csgo_box.toolbar.sticker",
+            "gui.csgobox.csgo_box.toolbar.more"
+    };
 
     private static final ResourceLocation ICON_INSPECT =
             new ResourceLocation("csgobox:textures/gui/toolbar/inspect.png");
+    private static final ResourceLocation ICON_FIRST_PERSON =
+            new ResourceLocation("csgobox:textures/gui/toolbar/gloves.png");
     private static final ResourceLocation ICON_PERSON =
             new ResourceLocation("csgobox:textures/gui/toolbar/model.png");
     private static final ResourceLocation ICON_INFO =
@@ -66,29 +88,47 @@ public final class LookToolbar {
     }
 
     /** Draws the toolbar row and updates the hover state from the cursor.
+     *  {@code firstPersonArmed} inserts the TACZ first-person inspect slot
+     *  (gloves glyph) at index 1 and shifts every later slot by one;
      *  {@code specialInspect} lights the inspect button's green edge while
      *  a slot-0 special inspect mode (mob animation / blade combo / music)
      *  is active; {@code efInspect} lights the same edge on the person
      *  button while the Epic Fight battle inspect is active there;
      *  {@code personActive} covers both person mode and the EF battle
-     *  inspect (the white square hands over to slot 1); {@code infoActive}
-     *  lights the wear button while the info panel shows; {@code
-     *  enchantActive} lights the more button while the enchant panel
-     *  shows. */
+     *  inspect (the white square hands over to the person slot);
+     *  {@code infoActive} lights the wear button while the info panel
+     *  shows; {@code enchantActive} lights the more button while the
+     *  enchant panel shows. */
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH,
                        int mouseX, int mouseY, int screenTicks,
-                       boolean shipment, boolean specialInspect,
+                       boolean shipment, boolean firstPersonArmed, boolean specialInspect,
                        boolean personActive, boolean efInspect,
                        boolean infoActive, boolean enchantActive) {
         int size = LookLayout.toolbarButtonSize(screenH);
         int y = LookLayout.toolbarButtonY(screenH);
         // The wear (ⓘ) button ships only in shipment flows; the inspect
         // toolbar is compact [inspect, sticker, more] with no dead slot.
-        ResourceLocation[] icons = shipment
-                ? new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
-                : new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
-        String[] tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
-        int[][] contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
+        // The first-person inspect button rides slot 1 when armed and
+        // shifts every later slot by one.
+        int personSlot = firstPersonArmed ? 2 : 1;
+        int infoSlot = shipment ? personSlot + 1 : -1;
+        int moreSlot = (shipment ? personSlot + 2 : personSlot + 1) + 1;
+        ResourceLocation[] icons;
+        String[] tooltips;
+        int[][] contents;
+        if (firstPersonArmed) {
+            icons = shipment
+                    ? new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                    : new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_STICKER, ICON_MORE};
+            tooltips = shipment ? TOOLTIP_KEYS_FP : TOOLTIP_KEYS_INSPECT_FP;
+            contents = shipment ? SHIPMENT_CONTENT_FP : COMPACT_CONTENT_FP;
+        } else {
+            icons = shipment
+                    ? new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                    : new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
+            tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
+            contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
+        }
         this.hoveredButton = -1;
         for (int i = 0; i < icons.length; i++) {
             int x = LookLayout.toolbarButtonX(i, screenH);
@@ -103,16 +143,16 @@ public final class LookToolbar {
             // square unless person mode takes it; its green edge lights only
             // while a special inspect mode (mob animation / EF battle inspect)
             // is active.
-            boolean active = (i == 0 && !personActive) || (i == 1 && personActive)
-                    || (i == 2 && shipment && infoActive)
-                    || (i == icons.length - 1 && enchantActive);
+            boolean active = (i == 0 && !personActive) || (i == personSlot && personActive)
+                    || (i == infoSlot && infoActive)
+                    || (i == moreSlot && enchantActive);
             if (hover && !active) {
                 guiGraphics.fill(x, by, x + size, by + size,
                         (((alpha * 0x26) >> 8) << 24) | 0xFFFFFF);
             }
             if (active) {
                 guiGraphics.fill(x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
-                if (i == 0 && specialInspect || i == 1 && efInspect) {
+                if (i == 0 && specialInspect || i == personSlot && efInspect) {
                     guiGraphics.fill(x + 2, by + size - 2, x + size - 2, by + size,
                             (alpha << 24) | 0x54FF54);
                 }
