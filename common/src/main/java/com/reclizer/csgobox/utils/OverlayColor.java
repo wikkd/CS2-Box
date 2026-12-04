@@ -29,11 +29,13 @@ public final class OverlayColor {
         return 0xFF2a2a33;
     }
 
-    /** Translucent screen backdrop (theme gray @ alpha 76/255 ≈ 30%) — lets the
-     *  blurred world behind the screen show through clearly (Blur-mod visible;
-     *  readability is carried by the opaque {@link #panel()} containers). */
+    /** Translucent screen backdrop (theme gray @ alpha 140/255 ≈ 55%) — the
+     *  CS2-container look: the world stays visible but clearly recedes. Eras
+     *  with menu blur (1.21.1+/26.x, boosted by ScreenBlurBoost) blur behind
+     *  it; legacy eras (1.20.1/1.18.2 have no vanilla blur) rely on the dim
+     *  alone for text readability over bright scenes. */
     public static int getBackgroundTranslucent() {
-        return ColorTools.withAlpha(getBackgroundColor(), 0x4C);
+        return ColorTools.withAlpha(getBackgroundColor(), 0x8C);
     }
 
     /** Container panel (preview area, item grid, button well). */

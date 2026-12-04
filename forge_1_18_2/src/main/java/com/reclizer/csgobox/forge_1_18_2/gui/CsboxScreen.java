@@ -6,6 +6,8 @@ import com.reclizer.csgobox.forge_1_18_2.sounds.ModSounds;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.util.FormattedCharSequence;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemCsgoBox;
+import com.reclizer.csgobox.forge_1_18_2.box.BoxDefinition;
+import com.reclizer.csgobox.forge_1_18_2.box.BoxRegistry;
 import com.reclizer.csgobox.forge_1_18_2.packet.Networking;
 import com.reclizer.csgobox.forge_1_18_2.packet.PacketCsgoProgress;
 import com.reclizer.csgobox.forge_1_18_2.packet.PacketRequestBoxItems;
@@ -419,11 +421,17 @@ public class CsboxScreen extends Screen {
             if (grade > 4) break;
             if (showNames) {
                 Component component = itemStack1.getItem().getName(itemStack1);
+                // CS2 colours grid names by rarity: reuse the cell bar colour.
+                // Grade 0 carries no tier colour and stays neutral light gray.
+                int nameColor = ColorTools.colorItems(grade);
+                if (nameColor == 0) {
+                    nameColor = 0xFFD3D3D3;
+                }
                 int slotVisualWidth = Math.round(this.width * 9F / 100F);
                 RenderFontTool.drawStringClamped(pose, this.font, component,
                         this.width * 4F / 100 + px * this.width * 9F / 100,
                         this.height * py / 100F, 0, 0, 0.6F,
-                        slotVisualWidth, 0xFFD3D3D3);
+                        slotVisualWidth, nameColor);
             }
         }
         // The "gold" caption travels with the gold slot cell only (same
@@ -432,9 +440,9 @@ public class CsboxScreen extends Screen {
         // stray label on pages without the slot.
         if (showNames && !gradeList.isEmpty() && gradeList.get(gradeList.size() - 1) > 4
                 && this.page == pageCount() - 1) {
-            renderText(pose, new TranslatableComponent("gui.csgobox.csgo_box.label_gold").getVisualOrderText(),
+            RenderFontTool.drawString(pose, this.font, new TranslatableComponent("gui.csgobox.csgo_box.label_gold").getVisualOrderText(),
                     this.width * 4 / 100F + x * this.width * 9 / 100F,
-                    this.height * y / 100F, 0.6F);
+                    this.height * y / 100F, 0, 0, 0.6F, ColorTools.colorItems(5));
         }
         if (pageCount() > 1) {
             // The page counter rides the list header line ("items" caption),
@@ -533,7 +541,7 @@ public class CsboxScreen extends Screen {
                     (this.width - warnWidth) / 2.0F, bgY0 + 5, 0, 0, 1.2F, 0xFFFF4444);
         }
 
-        renderCenteredText(pose, new TranslatableComponent("gui.csgobox.csgo_box.open_box").withStyle(style).getVisualOrderText(),
+        renderCenteredText(pose, openButtonLabel().withStyle(style).getVisualOrderText(),
                 openButtonX(), this.height * 94 / 100, actionButtonWidth(), this.height * 5 / 100, 0.8F,
                 buttonTextColor(mouseX, mouseY, openButtonX(), this.height * 94 / 100,
                         actionButtonWidth(), this.height * 5 / 100, ButtonPalette.OPEN));
@@ -541,6 +549,20 @@ public class CsboxScreen extends Screen {
                 backButtonX(), this.height * 94 / 100, actionButtonWidth(), this.height * 5 / 100, 0.8F,
                 buttonTextColor(mouseX, mouseY, backButtonX(), this.height * 94 / 100,
                         actionButtonWidth(), this.height * 5 / 100, ButtonPalette.DANGER));
+    }
+
+    /** 「开启 · N 点数」 when the box charges Armory Points (open_cost),
+     *  else the plain label. Mirrors the server-side charge in OpenService so
+     *  the button shows what opening actually costs. */
+    private TranslatableComponent openButtonLabel() {
+        if (this.expectedBoxId.isPresent()) {
+            BoxDefinition def = BoxRegistry.get(this.expectedBoxId.get());
+            if (def != null && def.openCost() > 0) {
+                return new TranslatableComponent("gui.csgobox.csgo_box.open_box_cost",
+                        String.valueOf(def.openCost()));
+            }
+        }
+        return new TranslatableComponent("gui.csgobox.csgo_box.open_box");
     }
 
     private int buttonTextColor(int mouseX, int mouseY, int x, int y, int w, int h, ButtonPalette.Style style) {

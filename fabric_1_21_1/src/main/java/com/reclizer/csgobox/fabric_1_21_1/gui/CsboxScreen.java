@@ -4,6 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.reclizer.csgobox.fabric_1_21_1.CsgoBox;
 import com.reclizer.csgobox.fabric_1_21_1.sounds.ModSounds;
 import com.reclizer.csgobox.fabric_1_21_1.item.ItemCsgoBox;
+import com.reclizer.csgobox.fabric_1_21_1.box.BoxDefinition;
+import com.reclizer.csgobox.fabric_1_21_1.box.BoxRegistry;
 import com.reclizer.csgobox.fabric_1_21_1.packet.PacketCsgoProgress;
 import com.reclizer.csgobox.fabric_1_21_1.packet.PacketRequestBoxItems;
 import com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncBoxItems;
@@ -22,6 +24,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
@@ -575,7 +578,7 @@ public class CsboxScreen extends Screen {
             RenderSystem.enableDepthTest();
         }
 
-        renderCenteredText(guiGraphics, Component.translatable("gui.csgobox.csgo_box.open_box").withStyle(style).getVisualOrderText(),
+        renderCenteredText(guiGraphics, openButtonLabel().withStyle(style).getVisualOrderText(),
                 openButtonX(), this.height * 94 / 100, actionButtonWidth(), this.height * 5 / 100, 0.8F);
         renderCenteredText(guiGraphics, Component.translatable("gui.csgobox.csgo_box.back_box").withStyle(style).getVisualOrderText(),
                 backButtonX(), this.height * 94 / 100, actionButtonWidth(), this.height * 5 / 100, 0.8F);
@@ -658,9 +661,16 @@ public class CsboxScreen extends Screen {
             x = px;
             y = py;
             if (grade > 4) break;
-            renderText(guiGraphics, itemLabels.get(i),
+                // CS2 colours grid names by rarity: reuse the cell bar colour.
+                // Grade 0 carries no tier colour and stays neutral light gray.
+                int nameColor = ColorTools.colorItems(grade);
+                if (nameColor == 0) {
+                    nameColor = 0xFFD3D3D3;
+                }
+            RenderFontTool.drawString(guiGraphics, this.font, itemLabels.get(i),
                     this.width * 4F / 100 + px * this.width * 9F / 100,
-                    this.height * py / 100F + offsetY, 0.6F, alpha);
+                    this.height * py / 100F + offsetY, 0, 0, 0.6F,
+                    ColorTools.withAlpha(nameColor, alpha));
         }
         // The "gold" caption travels with the gold slot cell only (same
         // condition as renderPageGrid's slot draw); drawing it unconditionally
@@ -668,10 +678,25 @@ public class CsboxScreen extends Screen {
         // stray label on pages without the slot.
         if (!gradeList.isEmpty() && gradeList.get(gradeList.size() - 1) > 4
                 && page == pageCount() - 1) {
-            renderText(guiGraphics, goldLabel,
+            RenderFontTool.drawString(guiGraphics, this.font, goldLabel,
                     this.width * 4 / 100F + x * this.width * 9 / 100F,
-                    this.height * y / 100F + offsetY, 0.6F, alpha);
+                    this.height * y / 100F + offsetY, 0, 0, 0.6F,
+                    ColorTools.withAlpha(ColorTools.colorItems(5), alpha));
         }
+    }
+
+    /** 「开启 · N 点数」 when the box charges Armory Points (open_cost),
+     *  else the plain label. Mirrors the server-side charge in OpenService so
+     *  the button shows what opening actually costs. */
+    private MutableComponent openButtonLabel() {
+        if (this.expectedBoxId.isPresent()) {
+            BoxDefinition def = BoxRegistry.get(this.expectedBoxId.get());
+            if (def != null && def.openCost() > 0) {
+                return Component.translatable("gui.csgobox.csgo_box.open_box_cost",
+                        String.valueOf(def.openCost()));
+            }
+        }
+        return Component.translatable("gui.csgobox.csgo_box.open_box");
     }
 
     private void renderCenteredText(GuiGraphics guiGraphics, FormattedCharSequence text,

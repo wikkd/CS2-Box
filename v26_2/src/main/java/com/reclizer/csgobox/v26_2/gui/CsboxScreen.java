@@ -4,6 +4,8 @@ import com.reclizer.csgobox.v26_2.CsgoBox;
 import com.reclizer.csgobox.utils.ColorTools;
 import com.reclizer.csgobox.v26_2.sounds.ModSounds;
 import com.reclizer.csgobox.v26_2.item.ItemCsgoBox;
+import com.reclizer.csgobox.v26_2.box.BoxDefinition;
+import com.reclizer.csgobox.v26_2.box.BoxRegistry;
 import com.reclizer.csgobox.v26_2.packet.PacketCsgoProgress;
 import com.reclizer.csgobox.v26_2.utils.HudVisibility;
 import com.reclizer.csgobox.v26_2.packet.PacketRequestBoxItems;
@@ -26,6 +28,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.resources.Identifier;
@@ -509,6 +512,12 @@ public class CsboxScreen extends Screen {
             if (grade > 4) break;
             if (showNames) {
                 Component component = itemStack1.getItem().getName(itemStack1);
+                // CS2 colours grid names by rarity: reuse the cell bar colour.
+                // Grade 0 carries no tier colour and stays neutral light gray.
+                int nameColor = ColorTools.colorItems(grade);
+                if (nameColor == 0) {
+                    nameColor = 0xFFD3D3D3;
+                }
                 // Clamp to one grid slot (9% of screen width). At scale 0.6,
                 // a natural Chinese name like "下界合金剑" is short enough
                 // to render untruncated, but longer localisation keys or
@@ -517,7 +526,7 @@ public class CsboxScreen extends Screen {
                 RenderFontTool.drawStringClamped(guiGraphics, this.font, component,
                         this.width * 4F / 100 + px * this.width * 9F / 100,
                         this.height * py / 100F, 0, 0, 0.6F,
-                        slotVisualWidth, 0xFFD3D3D3);
+                        slotVisualWidth, nameColor);
             }
         }
         // The "gold" caption travels with the gold slot cell only (same
@@ -526,9 +535,9 @@ public class CsboxScreen extends Screen {
         // stray label on pages without the slot.
         if (showNames && !gradeList.isEmpty() && gradeList.get(gradeList.size() - 1) > 4
                 && this.page == pageCount() - 1) {
-            renderText(guiGraphics, Component.translatable("gui.csgobox.csgo_box.label_gold").getVisualOrderText(),
+            RenderFontTool.drawString(guiGraphics, this.font, Component.translatable("gui.csgobox.csgo_box.label_gold").getVisualOrderText(),
                     this.width * 4 / 100F + x * this.width * 9 / 100F,
-                    this.height * y / 100F, 0.6F);
+                    this.height * y / 100F, 0, 0, 0.6F, ColorTools.colorItems(5));
         }
         if (pageCount() > 1) {
             // The page counter rides the list header line ("items" caption),
@@ -646,7 +655,7 @@ public class CsboxScreen extends Screen {
             guiGraphics.nextStratum();
         }
 
-        renderCenteredText(guiGraphics, Component.translatable("gui.csgobox.csgo_box.open_box").withStyle(style).getVisualOrderText(),
+        renderCenteredText(guiGraphics, openButtonLabel().withStyle(style).getVisualOrderText(),
                 openButtonX(), this.height * 94 / 100, actionButtonWidth(), this.height * 5 / 100, 0.8F,
                 buttonTextColor(mouseX, mouseY, openButtonX(), this.height * 94 / 100,
                         actionButtonWidth(), this.height * 5 / 100, ButtonPalette.OPEN));
@@ -654,6 +663,20 @@ public class CsboxScreen extends Screen {
                 backButtonX(), this.height * 94 / 100, actionButtonWidth(), this.height * 5 / 100, 0.8F,
                 buttonTextColor(mouseX, mouseY, backButtonX(), this.height * 94 / 100,
                         actionButtonWidth(), this.height * 5 / 100, ButtonPalette.DANGER));
+    }
+
+    /** 「开启 · N 点数」 when the box charges Armory Points (open_cost),
+     *  else the plain label. Mirrors the server-side charge in OpenService so
+     *  the button shows what opening actually costs. */
+    private MutableComponent openButtonLabel() {
+        if (this.expectedBoxId.isPresent()) {
+            BoxDefinition def = BoxRegistry.get(this.expectedBoxId.get());
+            if (def != null && def.openCost() > 0) {
+                return Component.translatable("gui.csgobox.csgo_box.open_box_cost",
+                        String.valueOf(def.openCost()));
+            }
+        }
+        return Component.translatable("gui.csgobox.csgo_box.open_box");
     }
 
     private int buttonTextColor(int mouseX, int mouseY, int x, int y, int w, int h, ButtonPalette.Style style) {
