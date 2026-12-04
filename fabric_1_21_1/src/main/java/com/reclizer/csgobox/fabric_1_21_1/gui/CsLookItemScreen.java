@@ -700,23 +700,38 @@ public class CsLookItemScreen extends Screen {
         int left = this.width * 25 / 100;
         int right = this.width * 75 / 100;
         int y = this.height * 13 / 100;
+        int barH = 4;
         if (this.grade < 1) {
-            AnimRenderOps.fill(guiGraphics, left, y, right, y + 4,
+            AnimRenderOps.fill(guiGraphics, left, y, right, y + barH,
                     (alpha << 24) | 0xD3D3D3);
             return;
         }
-        int gap = 2;
-        int segW = (right - left - (segCount - 1) * gap) / segCount;
-        int x = left;
+        // CS2 reveal rarity bar: one continuous strip flowing low
+        // -> high tier colour, the inspected tier pinned by a needle.
+        float span = (right - left) / (float) segCount;
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0, this.height, 0);
+        guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(-90));
+        int px = left;
         for (int tier = 1; tier <= segCount; tier++) {
-            boolean current = tier == this.grade;
-            int w = tier == segCount ? right - x : segW;
-            int segAlpha = current ? alpha : alpha * 3 / 4;
-            int top = current ? y - 2 : y;
-            AnimRenderOps.fill(guiGraphics, x, top, x + w, y + 4,
-                    (segAlpha << 24) | (gradeColor(tier) & 0xFFFFFF));
-            x += w + gap;
+            int cx = Math.round(left + (tier - 0.5F) * span);
+            if (tier == 1) {
+                AnimRenderOps.fill(guiGraphics, px, y, cx, y + barH,
+                        (alpha << 24) | (gradeColor(1) & 0xFFFFFF));
+            } else {
+                AnimRenderOps.fillGradient(guiGraphics, this.height - (y + barH), px,
+                        this.height - y, cx,
+                        (alpha << 24) | (gradeColor(tier - 1) & 0xFFFFFF),
+                        (alpha << 24) | (gradeColor(tier) & 0xFFFFFF));
+            }
+            px = cx;
         }
+        AnimRenderOps.fill(guiGraphics, px, y, right, y + barH,
+                (alpha << 24) | (gradeColor(segCount) & 0xFFFFFF));
+        guiGraphics.pose().popPose();
+        int nx = Math.round(left + (this.grade - 0.5F) * span);
+        AnimRenderOps.fill(guiGraphics, nx - 1, y - 3, nx + 1, y + barH + 3,
+                (alpha << 24) | 0xFFFFFF);
     }
 
     /** Source box label for the CS2 subtitle line: the browse carry-over
