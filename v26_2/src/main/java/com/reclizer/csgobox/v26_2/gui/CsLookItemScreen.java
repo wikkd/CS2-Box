@@ -781,20 +781,18 @@ public class CsLookItemScreen extends Screen {
                     && mouseY >= prevRect[1] && mouseY <= prevRect[3];
             boolean nextHover = mouseX >= nextRect[0] && mouseX <= nextRect[2]
                     && mouseY >= nextRect[1] && mouseY <= nextRect[3];
-            boolean hasPrev = this.browseIndex > 0;
-            boolean hasNext = this.browseIndex < this.browseItems.size() - 1;
             RenderFontTool.drawString(guiGraphics, this.font,
                     Component.literal("<").getVisualOrderText(),
                     prevRect[0] + 14, prevRect[1] + 2, 0, 0, 2.2F,
-                    !hasPrev ? 0xFF484848 : prevHover ? 0xFFFFFFFF : 0xFFB0B0B0);
+                    prevHover ? 0xFFFFFFFF : 0xFFB0B0B0);
             RenderFontTool.drawString(guiGraphics, this.font,
                     Component.literal(">").getVisualOrderText(),
                     nextRect[0] + 14, nextRect[1] + 2, 0, 0, 2.2F,
-                    !hasNext ? 0xFF484848 : nextHover ? 0xFFFFFFFF : 0xFFB0B0B0);
+                    nextHover ? 0xFFFFFFFF : 0xFFB0B0B0);
 
             // Neighbour peeks: name + rarity-coloured dot beside each arrow.
-            if (hasPrev) {
-                ItemStack prevItem = this.browseItems.get(this.browseIndex - 1);
+            {
+                ItemStack prevItem = this.browseItems.get((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size());
                 Component prevName = prevItem.getItem().getName(prevItem);
                 float peekW = this.font.width(prevName.getVisualOrderText()) * 0.6F;
                 float peekX = prevRect[0];
@@ -803,10 +801,10 @@ public class CsLookItemScreen extends Screen {
                         peekX, peekY, 0, 0, 0.6F, 0xFFAAAAAA);
                 AnimRenderOps.fill(guiGraphics, (int) (peekX + peekW + 4), (int) peekY + 2,
                         (int) (peekX + peekW + 8), (int) peekY + 6,
-                        0xFF000000 | (gradeColor(this.browseGrades.get(this.browseIndex - 1)) & 0xFFFFFF));
+                        0xFF000000 | (gradeColor(this.browseGrades.get((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size())) & 0xFFFFFF));
             }
-            if (hasNext) {
-                ItemStack nextItem = this.browseItems.get(this.browseIndex + 1);
+            {
+                ItemStack nextItem = this.browseItems.get((this.browseIndex + 1) % this.browseItems.size());
                 Component nextName = nextItem.getItem().getName(nextItem);
                 float peekW = this.font.width(nextName.getVisualOrderText()) * 0.6F;
                 float peekX = nextRect[2] - peekW - 10;
@@ -815,7 +813,7 @@ public class CsLookItemScreen extends Screen {
                         peekX, peekY, 0, 0, 0.6F, 0xFFAAAAAA);
                 AnimRenderOps.fill(guiGraphics, (int) (peekX + peekW + 4), (int) peekY + 2,
                         (int) (peekX + peekW + 8), (int) peekY + 6,
-                        0xFF000000 | (gradeColor(this.browseGrades.get(this.browseIndex + 1)) & 0xFFFFFF));
+                        0xFF000000 | (gradeColor(this.browseGrades.get((this.browseIndex + 1) % this.browseItems.size())) & 0xFFFFFF));
             }
         }
 
@@ -905,11 +903,11 @@ public class CsLookItemScreen extends Screen {
             int[] prevRect = browseArrowRect(-1);
             int[] nextRect = browseArrowRect(1);
             if (cx >= prevRect[0] && cx <= prevRect[2] && cy >= prevRect[1] && cy <= prevRect[3]) {
-                switchTo(this.browseIndex - 1);
+                switchTo((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size());
                 return true;
             }
             if (cx >= nextRect[0] && cx <= nextRect[2] && cy >= nextRect[1] && cy <= nextRect[3]) {
-                switchTo(this.browseIndex + 1);
+                switchTo((this.browseIndex + 1) % this.browseItems.size());
                 return true;
             }
         }
