@@ -390,16 +390,16 @@ public class CsLookItemScreen extends Screen {
                     (fadeAlpha << 24) | 0x000000);
         }
 
-        float scale = (previewTextureSize() / 16F) * (0.9F + 0.1F * enterE());
+        float scale = (showcaseSquareSize() / 16F) * (0.9F + 0.1F * enterE());
         int dividerY = this.height - 18 - toolbarButtonSize();
         AnimRenderOps.fill(guiGraphics, this.width * 25 / 100, dividerY,
                 this.width * 75 / 100, dividerY + 1, 0xFFD3D3D3);
         renderGradeBar(guiGraphics);
         // Centre the result preview in the available band; mouseDragged below
-        // uses the same previewPixelX/Y/size so drag-detection matches what
+        // uses the same showcase square so drag-detection matches what
         // the user sees.
         AnimRenderOps.renderItem3DUnclipped(guiGraphics, openItem, this.player,
-                previewPixelX(), previewPixelY(),
+                showcasePixelX(), showcasePixelY(),
                 this.itemDrag.rotation(), scale);
 
         int btnX = backButtonX();
@@ -924,6 +924,24 @@ public class CsLookItemScreen extends Screen {
         RenderFontTool.drawString(guiGraphics, this.font, text, textX, textY, 0, 0, scale, color);
     }
 
+    /** Creature showcase (mobAnimMode): frame the model big and centred,
+     *  CS2 agent-inspect style; otherwise the normal item square. */
+    private int showcaseSquareSize() {
+        return this.mobAnimMode
+                ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
+                : previewTextureSize();
+    }
+
+    private int showcasePixelX() {
+        return (this.width - showcaseSquareSize()) / 2;
+    }
+
+    private int showcasePixelY() {
+        return this.mobAnimMode
+                ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
+                : previewPixelY();
+    }
+
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         double mouseX = event.x();
@@ -932,9 +950,9 @@ public class CsLookItemScreen extends Screen {
         // and vertically inside the 16%–92% container). The previous code
         // used width*37% + frameWidth as the centre of an upper-left
         // rectangle, which no longer matched the centred draw site.
-        int size = previewTextureSize();
-        int x = previewPixelX();
-        int y = previewPixelY();
+        int size = showcaseSquareSize();
+        int x = showcasePixelX();
+        int y = showcasePixelY();
         boolean isInRange = mouseX >= x && mouseX <= x + size
                 && mouseY >= y && mouseY <= y + size;
         if (event.button() == 0 && isInRange) {

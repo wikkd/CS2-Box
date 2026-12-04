@@ -411,7 +411,7 @@ public class CsLookItemScreen extends Screen {
                     (fadeAlpha << 24) | 0x000000);
         }
 
-        int frameWidth = width * 26 / 100;
+        int frameWidth = showcaseSquareSize();
         float scale = (frameWidth / 16F) * (0.9F + 0.1F * enterE());
         int dividerY = this.height - 18 - toolbarButtonSize();
         AnimRenderOps.fill(guiGraphics, this.width * 25 / 100, dividerY,
@@ -428,7 +428,7 @@ public class CsLookItemScreen extends Screen {
                 EpicFightInspect.render(guiGraphics, mouseX, mouseY, partialTicks);
             } else {
                 AnimRenderOps.renderItem3D(guiGraphics, openItem, this.player,
-                        this.width * 37 / 100, this.height * 30 / 100, this.itemDrag.rotation(), scale);
+                        showcasePixelX(), showcasePixelY(), this.itemDrag.rotation(), scale);
             }
         }
 
@@ -951,6 +951,26 @@ public class CsLookItemScreen extends Screen {
         RenderFontTool.drawString(guiGraphics, this.font, text, textX, textY, 0, 0, scale, 0xFFFFFFFF);
     }
 
+    /** Creature showcase (mobAnimMode): frame the model big and centred,
+     *  CS2 agent-inspect style; otherwise the legacy item square. */
+    private int showcaseSquareSize() {
+        return this.mobAnimMode
+                ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
+                : this.width * 26 / 100;
+    }
+
+    private int showcasePixelX() {
+        return this.mobAnimMode
+                ? (this.width - showcaseSquareSize()) / 2
+                : this.width * 37 / 100;
+    }
+
+    private int showcasePixelY() {
+        return this.mobAnimMode
+                ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
+                : this.height * 30 / 100;
+    }
+
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         // EF battle inspect: the widget handles its own camera drag inside
@@ -958,9 +978,9 @@ public class CsLookItemScreen extends Screen {
         if (EpicFightInspect.isActive() && EpicFightInspect.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
             return true;
         }
-        float frameWidth = this.width * 26F / 100F;
-        float itemCenterX = this.width * 37F / 100F + frameWidth;
-        float itemCenterY = this.height * 30F / 100F;
+        float frameWidth = showcaseSquareSize();
+        float itemCenterX = showcasePixelX() + frameWidth * 0.5F;
+        float itemCenterY = showcasePixelY() + frameWidth * 0.5F;
         float range = frameWidth * 0.7F;
         boolean isInRange = mouseX >= itemCenterX - range && mouseX <= itemCenterX + range
                 && mouseY >= itemCenterY - range && mouseY <= itemCenterY + range;
