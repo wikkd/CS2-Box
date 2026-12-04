@@ -1661,6 +1661,76 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
         return bounds;
     }
 
+    public static void renderPersonHeldPreview(PoseStack pose, ItemStack stack, LivingEntity player,
+                                               int cx, int cy, float mouseX, float mouseY, float scale) {
+        LivingEntity carrier = armorPlayerInstance(player.level);
+        if (carrier != null && player != null && personInstallOnPreview(carrier, stack, player)) {
+            ModelBounds bounds = personPreviewBounds(stack, carrier);
+            if (bounds != NO_BOUNDS) {
+                float centreX = cx + 8F * scale;
+                float centreY = cy + 8F * scale;
+                float yawOff = Math.max(-35F, Math.min(35F, (mouseX - centreX) * 0.6F));
+                float pitchOff = Math.max(-25F, Math.min(25F, (mouseY - centreY) * 0.4F));
+                carrier.yBodyRot = 180F + yawOff;
+                carrier.yBodyRotO = carrier.yBodyRot;
+                carrier.yHeadRot = 180F + yawOff;
+                carrier.yHeadRotO = carrier.yHeadRot;
+                carrier.setXRot(pitchOff);
+                carrier.xRotO = pitchOff;
+                carrier.setYRot(180F + yawOff);
+                if (renderEntityPreview(pose, carrier, bounds, cx, cy,
+                        Quat.fromAxisAngle(0F, 1F, 0F, 0F), scale)) {
+                    return;
+                }
+            }
+        }
+        renderItem2D(player, pose, stack, cx, cy, scale);
+    }
+
+    /** Equips the shared carrier as "the viewer right now": armor and
+     *  offhand copied from the viewer, main hand replaced by the inspected
+     *  item. Every equipment slot is wiped first (shared-carrier
+     *  discipline). */
+    private static boolean personInstallOnPreview(LivingEntity carrier, ItemStack stack, LivingEntity viewer) {
+        try {
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            carrier.setItemSlot(EquipmentSlot.HEAD, viewer.getItemBySlot(EquipmentSlot.HEAD));
+            carrier.setItemSlot(EquipmentSlot.CHEST, viewer.getItemBySlot(EquipmentSlot.CHEST));
+            carrier.setItemSlot(EquipmentSlot.LEGS, viewer.getItemBySlot(EquipmentSlot.LEGS));
+            carrier.setItemSlot(EquipmentSlot.FEET, viewer.getItemBySlot(EquipmentSlot.FEET));
+            carrier.setItemSlot(EquipmentSlot.OFFHAND, viewer.getItemBySlot(EquipmentSlot.OFFHAND));
+            carrier.setItemSlot(EquipmentSlot.MAINHAND, stack);
+            return true;
+        } catch (Throwable t) {
+            LOGGER.warn("Person preview install failed for {}",
+                    ForgeRegistries.ITEMS.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
+    /** Bounds of the person-held carrier, cached per item id (the span
+     *  of a player model barely moves with armor; probing every frame
+     *  is waste). The carrier must already be equipped when probing. */
+    private static final java.util.Map<String, Object> PERSON_PROBE_BOUNDS = new java.util.HashMap<>();
+
+    private static ModelBounds personPreviewBounds(ItemStack stack, Entity carrier) {
+        String cacheKey = "person:" + ForgeRegistries.ITEMS.getKey(stack.getItem()).toString();
+        Object cached = PERSON_PROBE_BOUNDS.get(cacheKey);
+        if (cached instanceof ModelBounds bounds) {
+            return bounds;
+        }
+        ModelBounds bounds = probeEntityBounds(carrier);
+        if (bounds == NO_BOUNDS) {
+            LOGGER.info("[csgobox] person preview: {} probe empty; staying on the flat icon", cacheKey);
+        } else {
+            LOGGER.info("[csgobox] person preview: {} span={} (player-carrier fit)", cacheKey, bounds.span());
+        }
+        PERSON_PROBE_BOUNDS.put(cacheKey, bounds);
+        return bounds;
+    }
+
     /** The dispatcher's private shadow switch ({@code shouldRenderShadow}),
      *  resolved once via reflection. The shadow pass must be suppressed
      *  around preview renders because the preview entities are fully

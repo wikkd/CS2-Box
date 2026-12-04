@@ -82,6 +82,7 @@
   "gui.csgobox.csgo_box.wear_ww": "Well-Worn",
   "gui.csgobox.csgo_box.wear_bs": "Battle-Scarred",
   "gui.csgobox.csgo_box.toolbar.inspect": "Inspect (click again to cycle inspect modes)",
+  "gui.csgobox.csgo_box.toolbar.person": "Character Model",
   "gui.csgobox.csgo_box.toolbar.info": "Wear Rating",
   "gui.csgobox.csgo_box.toolbar.sticker": "Change Inspect Scenery",
   "gui.csgobox.csgo_box.toolbar.more": "More",

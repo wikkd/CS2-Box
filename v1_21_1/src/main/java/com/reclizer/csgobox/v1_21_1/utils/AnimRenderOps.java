@@ -2635,6 +2635,79 @@ public final class AnimRenderOps {
         return bounds;
     }
 
+    public static void renderPersonHeldPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
+                                               int cx, int cy, float mouseX, float mouseY, float scale) {
+        LivingEntity carrier = curiosPlayerInstance(player.level());
+        if (carrier != null && player != null && personInstallOnPreview(carrier, stack, player)) {
+            ModelBounds bounds = personPreviewBounds(stack, carrier);
+            if (bounds != NO_BOUNDS) {
+                float centreX = cx + 8F * scale;
+                float centreY = cy + 8F * scale;
+                float yawOff = Math.max(-35F, Math.min(35F, (mouseX - centreX) * 0.6F));
+                float pitchOff = Math.max(-25F, Math.min(25F, (mouseY - centreY) * 0.4F));
+                carrier.yBodyRot = 180F + yawOff;
+                carrier.yBodyRotO = carrier.yBodyRot;
+                carrier.yHeadRot = 180F + yawOff;
+                carrier.yHeadRotO = carrier.yHeadRot;
+                carrier.setXRot(pitchOff);
+                carrier.xRotO = pitchOff;
+                if (renderEntityPreview(gg, carrier, bounds, cx, cy,
+                        Quat.fromAxisAngle(0F, 1F, 0F, 0F), scale)) {
+                    return;
+                }
+            }
+        }
+        renderItem2DFlat(player, gg, stack, cx, cy, scale);
+    }
+
+    /** Equips the shared carrier as "the viewer right now": armor and
+     *  offhand copied from the viewer, main hand replaced by the inspected
+     *  item. Every equipment slot is wiped first (shared-carrier
+     *  discipline) and the curios slots too behind the mod gate. */
+    private static boolean personInstallOnPreview(LivingEntity carrier, ItemStack stack, LivingEntity viewer) {
+        try {
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            if (ModList.get().isLoaded("curios")) {
+                curiosClearWearables(carrier);
+            }
+            carrier.setItemSlot(EquipmentSlot.HEAD, viewer.getItemBySlot(EquipmentSlot.HEAD));
+            carrier.setItemSlot(EquipmentSlot.CHEST, viewer.getItemBySlot(EquipmentSlot.CHEST));
+            carrier.setItemSlot(EquipmentSlot.LEGS, viewer.getItemBySlot(EquipmentSlot.LEGS));
+            carrier.setItemSlot(EquipmentSlot.FEET, viewer.getItemBySlot(EquipmentSlot.FEET));
+            carrier.setItemSlot(EquipmentSlot.OFFHAND, viewer.getItemBySlot(EquipmentSlot.OFFHAND));
+            carrier.setItemSlot(EquipmentSlot.MAINHAND, stack);
+            return true;
+        } catch (Throwable t) {
+            LOGGER.warn("Person preview install failed for {}",
+                    BuiltInRegistries.ITEM.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
+    /** Bounds of the person-held carrier, cached per item id (the span
+     *  of a player model barely moves with armor; probing every frame
+     *  is waste). The carrier must already be equipped when probing. */
+    private static final Map<String, Object> PERSON_PREVIEW_BOUNDS = new HashMap<>();
+
+    private static ModelBounds personPreviewBounds(ItemStack stack, Entity carrier) {
+        String cacheKey = "person:" + BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        Object cached = PERSON_PREVIEW_BOUNDS.get(cacheKey);
+        if (cached instanceof ModelBounds bounds) {
+            return bounds;
+        }
+        if (cached == NO_CENTER) {
+            return NO_BOUNDS;
+        }
+        ModelBounds bounds = probeEntityBounds(carrier);
+        if (bounds == NO_BOUNDS) {
+            LOGGER.info("[csgobox] person preview: {} probe empty; staying on the flat icon", cacheKey);
+        }
+        PERSON_PREVIEW_BOUNDS.put(cacheKey, bounds == NO_BOUNDS ? NO_CENTER : bounds);
+        return bounds;
+    }
+
     /** Bounds of the player carrier wearing {@code stack}, cached per item
      *  id — a one-shot INFO records the fit the first time each piece is
      *  probed (same diagnostic shape as the entity previews). */

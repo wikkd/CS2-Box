@@ -104,6 +104,11 @@ public class CsLookItemScreen extends Screen {
      *  renders as a living entity. */
     private boolean mobAnimMode = false;
 
+    /** CS2 agent-style inspect: show the viewer's own character (skin +
+     *  worn armor + offhand) holding the inspected item. Armed by the
+     *  person toolbar button; not available for creature-backed items. */
+    private boolean personMode = false;
+
     /** Inspect-button position in a blade's cycle (rack pose flip → combo
      *  motion → stop): set once the pose has been flipped, so the next
      *  click starts the combo motion instead. Reset whenever the screen
@@ -292,6 +297,11 @@ public class CsLookItemScreen extends Screen {
             // rigged-figure widget (with camera controls) replaces the
             // flat item render for EF weapons.
             EpicFightInspect.render(guiGraphics, mouseX, mouseY, partialTicks);
+        } else if (this.personMode) {
+            // CS2 agent-style: the viewer's own character holding the item,
+            // posture following the cursor (vanilla-inventory style).
+            AnimRenderOps.renderPersonHeldPreview(guiGraphics, openItem, this.player,
+                    showcasePixelX(), showcasePixelY(), mouseX, mouseY, scale);
         } else {
             // 检视页方块特效（BE 动画 + 粒子，2026-11-20）：begin/end 只包住
             // 本页的 3D 渲染调用——拖拽页/网格/终端机路径不设标志，行为不变。
@@ -322,8 +332,8 @@ public class CsLookItemScreen extends Screen {
         boolean specialInspect = this.mobAnimMode || EpicFightInspect.isActive()
                 || SlashBladeComboInspect.isActive() || DiscInspect.isPlaying();
         this.toolbar.render(guiGraphics, this.font, this.width, this.height,
-                mouseX, mouseY, this.screenTicks, showsShipment(), specialInspect, this.showInfoPanel,
-                this.showEnchantPanel);
+                mouseX, mouseY, this.screenTicks, showsShipment(), specialInspect, this.personMode,
+                this.showInfoPanel, this.showEnchantPanel);
     }
 
     private void renderInfoPanel(GuiGraphics guiGraphics) {
@@ -355,7 +365,7 @@ public class CsLookItemScreen extends Screen {
         }
         int cardW = maxRowW + padX * 2;
         int cardH = labelKeys.length * rowH + padY * 2;
-        int anchorX = toolbarButtonX(1) + toolbarButtonSize() / 2;
+        int anchorX = toolbarButtonX(2) + toolbarButtonSize() / 2;
         int cardX = anchorX - cardW / 2;
         cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
         int cardBottom = toolbarButtonY() - 8;
@@ -412,7 +422,7 @@ public class CsLookItemScreen extends Screen {
         }
         int cardW = maxRowW + padX * 2;
         int cardH = (this.enchantRows.size() + (this.oddsText != null ? 1 : 0)) * rowH + padY * 2;
-        int moreSlot = showsShipment() ? 3 : 2;
+        int moreSlot = showsShipment() ? 4 : 3;
         int anchorX = toolbarButtonX(moreSlot) + toolbarButtonSize() / 2;
         int cardX = anchorX - cardW / 2;
         cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
@@ -462,6 +472,7 @@ public class CsLookItemScreen extends Screen {
         this.oddsText = null;
         this.showInfoPanel = false;
         this.showEnchantPanel = false;
+        this.personMode = false;
         DiscInspect.stop();
         if (this.player != null) {
             this.player.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
@@ -746,7 +757,7 @@ public class CsLookItemScreen extends Screen {
     /** Creature showcase (mobAnimMode): frame the model big and centred,
      *  CS2 agent-inspect style; otherwise the normal item square. */
     private int showcaseSquareSize() {
-        return this.mobAnimMode
+        return this.mobAnimMode || this.personMode
                 ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
                 : previewTextureSize();
     }
@@ -756,7 +767,7 @@ public class CsLookItemScreen extends Screen {
     }
 
     private int showcasePixelY() {
-        return this.mobAnimMode
+        return this.mobAnimMode || this.personMode
                 ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
                 : previewPixelY();
     }
@@ -777,7 +788,7 @@ public class CsLookItemScreen extends Screen {
         int y = showcasePixelY();
         boolean isInRange = mouseX >= x && mouseX <= x + size
                 && mouseY >= y && mouseY <= y + size;
-        if (button == 0 && isInRange) {
+        if (button == 0 && isInRange && !this.personMode) {
             this.itemDrag.accumulate(dragX, dragY);
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -837,6 +848,7 @@ public class CsLookItemScreen extends Screen {
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, inspectX, inspectY, infoSize, infoSize)) {
+            this.personMode = false;
             // Audio items (records, plus third-party inspect-audio provider
             // matches): the inspect button doubles as the music switch
             // (play/stop). They carry no special inspect mode, so none of the
@@ -878,11 +890,25 @@ public class CsLookItemScreen extends Screen {
             }
             return true;
         }
-        // Wear (ⓘ, slot 1) exists in shipment flows only: the inspect flow
+        // Person button (slot 1): CS2 agent-style inspect of the viewer's own
+        // character holding the item. Creature-backed items are excluded —
+        // they keep the mob-animation showcase on the inspect button.
+        int personX = toolbarButtonX(1);
+        int personY = toolbarButtonY() + toolbarEnterRise(1);
+        if (button == 0 && !AnimRenderOps.hasPreviewMobInstance()
+                && ButtonPalette.isInside(mouseX, mouseY, personX, personY, infoSize, infoSize)) {
+            this.personMode = !this.personMode;
+            if (this.personMode) {
+                this.showInfoPanel = false;
+                this.showEnchantPanel = false;
+            }
+            return true;
+        }
+        // Wear (ⓘ, slot 2) exists in shipment flows only: the inspect flow
         // (previousScreen set) confirms nothing, so wear stays unviewable.
         if (this.showsShipment()) {
-            int infoX = toolbarButtonX(1);
-            int infoY = toolbarButtonY() + toolbarEnterRise(1);
+            int infoX = toolbarButtonX(2);
+            int infoY = toolbarButtonY() + toolbarEnterRise(2);
             if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, infoX, infoY, infoSize, infoSize)) {
                 this.showInfoPanel = !this.showInfoPanel;
                 if (this.showInfoPanel) {
@@ -891,7 +917,7 @@ public class CsLookItemScreen extends Screen {
                 return true;
             }
         }
-        int stickerSlot = this.showsShipment() ? 2 : 1;
+        int stickerSlot = this.showsShipment() ? 3 : 2;
         int stickerX = toolbarButtonX(stickerSlot);
         int stickerY = toolbarButtonY() + toolbarEnterRise(stickerSlot);
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, stickerX, stickerY, infoSize, infoSize)) {
@@ -900,7 +926,7 @@ public class CsLookItemScreen extends Screen {
         }
         // More (last slot): enchanted items toggle the enchant panel; the
         // cards are mutually exclusive so the two anchors never overlap.
-        int moreSlot = this.showsShipment() ? 3 : 2;
+        int moreSlot = this.showsShipment() ? 4 : 3;
         int moreX = toolbarButtonX(moreSlot);
         int moreY = toolbarButtonY() + toolbarEnterRise(moreSlot);
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, moreX, moreY, infoSize, infoSize)) {
@@ -994,6 +1020,7 @@ public class CsLookItemScreen extends Screen {
         AnimRenderOps.resetPreviewMobAnimation();
         DiscInspect.stop();
         this.mobAnimMode = false;
+        this.personMode = false;
         EpicFightInspect.clear();
         SlashBladeComboInspect.stop();
         this.slashBladePoseFlipped = false;

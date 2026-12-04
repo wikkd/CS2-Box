@@ -1315,6 +1315,79 @@ public final class AnimRenderOps {
         }
     }
 
+    public static void renderPersonHeldPreview(GuiGraphicsExtractor gg, ItemStack stack, LivingEntity player,
+                                               int cx, int cy, float mouseX, float mouseY, float scale) {
+        LivingEntity carrier = previewPlayerInstance(player.level());
+        if (carrier == null || player == null || !personInstallOnPreview(carrier, stack, player)) {
+            renderItem2D(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        AABB bounds = carrier.getBoundingBox();
+        float span = (float) Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
+        if (span <= 0.0F) {
+            renderItem2D(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        // CS2 agent posture: body yaw and head pitch track the cursor the
+        // way the vanilla inventory body does (O-fields too, or the
+        // interpolator smears the pose across frames). Applied before
+        // extractEntity snapshots the render state.
+        float centreX = cx + 8F * scale;
+        float centreY = cy + 8F * scale;
+        float yawOff = Math.max(-35F, Math.min(35F, (mouseX - centreX) * 0.6F));
+        float pitchOff = Math.max(-25F, Math.min(25F, (mouseY - centreY) * 0.4F));
+        carrier.yBodyRot = 180F + yawOff;
+        carrier.yBodyRotO = carrier.yBodyRot;
+        carrier.yHeadRot = 180F + yawOff;
+        carrier.yHeadRotO = carrier.yHeadRot;
+        carrier.setXRot(pitchOff);
+        carrier.xRotO = pitchOff;
+        EntityRenderState state;
+        try {
+            state = sanitizeEntityPreviewState(
+                    Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(carrier, 1.0F));
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("Person preview render state extraction failed; degrading to the flat icon", t);
+            state = null;
+        }
+        if (state == null) {
+            renderItem2D(player, gg, stack, cx, cy, scale);
+            return;
+        }
+        int textureSize = Math.max(1, Math.round(16.0F * scale));
+        int pad = textureSize / 4;
+        gg.getRenderState().addPicturesInPictureState(new EntityIcon3DRenderState(
+                state,
+                0.0F, 0.0F, 0.0F,
+                textureSize, span,
+                0.0F, (float) bounds.getYsize() * 0.5F, 0.0F,
+                0.0F,
+                cx - pad, cy - pad, cx + textureSize + pad, cy + textureSize + pad));
+    }
+
+    /** Equips the shared carrier as "the viewer right now": armor and
+     *  offhand copied from the viewer, main hand replaced by the inspected
+     *  item. Every equipment slot is wiped first (shared-carrier
+     *  discipline). */
+    private static boolean personInstallOnPreview(LivingEntity carrier, ItemStack stack, LivingEntity viewer) {
+        try {
+            for (EquipmentSlot clearSlot : EquipmentSlot.values()) {
+                carrier.setItemSlot(clearSlot, ItemStack.EMPTY);
+            }
+            carrier.setItemSlot(EquipmentSlot.HEAD, viewer.getItemBySlot(EquipmentSlot.HEAD));
+            carrier.setItemSlot(EquipmentSlot.CHEST, viewer.getItemBySlot(EquipmentSlot.CHEST));
+            carrier.setItemSlot(EquipmentSlot.LEGS, viewer.getItemBySlot(EquipmentSlot.LEGS));
+            carrier.setItemSlot(EquipmentSlot.FEET, viewer.getItemBySlot(EquipmentSlot.FEET));
+            carrier.setItemSlot(EquipmentSlot.OFFHAND, viewer.getItemBySlot(EquipmentSlot.OFFHAND));
+            carrier.setItemSlot(EquipmentSlot.MAINHAND, stack);
+            return true;
+        } catch (Throwable t) {
+            CsgoBox.LOGGER.warn("Person preview install failed for {}",
+                    BuiltInRegistries.ITEM.getKey(stack.getItem()), t);
+            return false;
+        }
+    }
+
     /** Shared client-side player carrier for the armor preview: built from
      *  the local player's game profile so the preview shows the viewer's own
      *  skin, cached like the other preview entities. Never armed for the

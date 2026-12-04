@@ -90,6 +90,8 @@ public class CsLookItemScreen extends Screen {
 
     private static final Identifier ICON_INSPECT =
             Identifier.parse("csgobox:textures/gui/toolbar/inspect.png");
+    private static final Identifier ICON_PERSON =
+            Identifier.parse("csgobox:textures/gui/toolbar/model.png");
     private static final Identifier ICON_INFO =
             Identifier.parse("csgobox:textures/gui/toolbar/info.png");
     private static final Identifier ICON_STICKER =
@@ -103,12 +105,13 @@ public class CsLookItemScreen extends Screen {
      *  holds different icons than shipment at the same slot (sticker is
      *  slot 1 compact but slot 2 shipment), so the layouts cannot share
      *  positional arrays. */
-    private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {26, 26}, {30, 23}, {5, 21}};
-    private static final int[][] COMPACT_CONTENT = {{30, 29}, {30, 23}, {5, 21}};
+    private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
+    private static final int[][] COMPACT_CONTENT = {{30, 29}, {28, 30}, {30, 23}, {5, 21}};
 
     /** Tooltip lang keys per toolbar button (shipment toolbar, with wear). */
     private static final String[] TOOLTIP_KEYS = {
             "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.person",
             "gui.csgobox.csgo_box.toolbar.info",
             "gui.csgobox.csgo_box.toolbar.sticker",
             "gui.csgobox.csgo_box.toolbar.more"
@@ -117,6 +120,7 @@ public class CsLookItemScreen extends Screen {
      *  right-click inspect flow confirms nothing about an item's wear). */
     private static final String[] TOOLTIP_KEYS_INSPECT = {
             "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.person",
             "gui.csgobox.csgo_box.toolbar.sticker",
             "gui.csgobox.csgo_box.toolbar.more"
     };
@@ -185,6 +189,11 @@ public class CsLookItemScreen extends Screen {
      *  (index 0, the single inspect entry), armed only when the current item
      *  renders as a living entity. */
     private boolean mobAnimMode = false;
+
+    /** CS2 agent-style inspect: show the viewer's own character (skin +
+     *  worn armor + offhand) holding the inspected item. Armed by the
+     *  person toolbar button; not available for creature-backed items. */
+    private boolean personMode = false;
 
 
 
@@ -398,9 +407,16 @@ public class CsLookItemScreen extends Screen {
         // Centre the result preview in the available band; mouseDragged below
         // uses the same showcase square so drag-detection matches what
         // the user sees.
-        AnimRenderOps.renderItem3DUnclipped(guiGraphics, openItem, this.player,
-                showcasePixelX(), showcasePixelY(),
-                this.itemDrag.rotation(), scale);
+        if (this.personMode) {
+            // CS2 agent-style: the viewer's own character holding the item,
+            // posture following the cursor (vanilla-inventory style).
+            AnimRenderOps.renderPersonHeldPreview(guiGraphics, openItem, this.player,
+                    showcasePixelX(), showcasePixelY(), mouseX, mouseY, scale);
+        } else {
+            AnimRenderOps.renderItem3DUnclipped(guiGraphics, openItem, this.player,
+                    showcasePixelX(), showcasePixelY(),
+                    this.itemDrag.rotation(), scale);
+        }
 
         int btnX = backButtonX();
         int btnY = backButtonY();
@@ -423,8 +439,8 @@ public class CsLookItemScreen extends Screen {
         // toolbar is compact [inspect, sticker, more] with no dead slot.
         boolean shipment = this.showsShipment();
         Identifier[] icons = shipment
-                ? new Identifier[]{ICON_INSPECT, ICON_INFO, ICON_STICKER, ICON_MORE}
-                : new Identifier[]{ICON_INSPECT, ICON_STICKER, ICON_MORE};
+                ? new Identifier[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                : new Identifier[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
         String[] tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
         int[][] contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
 
@@ -442,7 +458,8 @@ public class CsLookItemScreen extends Screen {
             // default mode (own 3D drag preview); its underline turns green
             // while the mob-animation inspect mode is active.
             boolean specialInspect = this.mobAnimMode || DiscInspect.isPlaying();
-            boolean active = i == 0 || (i == 1 && this.showInfoPanel)
+            boolean active = i == 0 || (i == 1 && this.personMode)
+                    || (i == 2 && shipment && this.showInfoPanel)
                     || (i == icons.length - 1 && this.showEnchantPanel);
             int outer = 0xFF2B2B31;
             int inner = active ? 0xFF33333B : 0xFF232328;
@@ -533,7 +550,7 @@ public class CsLookItemScreen extends Screen {
         }
         int cardW = maxRowW + padX * 2;
         int cardH = labelKeys.length * rowH + padY * 2;
-        int anchorX = toolbarButtonX(1) + toolbarButtonSize() / 2;
+        int anchorX = toolbarButtonX(2) + toolbarButtonSize() / 2;
         int cardX = anchorX - cardW / 2;
         cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
         int cardBottom = toolbarButtonY() - 8;
@@ -593,7 +610,7 @@ public class CsLookItemScreen extends Screen {
         }
         int cardW = maxRowW + padX * 2;
         int cardH = (this.enchantRows.size() + (this.oddsText != null ? 1 : 0)) * rowH + padY * 2;
-        int moreSlot = this.showsShipment() ? 3 : 2;
+        int moreSlot = this.showsShipment() ? 4 : 3;
         int anchorX = toolbarButtonX(moreSlot) + toolbarButtonSize() / 2;
         int cardX = anchorX - cardW / 2;
         cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
@@ -643,6 +660,7 @@ public class CsLookItemScreen extends Screen {
         this.oddsText = null;
         this.showInfoPanel = false;
         this.showEnchantPanel = false;
+        this.personMode = false;
         DiscInspect.stop();
         if (this.player != null) {
             this.player.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
@@ -927,7 +945,7 @@ public class CsLookItemScreen extends Screen {
     /** Creature showcase (mobAnimMode): frame the model big and centred,
      *  CS2 agent-inspect style; otherwise the normal item square. */
     private int showcaseSquareSize() {
-        return this.mobAnimMode
+        return this.mobAnimMode || this.personMode
                 ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
                 : previewTextureSize();
     }
@@ -937,7 +955,7 @@ public class CsLookItemScreen extends Screen {
     }
 
     private int showcasePixelY() {
-        return this.mobAnimMode
+        return this.mobAnimMode || this.personMode
                 ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
                 : previewPixelY();
     }
@@ -955,7 +973,7 @@ public class CsLookItemScreen extends Screen {
         int y = showcasePixelY();
         boolean isInRange = mouseX >= x && mouseX <= x + size
                 && mouseY >= y && mouseY <= y + size;
-        if (event.button() == 0 && isInRange) {
+        if (event.button() == 0 && isInRange && !this.personMode) {
             this.itemDrag.accumulate(dragX, dragY);
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -1000,6 +1018,7 @@ public class CsLookItemScreen extends Screen {
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), inspectX, inspectY, infoSize, infoSize)) {
+            this.personMode = false;
             // Records (and inspect-audio SPI/declaration items) have no
             // special inspect mode of their own: the inspect button doubles
             // as the music switch (play/stop), checked before every other
@@ -1013,11 +1032,25 @@ public class CsLookItemScreen extends Screen {
             }
             return true;
         }
-        // Wear (ⓘ, slot 1) exists in shipment flows only: the inspect flow
+        // Person button (slot 1): CS2 agent-style inspect of the viewer's own
+        // character holding the item. Creature-backed items are excluded —
+        // they keep the mob-animation showcase on the inspect button.
+        int personX = toolbarButtonX(1);
+        int personY = toolbarButtonY() + toolbarEnterRise(1);
+        if (event.button() == 0 && !AnimRenderOps.hasPreviewMobInstance()
+                && ButtonPalette.isInside(event.x(), event.y(), personX, personY, infoSize, infoSize)) {
+            this.personMode = !this.personMode;
+            if (this.personMode) {
+                this.showInfoPanel = false;
+                this.showEnchantPanel = false;
+            }
+            return true;
+        }
+        // Wear (ⓘ, slot 2) exists in shipment flows only: the inspect flow
         // (previousScreen set) confirms nothing, so wear stays unviewable.
         if (this.showsShipment()) {
-            int infoX = toolbarButtonX(1);
-            int infoY = toolbarButtonY() + toolbarEnterRise(1);
+            int infoX = toolbarButtonX(2);
+            int infoY = toolbarButtonY() + toolbarEnterRise(2);
             if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), infoX, infoY, infoSize, infoSize)) {
                 this.showInfoPanel = !this.showInfoPanel;
                 if (this.showInfoPanel) {
@@ -1026,7 +1059,7 @@ public class CsLookItemScreen extends Screen {
                 return true;
             }
         }
-        int stickerSlot = this.showsShipment() ? 2 : 1;
+        int stickerSlot = this.showsShipment() ? 3 : 2;
         int stickerX = toolbarButtonX(stickerSlot);
         int stickerY = toolbarButtonY() + toolbarEnterRise(stickerSlot);
         if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), stickerX, stickerY, infoSize, infoSize)) {
@@ -1035,7 +1068,7 @@ public class CsLookItemScreen extends Screen {
         }
         // More (last slot): enchanted items toggle the enchant panel; the
         // cards are mutually exclusive so the two anchors never overlap.
-        int moreSlot = this.showsShipment() ? 3 : 2;
+        int moreSlot = this.showsShipment() ? 4 : 3;
         int moreX = toolbarButtonX(moreSlot);
         int moreY = toolbarButtonY() + toolbarEnterRise(moreSlot);
         if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), moreX, moreY, infoSize, infoSize)) {
@@ -1259,6 +1292,7 @@ public class CsLookItemScreen extends Screen {
         }
         AnimRenderOps.resetPreviewMobAnimation();
         this.mobAnimMode = false;
+        this.personMode = false;
         if (this.sceneryPlayerHidden) {
             if (this.player != null) {
                 this.player.setInvisible(false);

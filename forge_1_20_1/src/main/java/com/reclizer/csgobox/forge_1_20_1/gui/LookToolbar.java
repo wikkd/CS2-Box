@@ -19,17 +19,18 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class LookToolbar {
     /** Content bounding boxes (px in the 32x32 texture) per toolbar slot,
-     *  kept in sync with the artwork: inspect 30x29, info 26x26,
-     *  sticker 30x23, more 5x21. One row per layout — the compact layout
-     *  holds different icons than shipment at the same slot (sticker is
-     *  slot 1 compact but slot 2 shipment), so the layouts cannot share
-     *  positional arrays. */
-    private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {26, 26}, {30, 23}, {5, 21}};
-    private static final int[][] COMPACT_CONTENT = {{30, 29}, {30, 23}, {5, 21}};
+     *  kept in sync with the artwork: inspect 30x29, person 28x30,
+     *  info 26x26, sticker 30x23, more 5x21. One row per layout — the
+     *  compact layout holds different icons than shipment at the same slot
+     *  (sticker is slot 2 compact but slot 3 shipment), so the layouts
+     *  cannot share positional arrays. */
+    private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
+    private static final int[][] COMPACT_CONTENT = {{30, 29}, {28, 30}, {30, 23}, {5, 21}};
 
     /** Tooltip lang keys per toolbar button (shipment toolbar, with wear). */
     private static final String[] TOOLTIP_KEYS = {
             "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.person",
             "gui.csgobox.csgo_box.toolbar.info",
             "gui.csgobox.csgo_box.toolbar.sticker",
             "gui.csgobox.csgo_box.toolbar.more"
@@ -38,12 +39,15 @@ public final class LookToolbar {
      *  right-click inspect flow confirms nothing about an item's wear). */
     private static final String[] TOOLTIP_KEYS_INSPECT = {
             "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.person",
             "gui.csgobox.csgo_box.toolbar.sticker",
             "gui.csgobox.csgo_box.toolbar.more"
     };
 
     private static final ResourceLocation ICON_INSPECT =
             new ResourceLocation("csgobox:textures/gui/toolbar/inspect.png");
+    private static final ResourceLocation ICON_PERSON =
+            new ResourceLocation("csgobox:textures/gui/toolbar/model.png");
     private static final ResourceLocation ICON_INFO =
             new ResourceLocation("csgobox:textures/gui/toolbar/info.png");
     private static final ResourceLocation ICON_STICKER =
@@ -73,15 +77,15 @@ public final class LookToolbar {
      *  while the enchant panel shows. */
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH,
                        int mouseX, int mouseY, int screenTicks,
-                       boolean shipment, boolean specialInspect, boolean infoActive,
-                       boolean enchantActive) {
+                       boolean shipment, boolean specialInspect, boolean personActive,
+                       boolean infoActive, boolean enchantActive) {
         int size = LookLayout.toolbarButtonSize(screenH);
         int y = LookLayout.toolbarButtonY(screenH);
         // The wear (ⓘ) button ships only in shipment flows; the inspect
         // toolbar is compact [inspect, sticker, more] with no dead slot.
         ResourceLocation[] icons = shipment
-                ? new ResourceLocation[]{ICON_INSPECT, ICON_INFO, ICON_STICKER, ICON_MORE}
-                : new ResourceLocation[]{ICON_INSPECT, ICON_STICKER, ICON_MORE};
+                ? new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                : new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
         String[] tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
         int[][] contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
         this.hoveredButton = -1;
@@ -98,7 +102,8 @@ public final class LookToolbar {
             // default mode (own 3D drag preview); its underline turns green
             // while a special inspect mode (mob animation / EF battle inspect)
             // is active.
-            boolean active = i == 0 || (i == 1 && infoActive)
+            boolean active = i == 0 || (i == 1 && personActive)
+                    || (i == 2 && shipment && infoActive)
                     || (i == icons.length - 1 && enchantActive);
             int inner = active ? INNER_ACTIVE_COLOR : INNER_COLOR;
             guiGraphics.fill(x, by, x + size, by + size, (alpha << 24) | (OUTER_COLOR & 0xFFFFFF));

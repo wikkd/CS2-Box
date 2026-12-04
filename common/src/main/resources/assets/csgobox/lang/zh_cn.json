@@ -82,6 +82,7 @@
   "gui.csgobox.csgo_box.wear_ww": "破损不堪",
   "gui.csgobox.csgo_box.wear_bs": "战痕累累",
   "gui.csgobox.csgo_box.toolbar.inspect": "检视（再次点击切换检视模式）",
+  "gui.csgobox.csgo_box.toolbar.person": "人物检视",
   "gui.csgobox.csgo_box.toolbar.info": "磨损度",
   "gui.csgobox.csgo_box.toolbar.sticker": "更改检视时的风景",
   "gui.csgobox.csgo_box.toolbar.more": "更多",
