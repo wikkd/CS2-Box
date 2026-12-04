@@ -1004,29 +1004,18 @@ public class CsLookItemScreen extends Screen {
             return true;
         }
         int infoSize = toolbarButtonSize();
-        // Inspect button (index 0) is the single inspect entry: it toggles the
-        // mob-animation inspect mode for living-entity drops (dead placeholder
-        // for other items, which keep our own 3D drag preview).
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), inspectX, inspectY, infoSize, infoSize)) {
+            // Item tab (CS2): the first button is rigidly bound to the plain
+            // item 3D drag preview — it never enters a special mode itself;
+            // clicking it only leaves the other modes.
             this.personMode = false;
-            // Records (and inspect-audio SPI/declaration items) have no
-            // special inspect mode of their own: the inspect button doubles
-            // as the music switch (play/stop), checked before every other
-            // branch below.
-            if (DiscInspect.isAudioItem(this.openItem)) {
-                DiscInspect.toggle(this.openItem);
-                return true;
-            }
-            if (AnimRenderOps.hasPreviewMobInstance()) {
-                this.mobAnimMode = !this.mobAnimMode;
-            }
             return true;
         }
         // Person button (slot 1): CS2 agent-style inspect of the viewer's own
         // character holding the item. Creature-backed items are excluded —
-        // they keep the mob-animation showcase on the inspect button.
+        // the item tab's 3D preview already renders their entity model.
         int personX = toolbarButtonX(1);
         int personY = toolbarButtonY() + toolbarEnterRise(1);
         if (event.button() == 0 && !AnimRenderOps.hasPreviewMobInstance()

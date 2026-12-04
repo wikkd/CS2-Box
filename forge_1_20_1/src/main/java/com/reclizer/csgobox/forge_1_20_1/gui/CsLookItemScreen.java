@@ -857,57 +857,19 @@ public class CsLookItemScreen extends Screen {
             return true;
         }
         int infoSize = toolbarButtonSize();
-        // Inspect button (index 0) is the single inspect entry: it cycles the
-        // inspect modes available for this item — mob animation, SlashBlade
-        // rack pose / combo motion, TACZ native first-person inspect —
-        // falling back to our own 3D drag preview once nothing special is on.
-        // (Epic Fight battle inspect moved under the person button.)
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, inspectX, inspectY, infoSize, infoSize)) {
+            // Item tab (CS2): the first button is rigidly bound to the plain
+            // item 3D drag preview — it never enters a special mode itself;
+            // clicking it only leaves the other modes.
             this.personMode = false;
-            // Audio items (records, plus third-party inspect-audio provider
-            // matches): the inspect button doubles as the music switch
-            // (play/stop). They carry no special inspect mode, so none of the
-            // branches below would ever fire — the audio check runs first.
-            if (DiscInspect.isAudioItem(this.openItem)) {
-                DiscInspect.toggle(this.openItem);
-                return true;
-            }
-            if (AnimRenderOps.hasPreviewMobInstance()) {
-                this.mobAnimMode = !this.mobAnimMode;
-            } else if (SlashBladePreview.hasPreviewBlade()) {
-                // Blade cycle: flip the rack pose, then play the blade's own
-                // combo motion on the preview player, then stop it again.
-                if (SlashBladeComboInspect.isActive()) {
-                    SlashBladeComboInspect.stop();
-                } else if (!this.slashBladePoseFlipped) {
-                    this.slashBladePoseFlipped = true;
-                    SlashBladePreview.toggleStyle();
-                } else if (!SlashBladeComboInspect.start()) {
-                    // Combo motion unavailable (SlashBlade's surface moved):
-                    // keep the button useful as the pose flip.
-                    this.slashBladePoseFlipped = false;
-                    SlashBladePreview.toggleStyle();
-                }
-            } else if (this.minecraft != null && this.minecraft.player != null
-                    && TaczInspectViewport.isAvailable(this.openItem)) {
-                // First-person inspect: close the GUI, then let TACZ play its
-                // native first-person inspect behind a transparent input-lock
-                // screen; FirstPersonInspectHandler reopens this screen when
-                // the animation finishes or the player presses Esc. TACZ's
-                // native draw needs the vanilla first-person hand, so the
-                // handler takes Epic Fight out of its player mode for the
-                // session and restores it afterwards.
-                this.onClose();
-                FirstPersonInspectHandler.start(this.minecraft.player, this.openItem, this.grade,
-                        null, this.previousScreen);
-            }
+            EpicFightInspect.stop(); // EF rides the person button
             return true;
         }
         // Person button (slot 1): CS2 agent-style inspect of the viewer's own
         // character holding the item. Creature-backed items are excluded —
-        // they keep the mob-animation showcase on the inspect button.
+        // the item tab's 3D preview already renders their entity model.
         int personX = toolbarButtonX(1);
         int personY = toolbarButtonY() + toolbarEnterRise(1);
         if (button == 0 && !AnimRenderOps.hasPreviewMobInstance()
