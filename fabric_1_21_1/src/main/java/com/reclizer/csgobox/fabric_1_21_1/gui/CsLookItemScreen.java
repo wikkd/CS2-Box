@@ -951,7 +951,12 @@ public class CsLookItemScreen extends Screen {
     /** Creature showcase (mobAnimMode): frame the model big and centred,
      *  CS2 agent-inspect style; otherwise the legacy item square. */
     private int showcaseSquareSize() {
-        return this.mobAnimMode || this.personMode
+        if (this.personMode) {
+            // The entity fit chain adds SBW_FIT_BOOST (1.3): the drawn body
+            // lands ~1.07x the square, so a 56%H square means a ~60%H figure.
+            return Math.min(this.height * 56 / 100, this.width * 40 / 100);
+        }
+        return this.mobAnimMode
                 ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
                 : this.width * 26 / 100;
     }

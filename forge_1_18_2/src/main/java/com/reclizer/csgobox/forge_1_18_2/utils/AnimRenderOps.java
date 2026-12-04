@@ -1671,13 +1671,12 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
                 float centreY = cy + 8F * scale;
                 float yawOff = Math.max(-35F, Math.min(35F, (mouseX - centreX) * 0.6F));
                 float pitchOff = Math.max(-25F, Math.min(25F, (mouseY - centreY) * 0.4F));
-                carrier.yBodyRot = 180F + yawOff;
+                carrier.yBodyRot = yawOff;
                 carrier.yBodyRotO = carrier.yBodyRot;
-                carrier.yHeadRot = 180F + yawOff;
+                carrier.yHeadRot = yawOff;
                 carrier.yHeadRotO = carrier.yHeadRot;
                 carrier.setXRot(pitchOff);
                 carrier.xRotO = pitchOff;
-                carrier.setYRot(180F + yawOff);
                 if (renderEntityPreview(pose, carrier, bounds, cx, cy,
                         Quat.fromAxisAngle(0F, 1F, 0F, 0F), scale)) {
                     return;
