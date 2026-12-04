@@ -55,10 +55,6 @@ public final class LookToolbar {
     private static final ResourceLocation ICON_MORE =
             new ResourceLocation("csgobox:textures/gui/toolbar/more.png");
 
-    private static final int OUTER_COLOR = 0xFF2B2B31;
-    private static final int INNER_COLOR = 0xFF232328;
-    private static final int INNER_ACTIVE_COLOR = 0xFF33333B;
-
     /** Toolbar hover state: index of hovered button (-1 = none) and 0..1 glow. */
     private int hoveredButton = -1;
     private float glow = 0F;
@@ -98,19 +94,23 @@ public final class LookToolbar {
             if (hover) {
                 this.hoveredButton = i;
             }
-            // Inspect (index 0) is the single inspect entry: always on as the
-            // default mode (own 3D drag preview); its underline turns green
+            // Inspect (index 0) owns the default mode and keeps the white
+            // square unless person mode takes it; its green edge lights only
             // while a special inspect mode (mob animation / EF battle inspect)
             // is active.
-            boolean active = i == 0 || (i == 1 && personActive)
+            boolean active = (i == 0 && !personActive) || (i == 1 && personActive)
                     || (i == 2 && shipment && infoActive)
                     || (i == icons.length - 1 && enchantActive);
-            int inner = active ? INNER_ACTIVE_COLOR : INNER_COLOR;
-            guiGraphics.fill(x, by, x + size, by + size, (alpha << 24) | (OUTER_COLOR & 0xFFFFFF));
-            guiGraphics.fill(x + 1, by + 1, x + size - 1, by + size - 1, (alpha << 24) | (inner & 0xFFFFFF));
+            if (hover && !active) {
+                guiGraphics.fill(x, by, x + size, by + size,
+                        (((alpha * 0x26) >> 8) << 24) | 0xFFFFFF);
+            }
             if (active) {
-                guiGraphics.fill(x + 2, by + size - 2, x + size - 2, by + size,
-                        (alpha << 24) | (i == 0 && specialInspect ? 0x54FF54 : 0xFFFFFF));
+                guiGraphics.fill(x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
+                if (i == 0 && specialInspect) {
+                    guiGraphics.fill(x + 2, by + size - 2, x + size - 2, by + size,
+                            (alpha << 24) | 0x54FF54);
+                }
             }
             int iconSize = Math.max(12, Math.min(64, size * 3 / 4));
             int maxEdge = Math.max(contents[i][0], contents[i][1]);
@@ -122,9 +122,9 @@ public final class LookToolbar {
             int v = (32 - contents[i][1]) / 2;
             int iconColor;
             if (active) {
-                iconColor = 0xFFFFFFFF;
+                iconColor = 0xFF1D1D22; // dark icon knocked out of the white square
             } else {
-                float b = i == this.hoveredButton ? 0.55F + 0.45F * this.glow : 0.55F;
+                float b = i == this.hoveredButton ? 1F : 0.9F;
                 iconColor = 0xFF000000 | ((int) (0xFF * b) << 16) | ((int) (0xFF * b) << 8) | (int) (0xFF * b);
             }
             iconColor = (alpha << 24) | (iconColor & 0xFFFFFF);

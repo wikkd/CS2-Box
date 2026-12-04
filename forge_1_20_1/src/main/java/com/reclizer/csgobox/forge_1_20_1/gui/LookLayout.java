@@ -43,7 +43,7 @@ public final class LookLayout {
     }
 
     public static int toolbarButtonX(int index, int screenH) {
-        return Math.max(8, 8 + index * (toolbarButtonSize(screenH) + 6));
+        return Math.max(8, 8 + index * (toolbarButtonSize(screenH) * 7 / 5));
     }
 
     public static int toolbarButtonY(int screenH) {

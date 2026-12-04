@@ -294,7 +294,7 @@ public class CsLookItemScreen extends Screen {
     }
 
     private int toolbarButtonX(int index) {
-        return Math.max(8, 8 + index * (toolbarButtonSize() + 6));
+        return Math.max(8, 8 + index * (toolbarButtonSize() * 7 / 5));
     }
 
     private int toolbarButtonY() {
@@ -468,20 +468,23 @@ public class CsLookItemScreen extends Screen {
             if (hover) {
                 this.hoveredButton = i;
             }
-            // Inspect (index 0) is the single inspect entry: always on as the
-            // default mode (own 3D drag preview); its underline turns green
+            // Inspect (index 0) owns the default mode and keeps the white
+            // square unless person mode takes it; its green edge lights only
             // while the mob-animation inspect mode is active.
             boolean specialInspect = this.mobAnimMode || DiscInspect.isPlaying();
-            boolean active = i == 0 || (i == 1 && this.personMode)
+            boolean active = (i == 0 && !this.personMode) || (i == 1 && this.personMode)
                     || (i == 2 && shipment && this.showInfoPanel)
                     || (i == icons.length - 1 && this.showEnchantPanel);
-            int outer = 0xFF2B2B31;
-            int inner = active ? 0xFF33333B : 0xFF232328;
-            fill(pose, x, by, x + size, by + size, (alpha << 24) | (outer & 0xFFFFFF));
-            fill(pose, x + 1, by + 1, x + size - 1, by + size - 1, (alpha << 24) | (inner & 0xFFFFFF));
+            if (hover && !active) {
+                fill(pose, x, by, x + size, by + size,
+                        (((alpha * 0x26) >> 8) << 24) | 0xFFFFFF);
+            }
             if (active) {
-                fill(pose, x + 2, by + size - 2, x + size - 2, by + size,
-                        (alpha << 24) | (i == 0 && specialInspect ? 0x54FF54 : 0xFFFFFF));
+                fill(pose, x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
+                if (i == 0 && specialInspect) {
+                    fill(pose, x + 2, by + size - 2, x + size - 2, by + size,
+                            (alpha << 24) | 0x54FF54);
+                }
             }
             int iconSize = Math.max(12, Math.min(64, size * 3 / 4));
             int maxEdge = Math.max(contents[i][0], contents[i][1]);
@@ -493,9 +496,9 @@ public class CsLookItemScreen extends Screen {
             int v = (32 - contents[i][1]) / 2;
             int iconColor;
             if (active) {
-                iconColor = 0xFFFFFFFF;
+                iconColor = 0xFF1D1D22; // dark icon knocked out of the white square
             } else {
-                float b = i == this.hoveredButton ? 0.55F + 0.45F * this.toolbarGlow : 0.55F;
+                float b = i == this.hoveredButton ? 1F : 0.9F;
                 iconColor = 0xFF000000 | ((int) (0xFF * b) << 16) | ((int) (0xFF * b) << 8) | (int) (0xFF * b);
             }
             iconColor = (alpha << 24) | (iconColor & 0xFFFFFF);
