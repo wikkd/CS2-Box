@@ -1,6 +1,7 @@
 package com.reclizer.csgobox.forge_1_20_1.gui;
 
 import com.reclizer.csgobox.forge_1_20_1.compat.TaczInspectViewport;
+import com.mojang.math.Axis;
 import com.reclizer.csgobox.forge_1_20_1.event.FirstPersonInspectHandler;
 import net.minecraft.util.FormattedCharSequence;
 import com.reclizer.csgobox.forge_1_20_1.sounds.ModSounds;
@@ -94,6 +95,8 @@ public class CsLookItemScreen extends Screen {
     /** Panorama camera rig behind the live world backdrop. */
     private final LookSceneryRig sceneryRig = new LookSceneryRig();
     private int screenTicks = 0;
+    /** Ticks since the last drag input, for the idle spin delay. */
+    private int idleSpinTicks;
 
     /** Inspect-button animation mode: cached living-entity previews (mob
      *  drops) walk in place while on; toggled by the inspect toolbar button
@@ -238,6 +241,25 @@ public class CsLookItemScreen extends Screen {
             int fill = UiBackdrop.fill();
             AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.width, this.height, fill, fill);
         }
+        // CS2 examine stage light: soft black bands fall away from the
+        // item band so the model reads as the lit centre of the page.
+        // Side bands reuse the vertical gradient through a quarter turn.
+        int edge = 0x42000000;
+        int topBand = this.height * 32 / 100;
+        int botBand = this.height * 66 / 100;
+        int sideBand = this.width * 20 / 100;
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.width, topBand, edge, 0);
+        AnimRenderOps.fillGradient(guiGraphics, 0, botBand, this.width, this.height, 0, edge);
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0, this.height, 0);
+        guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(-90));
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.height, sideBand, edge, 0);
+        guiGraphics.pose().popPose();
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(this.width, 0, 0);
+        guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(90));
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.height, sideBand, edge, 0);
+        guiGraphics.pose().popPose();
     }
 
     private void renderBg(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
@@ -983,6 +1005,19 @@ public class CsLookItemScreen extends Screen {
     @Override
     public final void tick() {
         super.tick();
+        // Idle showcase spin: once untouched for a beat, keep the model
+        // slowly turning (CS2 examine idle); any drag hands control back.
+        if (!this.itemDrag.isDragging() && !this.mobAnimMode && !DiscInspect.isPlaying()) {
+            if (++this.idleSpinTicks >= 50) {
+                this.itemDrag.spinYaw(0.0085F);
+            }
+        } else {
+            this.idleSpinTicks = 0;
+        }
+        // CS2 examine entry: one soft UI whoosh as the page settles.
+        if (this.screenTicks == 1 && this.player != null) {
+            this.player.playSound(ModSounds.TERMINAL_OPEN_UI.get(), 0.6F, 1.0F);
+        }
         this.screenTicks++;
         this.toolbar.tickGlow();
         if (this.minecraft == null || this.minecraft.player == null) return;

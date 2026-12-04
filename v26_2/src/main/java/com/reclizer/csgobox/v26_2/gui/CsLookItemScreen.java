@@ -125,6 +125,8 @@ public class CsLookItemScreen extends Screen {
     private int hoveredButton = -1;
     private float toolbarGlow = 0F;
     private int screenTicks = 0;
+    /** Ticks since the last drag input, for the idle spin delay. */
+    private int idleSpinTicks;
 
     /** Decorative finish styles, mirrored in lang (style.custom_paint etc). */
     private static final String[] SKIN_STYLES = {
@@ -354,6 +356,26 @@ public class CsLookItemScreen extends Screen {
             int fill = UiBackdrop.fill();
             AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.width, this.height, fill, fill);
         }
+        // CS2 examine stage light: soft black bands fall away from the
+        // item band so the model reads as the lit centre of the page.
+        // Side bands reuse the vertical gradient through a quarter turn.
+        int edge = 0x42000000;
+        int topBand = this.height * 32 / 100;
+        int botBand = this.height * 66 / 100;
+        int sideBand = this.width * 20 / 100;
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.width, topBand, edge, 0);
+        AnimRenderOps.fillGradient(guiGraphics, 0, botBand, this.width, this.height, 0, edge);
+        var pose = guiGraphics.pose();
+        pose.pushMatrix();
+        pose.translate(0, this.height);
+        pose.rotate(-(float) Math.PI / 2);
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.height, sideBand, edge, 0);
+        pose.popMatrix();
+        pose.pushMatrix();
+        pose.translate(this.width, 0);
+        pose.rotate((float) Math.PI / 2);
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.height, sideBand, edge, 0);
+        pose.popMatrix();
     }
 
     private void renderBg(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
@@ -1251,6 +1273,19 @@ public class CsLookItemScreen extends Screen {
     @Override
     public final void tick() {
         super.tick();
+        // Idle showcase spin: once untouched for a beat, keep the model
+        // slowly turning (CS2 examine idle); any drag hands control back.
+        if (!this.itemDrag.isDragging() && !this.mobAnimMode && !DiscInspect.isPlaying()) {
+            if (++this.idleSpinTicks >= 50) {
+                this.itemDrag.spinYaw(0.0085F);
+            }
+        } else {
+            this.idleSpinTicks = 0;
+        }
+        // CS2 examine entry: one soft UI whoosh as the page settles.
+        if (this.screenTicks == 1 && this.player != null) {
+            this.player.playSound(ModSounds.TERMINAL_OPEN_UI.get(), 0.6F, 1.0F);
+        }
         this.screenTicks++;
         float glowTarget = this.hoveredButton >= 0 ? 1F : 0F;
         this.toolbarGlow += (glowTarget - this.toolbarGlow) * 0.5F;

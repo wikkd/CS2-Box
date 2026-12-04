@@ -95,6 +95,19 @@ public final class ItemDrag3D {
         return this.omega;
     }
 
+    /** True while a pointer drag is in progress. */
+    public boolean isDragging() {
+        return this.dragging;
+    }
+
+    /** Pre-multiplies the drag target with a yaw around the world
+     *  vertical axis - the idle showcase spin nudges this a hair per
+     *  tick while the pointer is untouched, and the follow/spring
+     *  drags the shown orientation along smoothly. */
+    public void spinYaw(float rad) {
+        this.tgt = Quat.norm(Quat.mul(Quat.fromAxisAngle(0, 1, 0, rad), this.tgt));
+    }
+
     /** Adds a raw pointer delta (px) and marks the drag active. */
     public void accumulate(double dx, double dy) {
         this.pendingX += dx;
