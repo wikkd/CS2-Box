@@ -329,10 +329,15 @@ public class CsLookItemScreen extends Screen {
     }
 
     private void renderToolbar(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        boolean specialInspect = this.mobAnimMode || EpicFightInspect.isActive()
-                || SlashBladeComboInspect.isActive() || DiscInspect.isPlaying();
+        // EF battle inspect moved under the person button: it shares the
+        // white-square handover with person mode and lights the green edge
+        // on that slot, so it is passed separately from the slot-0 modes.
+        boolean efInspect = EpicFightInspect.isActive();
+        boolean specialInspect = this.mobAnimMode || SlashBladeComboInspect.isActive()
+                || DiscInspect.isPlaying();
         this.toolbar.render(guiGraphics, this.font, this.width, this.height,
-                mouseX, mouseY, this.screenTicks, showsShipment(), specialInspect, this.personMode,
+                mouseX, mouseY, this.screenTicks, showsShipment(), specialInspect,
+                this.personMode || efInspect, efInspect,
                 this.showInfoPanel, this.showEnchantPanel);
     }
 
@@ -853,10 +858,10 @@ public class CsLookItemScreen extends Screen {
         }
         int infoSize = toolbarButtonSize();
         // Inspect button (index 0) is the single inspect entry: it cycles the
-        // inspect modes available for this item — Epic Fight battle inspect,
-        // mob animation, SlashBlade rack pose / combo motion, TACZ native
-        // first-person inspect — falling back to our own 3D drag preview
-        // once nothing special is on.
+        // inspect modes available for this item — mob animation, SlashBlade
+        // rack pose / combo motion, TACZ native first-person inspect —
+        // falling back to our own 3D drag preview once nothing special is on.
+        // (Epic Fight battle inspect moved under the person button.)
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, inspectX, inspectY, infoSize, infoSize)) {
@@ -869,9 +874,7 @@ public class CsLookItemScreen extends Screen {
                 DiscInspect.toggle(this.openItem);
                 return true;
             }
-            if (EpicFightInspect.availableFor(this.openItem)) {
-                this.toggleEpicFightInspect();
-            } else if (AnimRenderOps.hasPreviewMobInstance()) {
+            if (AnimRenderOps.hasPreviewMobInstance()) {
                 this.mobAnimMode = !this.mobAnimMode;
             } else if (SlashBladePreview.hasPreviewBlade()) {
                 // Blade cycle: flip the rack pose, then play the blade's own
@@ -909,10 +912,20 @@ public class CsLookItemScreen extends Screen {
         int personY = toolbarButtonY() + toolbarEnterRise(1);
         if (button == 0 && !AnimRenderOps.hasPreviewMobInstance()
                 && ButtonPalette.isInside(mouseX, mouseY, personX, personY, infoSize, infoSize)) {
-            this.personMode = !this.personMode;
-            if (this.personMode) {
-                this.showInfoPanel = false;
-                this.showEnchantPanel = false;
+            // Epic Fight battle inspect rides this button: for EF-inspectable
+            // weapons the person button opens the EF-animated version of the
+            // character inspect (the viewer's own skin in EF battle pose);
+            // everything else keeps the vanilla character preview. The two
+            // modes are exclusive — a second click closes whichever is on.
+            if (EpicFightInspect.availableFor(this.openItem)) {
+                this.personMode = false;
+                this.toggleEpicFightInspect();
+            } else {
+                this.personMode = !this.personMode;
+                if (this.personMode) {
+                    this.showInfoPanel = false;
+                    this.showEnchantPanel = false;
+                }
             }
             return true;
         }

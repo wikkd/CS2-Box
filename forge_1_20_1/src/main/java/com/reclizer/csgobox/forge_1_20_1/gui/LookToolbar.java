@@ -66,14 +66,19 @@ public final class LookToolbar {
     }
 
     /** Draws the toolbar row and updates the hover state from the cursor.
-     *  {@code specialInspect} lights the inspect button's green underline
-     *  while a special inspect mode (mob animation / EF battle inspect /
-     *  music) is active; {@code infoActive} lights the wear button while
-     *  the info panel shows; {@code enchantActive} lights the more button
-     *  while the enchant panel shows. */
+     *  {@code specialInspect} lights the inspect button's green edge while
+     *  a slot-0 special inspect mode (mob animation / blade combo / music)
+     *  is active; {@code efInspect} lights the same edge on the person
+     *  button while the Epic Fight battle inspect is active there;
+     *  {@code personActive} covers both person mode and the EF battle
+     *  inspect (the white square hands over to slot 1); {@code infoActive}
+     *  lights the wear button while the info panel shows; {@code
+     *  enchantActive} lights the more button while the enchant panel
+     *  shows. */
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH,
                        int mouseX, int mouseY, int screenTicks,
-                       boolean shipment, boolean specialInspect, boolean personActive,
+                       boolean shipment, boolean specialInspect,
+                       boolean personActive, boolean efInspect,
                        boolean infoActive, boolean enchantActive) {
         int size = LookLayout.toolbarButtonSize(screenH);
         int y = LookLayout.toolbarButtonY(screenH);
@@ -107,7 +112,7 @@ public final class LookToolbar {
             }
             if (active) {
                 guiGraphics.fill(x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
-                if (i == 0 && specialInspect) {
+                if (i == 0 && specialInspect || i == 1 && efInspect) {
                     guiGraphics.fill(x + 2, by + size - 2, x + size - 2, by + size,
                             (alpha << 24) | 0x54FF54);
                 }
