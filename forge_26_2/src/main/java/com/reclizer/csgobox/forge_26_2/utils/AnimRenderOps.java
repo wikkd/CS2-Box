@@ -1352,8 +1352,8 @@ public final class AnimRenderOps {
         // extractEntity snapshots the render state.
         float centreX = cx + 8F * scale;
         float centreY = cy + 8F * scale;
-        float yawOff = Math.max(-35F, Math.min(35F, (mouseX - centreX) * 0.6F));
-        float pitchOff = Math.max(-25F, Math.min(25F, (mouseY - centreY) * 0.4F));
+        float yawOff = Math.max(-35F, Math.min(35F, (centreX - mouseX) * 0.6F));
+        float pitchOff = Math.max(-25F, Math.min(25F, (centreY - mouseY) * 0.4F));
         carrier.yBodyRot = 180F + yawOff;
         carrier.yBodyRotO = carrier.yBodyRot;
         carrier.yHeadRot = 180F + yawOff;
