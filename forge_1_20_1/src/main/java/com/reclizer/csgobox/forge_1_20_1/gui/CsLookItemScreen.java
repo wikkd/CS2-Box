@@ -482,50 +482,15 @@ public class CsLookItemScreen extends Screen {
      *  in the box's grade table. No box context collapses to a plain
      *  rarity-coloured strip under the title. */
     private void renderGradeBar(GuiGraphics guiGraphics) {
-        int segCount = 5;
-        if (this.boxId != null) {
-            BoxDefinition def = BoxRegistry.get(this.boxId);
-            if (def != null) {
-                segCount = Math.max(segCount, def.grades().size());
-            }
-        }
-        segCount = Math.max(segCount, this.grade);
         int alpha = (int) (0xFF * LookLayout.enterEase(this.screenTicks)) & 0xFF;
         int left = this.width * 25 / 100;
         int right = this.width * 75 / 100;
         int y = this.height * 13 / 100;
-        int barH = 4;
-        if (this.grade < 1) {
-            AnimRenderOps.fill(guiGraphics, left, y, right, y + barH,
-                    (alpha << 24) | 0xD3D3D3);
-            return;
-        }
-        // CS2 reveal rarity bar: one continuous strip flowing low
-        // -> high tier colour, the inspected tier pinned by a needle.
-        float span = (right - left) / (float) segCount;
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0, this.height, 0);
-        guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees(-90));
-        int px = left;
-        for (int tier = 1; tier <= segCount; tier++) {
-            int cx = Math.round(left + (tier - 0.5F) * span);
-            if (tier == 1) {
-                AnimRenderOps.fill(guiGraphics, px, y, cx, y + barH,
-                        (alpha << 24) | (gradeColor(1) & 0xFFFFFF));
-            } else {
-                AnimRenderOps.fillGradient(guiGraphics, this.height - (y + barH), px,
-                        this.height - y, cx,
-                        (alpha << 24) | (gradeColor(tier - 1) & 0xFFFFFF),
-                        (alpha << 24) | (gradeColor(tier) & 0xFFFFFF));
-            }
-            px = cx;
-        }
-        AnimRenderOps.fill(guiGraphics, px, y, right, y + barH,
-                (alpha << 24) | (gradeColor(segCount) & 0xFFFFFF));
-        guiGraphics.pose().popPose();
-        int nx = Math.round(left + (this.grade - 0.5F) * span);
-        AnimRenderOps.fill(guiGraphics, nx - 1, y - 3, nx + 1, y + barH + 3,
-                (alpha << 24) | 0xFFFFFF);
+        // CS2 inspect rarity underline: one strip in the item's own
+        // grade colour (neutral grey when there is no grade).
+        int color = this.grade >= 1 ? gradeColor(this.grade) & 0xFFFFFF : 0xD3D3D3;
+        AnimRenderOps.fill(guiGraphics, left, y, right, y + 4,
+                (alpha << 24) | color);
     }
 
     /** Source box label for the CS2 subtitle line: the browse carry-over
