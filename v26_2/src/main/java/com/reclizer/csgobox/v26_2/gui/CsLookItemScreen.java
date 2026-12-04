@@ -684,7 +684,7 @@ public class CsLookItemScreen extends Screen {
         int alpha = (int) (0xFF * enterE()) & 0xFF;
         int left = this.width * 25 / 100;
         int right = this.width * 75 / 100;
-        int y = this.height * 13 / 100;
+        int y = this.height * 14 / 100;
         // CS2 inspect rarity underline: one strip in the item's own
         // grade colour (neutral grey when there is no grade).
         int color = this.grade >= 1 ? gradeColor(this.grade) & 0xFFFFFF : 0xD3D3D3;
@@ -905,7 +905,7 @@ public class CsLookItemScreen extends Screen {
                 ? Component.literal(boxLabel + " · " + gradeName.getString()) : gradeName;
         float subtitleX = centeredTextX(subtitle.getString(), 0.8F, Math.round(this.width * 54F / 100F));
         renderText(guiGraphics, subtitle.getVisualOrderText(),
-                subtitleX, this.height * 9.5F / 100F, 0.8F, (titleAlpha << 24) | 0xFFCCCCCC);
+                subtitleX, this.height * 10.5F / 100F, 0.8F, (titleAlpha << 24) | 0xFFCCCCCC);
         // Button text colour tracks the panel painted in renderBg: hovered
         // button -> textColorHover, otherwise -> textColor. The previous
         // implementation used a constant white that clashed with the warm

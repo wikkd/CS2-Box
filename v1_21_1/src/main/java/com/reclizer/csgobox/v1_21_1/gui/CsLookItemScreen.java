@@ -782,7 +782,7 @@ public class CsLookItemScreen extends Screen {
         int alpha = (int) (0xFF * enterE()) & 0xFF;
         int left = this.width * 25 / 100;
         int right = this.width * 75 / 100;
-        int y = this.height * 13 / 100;
+        int y = this.height * 14 / 100;
         // CS2 inspect rarity underline: one strip in the item's own
         // grade colour (neutral grey when there is no grade).
         int color = this.grade >= 1 ? gradeColor(this.grade) & 0xFFFFFF : 0xD3D3D3;
@@ -945,7 +945,7 @@ public class CsLookItemScreen extends Screen {
                 ? Component.literal(boxLabel + " · " + gradeName.getString()) : gradeName;
         float subtitleX = (this.width - this.font.width(subtitle.getVisualOrderText()) * 0.8F) / 2.0F;
         renderText(guiGraphics, subtitle.getVisualOrderText(),
-                subtitleX, this.height * 9.5F / 100F, 0.8F, (titleAlpha << 24) | 0xFFCCCCCC);
+                subtitleX, this.height * 10.5F / 100F, 0.8F, (titleAlpha << 24) | 0xFFCCCCCC);
         renderCenteredText(guiGraphics,
                 Component.translatable("gui.csgobox.csgo_box.close").withStyle(style).getVisualOrderText(),
                 backButtonX(), backButtonY(), backButtonWidth(), this.height * 5 / 100, 0.8F);
