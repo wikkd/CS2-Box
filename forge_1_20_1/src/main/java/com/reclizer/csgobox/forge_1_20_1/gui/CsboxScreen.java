@@ -528,8 +528,12 @@ public class CsboxScreen extends Screen {
                         "gui.csgobox.csgo_box.label_items").getVisualOrderText()) * 0.8F) / 2.0F,
                 this.height * 50.3F / 100F, 0.8F);
 
+        // Short-window guard: the gap to the box name is proportional
+        // (7.1%H) but the 2F title font is not - shrink the scale on low
+        // logical heights so the name stays clear (full 2F on taller pages).
+        float titleScale = Math.min(2F, (this.height * 7.1F / 100F - 3F) / this.font.lineHeight);
         renderText(guiGraphics, Component.translatable("gui.csgobox.csgo_box.title").withStyle(style).getVisualOrderText(),
-                middleOf(I18n.get("gui.csgobox.csgo_box.title"), 2), this.height * 5.9F / 100F, 2F);
+                middleOf(I18n.get("gui.csgobox.csgo_box.title"), titleScale), this.height * 5.9F / 100F, titleScale);
 
         if (boxEmpty) {
             Component warnText = Component.translatable("gui.csgobox.csgo_box.label_not_configured");

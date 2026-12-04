@@ -683,7 +683,9 @@ public class CsLookItemScreen extends Screen {
         int alpha = (int) (0xFF * enterE()) & 0xFF;
         int left = this.width * 25 / 100;
         int right = this.width * 75 / 100;
-        int y = this.height * 14 / 100;
+        // keep the grade strip clear of the subtitle on short windows
+        int y = Math.max(this.height * 14 / 100,
+                (int) (this.height * 10.5F / 100F + this.font.lineHeight * 0.8F) + 4);
         // CS2 inspect rarity underline: one strip in the item's own
         // grade colour (neutral grey when there is no grade).
         int color = this.grade >= 1 ? gradeColor(this.grade) & 0xFFFFFF : 0xD3D3D3;
@@ -890,7 +892,12 @@ public class CsLookItemScreen extends Screen {
         Style style = Style.EMPTY.withBold(true);
         int titleAlpha = (int) (0xFF * enterE()) & 0xFF;
         int titleMaxWidth = Math.round(this.width * 54F / 100F);
-        float titleScale = 1.6F;
+        // Short-window guard: the gap to the subtitle is proportional
+        // (5.5%H) but the 1.6F title font is not - shrink the scale on
+        // low logical heights so the subtitle stays clear (full 1.6F
+        // on taller pages).
+        float titleScale = Math.min(1.6F,
+                (this.height * 5.5F / 100F - 3F) / this.font.lineHeight);
         float titleX = centeredTextX(openItem.getItem().getName(openItem).getString(), titleScale, titleMaxWidth);
         RenderFontTool.drawStringClamped(guiGraphics, this.font, openItem.getItem().getName(openItem),
                 titleX, this.height * 5F / 100F, 0, 0, titleScale,
