@@ -394,8 +394,7 @@ public class CsLookItemScreen extends Screen {
         int dividerY = this.height - 18 - toolbarButtonSize();
         AnimRenderOps.fill(guiGraphics, this.width * 25 / 100, dividerY,
                 this.width * 75 / 100, dividerY + 1, 0xFFD3D3D3);
-        AnimRenderOps.fill(guiGraphics, this.width * 37 / 100, this.height * 16 / 100,
-                this.width * 63 / 100, this.height * 16 / 100 + 4, ColorTools.colorItems(grade));
+        renderGradeBar(guiGraphics);
         // TACZ guns use our own 3D render path (AnimRenderOps.renderItem3D
         // -> renderGunModel3D), which supports drag rotation; the native TACZ
         // inspect plays first-person via the inspect toolbar button.
@@ -737,6 +736,58 @@ public class CsLookItemScreen extends Screen {
         return new int[]{x0, y0, x0 + w, y0 + this.height * 10 / 100};
     }
 
+    /** CS2 reveal grade bar: one segment per box tier in its config colour,
+     *  the item's own tier bright and raised - reads where this drop landed
+     *  in the box's grade table. No box context collapses to a plain
+     *  rarity-coloured strip under the title. */
+    private void renderGradeBar(GuiGraphics guiGraphics) {
+        int segCount = 5;
+        if (this.boxId != null) {
+            BoxDefinition def = BoxRegistry.get(this.boxId);
+            if (def != null) {
+                segCount = Math.max(segCount, def.grades().size());
+            }
+        }
+        segCount = Math.max(segCount, this.grade);
+        int alpha = (int) (0xFF * enterE()) & 0xFF;
+        int left = this.width * 25 / 100;
+        int right = this.width * 75 / 100;
+        int y = this.height * 13 / 100;
+        if (this.grade < 1) {
+            AnimRenderOps.fill(guiGraphics, left, y, right, y + 4,
+                    (alpha << 24) | 0xD3D3D3);
+            return;
+        }
+        int gap = 2;
+        int segW = (right - left - (segCount - 1) * gap) / segCount;
+        int x = left;
+        for (int tier = 1; tier <= segCount; tier++) {
+            boolean current = tier == this.grade;
+            int w = tier == segCount ? right - x : segW;
+            int segAlpha = current ? alpha : alpha * 3 / 4;
+            int top = current ? y - 2 : y;
+            AnimRenderOps.fill(guiGraphics, x, top, x + w, y + 4,
+                    (segAlpha << 24) | (gradeColor(tier) & 0xFFFFFF));
+            x += w + gap;
+        }
+    }
+
+    /** Source box label for the CS2 subtitle line: the browse carry-over
+     *  name while browsing, else the registry name of the inspected box
+     *  id. Null when neither is available (plain right-click inspect). */
+    private String subtitleBoxLabel() {
+        if (isBrowsing() && this.browseBoxName != null) {
+            return this.browseBoxName.getString();
+        }
+        if (this.boxId != null) {
+            BoxDefinition def = BoxRegistry.get(this.boxId);
+            if (def != null) {
+                return def.name().getString();
+            }
+        }
+        return null;
+    }
+
     /** Tier colour for the browse peeks: configured group colour when the
      *  source box is known, canonical palette otherwise. */
     private int gradeColor(int tier) {
@@ -861,13 +912,22 @@ public class CsLookItemScreen extends Screen {
 
         Style style = Style.EMPTY.withBold(true);
         int titleAlpha = (int) (0xFF * enterE()) & 0xFF;
-        renderText(guiGraphics, openItem.getItem().getName(openItem).getVisualOrderText(),
-                this.width * 45F / 100F, this.height * 5F / 100F, 1.8F, (titleAlpha << 24) | 0xFFFFFFFF);
-        renderText(guiGraphics,
-                (grade >= 1 && grade <= 5
-                        ? Component.translatable("gui.csgobox.csgo_box.grade" + grade)
-                        : Component.translatable("gui.csgobox.csgo_box.grade_n", grade)).getVisualOrderText(),
-                this.width * 45F / 100F, this.height * 11F / 100F, 1F, (titleAlpha << 24) | 0xFFFFFFFF);
+        int titleMaxWidth = Math.round(this.width * 54F / 100F);
+        float titleX = (this.width - Math.min(this.font.width(openItem.getItem().getName(openItem)) * 1.6F,
+                titleMaxWidth)) / 2.0F;
+        RenderFontTool.drawStringClamped(guiGraphics, this.font, openItem.getItem().getName(openItem),
+                titleX, this.height * 5F / 100F, 0, 0, 1.6F,
+                titleMaxWidth, (titleAlpha << 24) | 0xFFFFFF);
+        // CS2 subtitle: source box over the grade tier, centred under the title.
+        Component gradeName = grade >= 1 && grade <= 5
+                ? Component.translatable("gui.csgobox.csgo_box.grade" + grade)
+                : Component.translatable("gui.csgobox.csgo_box.grade_n", grade);
+        String boxLabel = subtitleBoxLabel();
+        Component subtitle = boxLabel != null
+                ? Component.literal(boxLabel + " · " + gradeName.getString()) : gradeName;
+        float subtitleX = (this.width - this.font.width(subtitle.getVisualOrderText()) * 0.8F) / 2.0F;
+        renderText(guiGraphics, subtitle.getVisualOrderText(),
+                subtitleX, this.height * 9.5F / 100F, 0.8F, (titleAlpha << 24) | 0xFFCCCCCC);
         renderCenteredText(guiGraphics,
                 Component.translatable("gui.csgobox.csgo_box.close").withStyle(style).getVisualOrderText(),
                 backButtonX(), backButtonY(), backButtonWidth(), this.height * 5 / 100, 0.8F);

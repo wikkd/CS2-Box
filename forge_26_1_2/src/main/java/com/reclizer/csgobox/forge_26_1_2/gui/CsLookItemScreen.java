@@ -372,8 +372,7 @@ public class CsLookItemScreen extends Screen {
         int dividerY = this.height - 18 - toolbarButtonSize();
         AnimRenderOps.fill(guiGraphics, this.width * 25 / 100, dividerY,
                 this.width * 75 / 100, dividerY + 1, 0xFFD3D3D3);
-        AnimRenderOps.fill(guiGraphics, this.width * 33 / 100, this.height * 17 / 100,
-                this.width * 67 / 100, this.height * 17 / 100 + 4, ColorTools.colorItems(grade));
+        renderGradeBar(guiGraphics);
         // Centre the result preview in the available band; mouseDragged below
         // uses the same previewPixelX/Y/size so drag-detection matches what
         // the user sees.
@@ -625,6 +624,58 @@ public class CsLookItemScreen extends Screen {
         return new int[]{x0, y0, x0 + w, y0 + this.height * 10 / 100};
     }
 
+    /** CS2 reveal grade bar: one segment per box tier in its config colour,
+     *  the item's own tier bright and raised - reads where this drop landed
+     *  in the box's grade table. No box context collapses to a plain
+     *  rarity-coloured strip under the title. */
+    private void renderGradeBar(GuiGraphicsExtractor guiGraphics) {
+        int segCount = 5;
+        if (this.boxId != null) {
+            BoxDefinition def = BoxRegistry.get(this.boxId);
+            if (def != null) {
+                segCount = Math.max(segCount, def.grades().size());
+            }
+        }
+        segCount = Math.max(segCount, this.grade);
+        int alpha = (int) (0xFF * enterE()) & 0xFF;
+        int left = this.width * 25 / 100;
+        int right = this.width * 75 / 100;
+        int y = this.height * 13 / 100;
+        if (this.grade < 1) {
+            AnimRenderOps.fill(guiGraphics, left, y, right, y + 4,
+                    (alpha << 24) | 0xD3D3D3);
+            return;
+        }
+        int gap = 2;
+        int segW = (right - left - (segCount - 1) * gap) / segCount;
+        int x = left;
+        for (int tier = 1; tier <= segCount; tier++) {
+            boolean current = tier == this.grade;
+            int w = tier == segCount ? right - x : segW;
+            int segAlpha = current ? alpha : alpha * 3 / 4;
+            int top = current ? y - 2 : y;
+            AnimRenderOps.fill(guiGraphics, x, top, x + w, y + 4,
+                    (segAlpha << 24) | (gradeColor(tier) & 0xFFFFFF));
+            x += w + gap;
+        }
+    }
+
+    /** Source box label for the CS2 subtitle line: the browse carry-over
+     *  name while browsing, else the registry name of the inspected box
+     *  id. Null when neither is available (plain right-click inspect). */
+    private String subtitleBoxLabel() {
+        if (isBrowsing() && this.browseBoxName != null) {
+            return this.browseBoxName.getString();
+        }
+        if (this.boxId != null) {
+            BoxDefinition def = BoxRegistry.get(this.boxId);
+            if (def != null) {
+                return def.name().getString();
+            }
+        }
+        return null;
+    }
+
     /** Tier colour for the browse peeks: configured group colour when the
      *  source box is known, canonical palette otherwise. */
     private int gradeColor(int tier) {
@@ -812,13 +863,16 @@ public class CsLookItemScreen extends Screen {
         RenderFontTool.drawStringClamped(guiGraphics, this.font, openItem.getItem().getName(openItem),
                 titleX, this.height * 5F / 100F, 0, 0, titleScale,
                 titleMaxWidth, 0xFFFFFFFF);
-        float gradeX = centeredTextX(Component.translatable("gui.csgobox.csgo_box.grade" + grade).getString(), 1.0F,
-                Math.round(this.width * 24F / 100F));
-        renderText(guiGraphics,
-                (grade >= 1 && grade <= 5
-                        ? Component.translatable("gui.csgobox.csgo_box.grade" + grade)
-                        : Component.translatable("gui.csgobox.csgo_box.grade_n", grade)).getVisualOrderText(),
-                gradeX, this.height * 11.5F / 100F, 1F);
+        // CS2 subtitle: source box over the grade tier, centred under the title.
+        Component gradeName = grade >= 1 && grade <= 5
+                ? Component.translatable("gui.csgobox.csgo_box.grade" + grade)
+                : Component.translatable("gui.csgobox.csgo_box.grade_n", grade);
+        String boxLabel = subtitleBoxLabel();
+        Component subtitle = boxLabel != null
+                ? Component.literal(boxLabel + " · " + gradeName.getString()) : gradeName;
+        float subtitleX = centeredTextX(subtitle.getString(), 0.8F, Math.round(this.width * 54F / 100F));
+        renderText(guiGraphics, subtitle.getVisualOrderText(),
+                subtitleX, this.height * 9.5F / 100F, 0.8F, 0xFFCCCCCC);
         // Button text colour tracks the panel painted in renderBg: hovered
         // button -> textColorHover, otherwise -> textColor. The previous
         // implementation used a constant white that clashed with the warm
