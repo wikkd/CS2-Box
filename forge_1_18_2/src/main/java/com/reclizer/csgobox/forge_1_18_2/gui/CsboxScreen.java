@@ -440,8 +440,12 @@ public class CsboxScreen extends Screen {
         // stray label on pages without the slot.
         if (showNames && !gradeList.isEmpty() && gradeList.get(gradeList.size() - 1) > 4
                 && this.page == pageCount() - 1) {
-            RenderFontTool.drawString(pose, this.font, new TranslatableComponent("gui.csgobox.csgo_box.label_gold").getVisualOrderText(),
-                    this.width * 4 / 100F + x * this.width * 9 / 100F,
+            // CS2 centres the special-item caption on its slot cell; the old
+            // left-edge alignment showed once the caption outgrew the cell.
+            Component goldText = new TranslatableComponent("gui.csgobox.csgo_box.label_gold");
+            RenderFontTool.drawString(pose, this.font, goldText.getVisualOrderText(),
+                    this.width * 4 / 100F + x * this.width * 9 / 100F
+                            + (this.width * 9F / 100F - this.font.width(goldText) * 0.6F) / 2F,
                     this.height * y / 100F, 0, 0, 0.6F, ColorTools.colorItems(5));
         }
         if (pageCount() > 1) {

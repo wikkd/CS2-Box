@@ -283,8 +283,12 @@ public class TerminalBootScreen extends Screen {
         }
         if (showNames && !gradeList.isEmpty() && gradeList.get(gradeList.size() - 1) > 4
                 && this.page == pageCount() - 1) {
-            renderText(gg, Component.translatable("gui.csgobox.csgo_box.label_gold").getVisualOrderText(),
-                    this.width * 4 / 100F + x * this.width * 9 / 100F,
+            // CS2 centres the special-item caption on its slot cell; the old
+            // left-edge alignment showed once the caption outgrew the cell.
+            Component goldText = Component.translatable("gui.csgobox.csgo_box.label_gold");
+            renderText(gg, goldText.getVisualOrderText(),
+                    this.width * 4 / 100F + x * this.width * 9 / 100F
+                            + (this.width * 9F / 100F - this.font.width(goldText) * 0.6F) / 2F,
                     this.height * y / 100F, 0.6F);
         }
         if (pageCount() > 1) {

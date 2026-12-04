@@ -678,11 +678,13 @@ public class CsboxScreen extends Screen {
         // stray label on pages without the slot.
         if (!gradeList.isEmpty() && gradeList.get(gradeList.size() - 1) > 4
                 && page == pageCount() - 1) {
+            // CS2 centres the special-item caption on its slot cell; the old
+            // left-edge alignment showed once the caption outgrew the cell.
             RenderFontTool.drawString(guiGraphics, this.font, goldLabel,
-                    this.width * 4 / 100F + x * this.width * 9 / 100F,
+                    this.width * 4 / 100F + x * this.width * 9 / 100F
+                            + (this.width * 9F / 100F - this.font.width(goldLabel) * 0.6F) / 2F,
                     this.height * y / 100F + offsetY, 0, 0, 0.6F,
-                    ColorTools.withAlpha(ColorTools.colorItems(5), alpha));
-        }
+                    ColorTools.withAlpha(ColorTools.colorItems(5), alpha));        }
     }
 
     /** 「开启 · N 点数」 when the box charges Armory Points (open_cost),
