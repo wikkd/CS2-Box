@@ -90,9 +90,7 @@ public final class LookToolbar {
     /** Draws the toolbar row and updates the hover state from the cursor.
      *  {@code firstPersonArmed} inserts the TACZ first-person inspect slot
      *  (gloves glyph) at index 1 and shifts every later slot by one;
-     *  {@code specialInspect} lights the inspect button's green edge while
-     *  a slot-0 special inspect mode (mob animation / blade combo / music)
-     *  is active; {@code efInspect} lights the same edge on the person
+     *  {@code efInspect} lights the green edge on the person
      *  button while the Epic Fight battle inspect is active there;
      *  {@code personActive} covers both person mode and the EF battle
      *  inspect (the white square hands over to the person slot);
@@ -101,7 +99,7 @@ public final class LookToolbar {
      *  enchant panel shows. */
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH,
                        int mouseX, int mouseY, int screenTicks,
-                       boolean shipment, boolean firstPersonArmed, boolean specialInspect,
+                       boolean shipment, boolean firstPersonArmed,
                        boolean personActive, boolean efInspect,
                        boolean infoActive, boolean enchantActive) {
         int size = LookLayout.toolbarButtonSize(screenH);
@@ -152,7 +150,7 @@ public final class LookToolbar {
             }
             if (active) {
                 guiGraphics.fill(x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
-                if (i == 0 && specialInspect || i == personSlot && efInspect) {
+                if (i == personSlot && efInspect) {
                     guiGraphics.fill(x + 2, by + size - 2, x + size - 2, by + size,
                             (alpha << 24) | 0x54FF54);
                 }

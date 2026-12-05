@@ -9,11 +9,10 @@ import com.reclizer.csgobox.utils.ColorTools;
 import com.reclizer.csgobox.utils.Easing;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.v1_21_1.utils.AnimRenderOps;
-import com.reclizer.csgobox.v1_21_1.utils.DiscInspect;
+import com.reclizer.csgobox.v1_21_1.utils.InspectAudio;
 import com.reclizer.csgobox.v1_21_1.utils.MaidSlabPreview;
 import com.reclizer.csgobox.v1_21_1.utils.RenderFontTool;
 import com.reclizer.csgobox.v1_21_1.utils.EpicFightInspect;
-import com.reclizer.csgobox.v1_21_1.utils.SlashBladeComboInspect;
 import com.reclizer.csgobox.v1_21_1.utils.SlashBladePreview;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
@@ -232,7 +231,6 @@ public class CsLookItemScreen extends Screen {
      *  drops) walk in place while on; toggled by the inspect toolbar button
      *  (index 0, the single inspect entry), armed only when the current item
      *  renders as a living entity. */
-    private boolean mobAnimMode = false;
 
     /** CS2 agent-style inspect: show the viewer's own character (skin +
      *  worn armor + offhand) holding the inspected item. Armed by the
@@ -241,7 +239,6 @@ public class CsLookItemScreen extends Screen {
 
     /** Inspect-button position in a blade's cycle (rack pose flip → combo
      *  motion → stop). Reset whenever the screen opens or closes. */
-    private boolean slashBladePoseFlipped = false;
 
 
 
@@ -538,14 +535,10 @@ public class CsLookItemScreen extends Screen {
                 this.hoveredButton = i;
             }
             // Inspect (index 0) owns the default mode and keeps the white
-            // square unless person mode takes it; its green edge lights only
-            // while a special inspect mode (mob animation / blade combo
-            // motion / music) is active. The EF battle inspect moved under
-            // the person button: it shares the square handover with person
-            // mode and lights the green edge on that slot instead.
+            // square unless person mode takes it. The EF battle inspect
+            // moved under the person button: it shares the square handover
+            // with person mode and lights the green edge on that slot.
             boolean efInspect = EpicFightInspect.isActive();
-            boolean specialInspect = this.mobAnimMode || SlashBladeComboInspect.isActive()
-                    || DiscInspect.isPlaying();
             boolean active = (i == 0 && !this.personMode)
                     || (i == personSlot && (this.personMode || efInspect))
                     || (i == infoSlot && this.showInfoPanel)
@@ -556,7 +549,7 @@ public class CsLookItemScreen extends Screen {
             }
             if (active) {
                 AnimRenderOps.fill(guiGraphics, x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
-                if (i == 0 && specialInspect || i == personSlot && efInspect) {
+                if (i == personSlot && efInspect) {
                     AnimRenderOps.fill(guiGraphics, x + 2, by + size - 2, x + size - 2, by + size,
                             (alpha << 24) | 0x54FF54);
                 }
@@ -814,7 +807,8 @@ public class CsLookItemScreen extends Screen {
         this.showInfoPanel = false;
         this.showEnchantPanel = false;
         this.personMode = false;
-        DiscInspect.stop();
+        InspectAudio.stop();
+        InspectAudio.play(this.openItem);
         if (this.player != null) {
             this.player.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
         }
@@ -1030,27 +1024,23 @@ public class CsLookItemScreen extends Screen {
         RenderFontTool.drawString(guiGraphics, this.font, text, textX, textY, 0, 0, scale, 0xFFFFFFFF);
     }
 
-    /** Creature showcase (mobAnimMode): frame the model big and centred,
-     *  CS2 agent-inspect style; otherwise the legacy item square. */
+    /** Preview frame: big and centred for person mode (CS2 agent-inspect
+     *  style); otherwise the legacy item square. */
     private int showcaseSquareSize() {
         if (this.personMode) {
             // The entity fit chain adds SBW_FIT_BOOST (1.3): the drawn body
             // lands ~1.07x the square, so a 56%H square means a ~60%H figure.
             return Math.min(this.height * 56 / 100, this.width * 40 / 100);
         }
-        return this.mobAnimMode
-                ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
-                : this.width * 26 / 100;
+        return this.width * 26 / 100;
     }
 
     private int showcasePixelX() {
-        return this.mobAnimMode
-                ? (this.width - showcaseSquareSize()) / 2
-                : this.width * 37 / 100;
+        return this.width * 37 / 100;
     }
 
     private int showcasePixelY() {
-        return this.mobAnimMode || this.personMode
+        return this.personMode
                 ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
                 : this.height * 30 / 100;
     }
@@ -1234,8 +1224,6 @@ public class CsLookItemScreen extends Screen {
     public void init() {
         super.init();
         AnimRenderOps.clearPreviewMobInstance();
-        SlashBladeComboInspect.stop();
-        this.slashBladePoseFlipped = false;
         SlashBladePreview.clearPreviewBlade();
         MaidSlabPreview.clearPreviewPick();
         EpicFightInspect.clear();
@@ -1435,7 +1423,7 @@ public class CsLookItemScreen extends Screen {
         if (this.minecraft != null) {
             this.minecraft.options.hideGui = false;
         }
-        DiscInspect.stop();
+        InspectAudio.stop();
         if (this.sceneryRig != null) {
             // Hand the render camera back to the player and drop the rig.
             if (this.minecraft != null && this.minecraft.getCameraEntity() == this.sceneryRig) {
@@ -1447,11 +1435,7 @@ public class CsLookItemScreen extends Screen {
             this.sceneryAnimTick = -1;
             this.sceneryAutoStarted = false;
         }
-        AnimRenderOps.resetPreviewMobAnimation();
-        this.mobAnimMode = false;
         this.personMode = false;
-        SlashBladeComboInspect.stop();
-        this.slashBladePoseFlipped = false;
         EpicFightInspect.clear();
         if (this.sceneryPlayerHidden) {
             if (this.player != null) {
@@ -1467,16 +1451,18 @@ public class CsLookItemScreen extends Screen {
         super.tick();
         // Idle showcase spin: once untouched for a beat, keep the model
         // slowly turning (CS2 examine idle); any drag hands control back.
-        if (!this.itemDrag.isDragging() && !this.mobAnimMode && !DiscInspect.isPlaying()) {
+        if (!this.itemDrag.isDragging()) {
             if (++this.idleSpinTicks >= 50) {
                 this.itemDrag.spinYaw(0.0085F);
             }
         } else {
             this.idleSpinTicks = 0;
         }
-        // CS2 examine entry: one soft UI whoosh as the page settles.
+        // CS2 examine entry: one soft UI whoosh as the page settles, plus
+        // the item's own inspect audio (SPI / JSON / record) when it has one.
         if (this.screenTicks == 1 && this.player != null) {
             this.player.playSound(ModSounds.TERMINAL_OPEN_UI.get(), 0.6F, 1.0F);
+            InspectAudio.play(this.openItem);
         }
         this.screenTicks++;
         float glowTarget = this.hoveredButton >= 0 ? 1F : 0F;
@@ -1493,9 +1479,7 @@ public class CsLookItemScreen extends Screen {
         }
         if (this.minecraft == null || this.minecraft.player == null) return;
         this.advanceSceneryGlide();
-        AnimRenderOps.tickPreviewMobAnimations(this.mobAnimMode);
         EpicFightInspect.tick();
-        SlashBladeComboInspect.tick();
         if (!this.minecraft.player.isAlive() || this.minecraft.player.isRemoved()) {
             this.onClose();
         }

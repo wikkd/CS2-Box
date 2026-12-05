@@ -573,9 +573,7 @@ final class ItemPreviewStrategies {
      *  its two public fields, and lets the mod's own rack renderer pose the
      *  blade horizontally exactly like the rack does; zero SlashBlade class
      *  references (namespace + cached reflective instanceof gate, vanilla
-     *  registry entity). While the look screen plays the combo-motion
-     *  inspect ({@link SlashBladeComboInspect}) the 3D pass switches to the
-     *  preview player wielding the blade. 2D grids keep the flat icon. */
+     *  registry entity). 2D grids keep the flat icon. */
     private static final class SlashBladeStrategy implements ItemPreviewStrategy {
 
         @Override
@@ -586,11 +584,7 @@ final class ItemPreviewStrategies {
         @Override
         public void render3D(GuiGraphics gg, ItemStack stack, LivingEntity player,
                              int cx, int cy, Quat rotation, float scale) {
-            if (SlashBladeComboInspect.isActive()) {
-                AnimRenderOps.renderSlashBladeComboPreview(gg, stack, player, cx, cy, rotation, scale);
-            } else {
-                AnimRenderOps.renderSlashBladeRackPreview(gg, stack, player, cx, cy, rotation, scale);
-            }
+            AnimRenderOps.renderSlashBladeRackPreview(gg, stack, player, cx, cy, rotation, scale);
         }
 
         @Override
