@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "csgobox",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "authors": ["${mod_authors}"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.reclizer.csgobox.fabric_26_1_2.CsgoBox"
+    ],
+    "client": [
+      "com.reclizer.csgobox.fabric_26_1_2.CsgoBoxClient"
+    ],
+    "modmenu": [
+      "com.reclizer.csgobox.fabric_26_1_2.config.CsgoBoxModMenuHook"
+    ],
+    "rei_client": [
+      "com.reclizer.csgobox.fabric_26_1_2.rei.CsgoBoxReiPlugin"
+    ],
+    "fabric-gametest": [
+      "com.reclizer.csgobox.fabric_26_1_2.gametest.CsgoBoxGameTests"
+    ]
+  },
+  "accessWidener": "csgobox-fabric.accesswidener",
+  "mixins": [
+    "csgobox-fabric.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "jei": "*",
+    "cloth-config": "*",
+    "jade": "*",
+    "wthit": "*",
+    "modmenu": "*"
+  }
+}

@@ -84,6 +84,7 @@ def versionModules = [
         'forge-26.2': 'forge_26_2',
         'forge-1.20.1': 'forge_1_20_1',
         'fabric-1.21.1': 'fabric_1_21_1',
+        'fabric-26.1.2': 'fabric_26_1_2',
         'forge-1.18.2': 'forge_1_18_2',
 ]
 

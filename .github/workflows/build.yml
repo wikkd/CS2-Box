@@ -38,6 +38,14 @@ jobs:
             # the distributable intermediary-remapped jar comes from remapJar
             # (build/libs), matching RELEASE.md's `:fabric_1_21_1:build` gate.
             assemble_task: remapJar
+          - mc: fabric-26.1.2
+            version_key: fabric-26.1.2
+            module: fabric_26_1_2
+            java: 25
+            run_tests: true
+            # Non-obfuscation era (MC 26.1+): no remapping at all — plain `jar`
+            # IS the distributable (new `net.fabricmc.fabric-loom` plugin id).
+            assemble_task: jar
           - mc: forge-1.18.2
             version_key: forge-1.18.2
             module: forge_1_18_2

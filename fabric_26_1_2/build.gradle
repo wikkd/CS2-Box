@@ -1,0 +1,244 @@
+// Fabric 26.1.2 platform module.
+//
+// Port of the v26_1_2 (NeoForge 26.x) module to Fabric Loader + Fabric API,
+// driven by scripts/port-fabric-2612.py (package rename + loader API text
+// replacements) plus hand-adapted entry/registry/event files. Mappings are
+// Mojang official — and in the MC 26.1+ non-obfuscation era that is also the
+// RUNTIME naming: Fabric no longer remaps (intermediary/Yarn retired), the
+// new `net.fabricmc.fabric-loom` plugin id does no remapping of MC or mods,
+// so `modImplementation`/`modCompileOnly`/`remapJar` from the 1.21.1 fabric
+// module become plain `implementation`/`compileOnly`/`jar`.
+//
+// Known degradations vs v26_1_2 (same set as the NeoForge module — no 26.1.2
+// Fabric builds exist for these, queried 2026-12-05):
+//   * EMI — no 26.x build anywhere.
+//   * TaCZ: Refabricated — only 1.20.1/1.21.1 branches upstream.
+//   * The One Probe — no Fabric build (Jade + WTHIT cover hover info).
+//   * Create — no Fabric build for 26.1.2 (recycler stays automatable via
+//     vanilla hoppers / Transfer API, same as fabric_1_21_1).
+//   * BlockOutlineSuppressHandler — the NeoForge 26.x
+//     ExtractBlockOutlineRenderStateEvent has no Fabric counterpart (same as
+//     forge_1_18_2); the UI backdrop dimming covers the leak-through.
+//
+// Era notes (see gradle.properties `fabric_26_1_2` block):
+//   * Compile with plain release=25, NO --enable-preview — that flag is a
+//     NeoForge-line requirement; fabric-api ships without it and our jar must
+//     not demand a preview-enabled JVM at runtime.
+//   * Access widener header is `accessWidener v1 official` (v2 named was the
+//     remap-era format).
+//   * Villager trades are datapack-driven in 26.x (TradeSet/VillagerTrade
+//     registries); the JSON under data/csgobox/ comes from common shared
+//     resources, so only profession/POI/loot helpers register in code.
+
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'net.fabricmc.fabric-loom' version "${loom_version_26_1_2}"
+}
+
+group = mod_group_id
+version = mod_version
+
+base {
+    archivesName = "${mod_id}-fabric-${mc_version_fabric_26_1_2}"
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+loom {
+    accessWidenerPath = file("src/main/resources/csgobox-fabric.accesswidener")
+
+    runs {
+        // Headless GameTest server (fabric-gametest-api-v1). Exit code =
+        // number of failed required tests (vanilla GameTestServer semantics).
+        gametest {
+            server()
+            name "GameTest Server"
+            vmArg "-Dfabric-api.gametest=true"
+        }
+    }
+}
+
+// CI/本地统一入口：./gradlew :fabric_26_1_2:gameTestServer -Pactive_versions=fabric-26.1.2
+// 与其它平台一致的无前缀别名（runs.gametest 的 run 任务名是 runGametest）。
+tasks.register('gameTestServer') {
+    group = 'verification'
+    description = 'Runs the mod GameTest server headless (alias for runGametest).'
+    dependsOn tasks.named('runGametest')
+}
+
+repositories {
+    mavenCentral()
+    // JEI (blamejared mirrors the mezz.jei artifacts; modmaven is the fallback
+    // already registered in dependencyResolutionManagement for other modules).
+    maven { url = 'https://maven.blamejared.com' }
+    maven { url = 'https://modmaven.dev' }
+    maven { url = 'https://maven.shedaniel.me' }
+    // Architectury API — compileOnly helper for REI's fluid-typed overloads.
+    maven { url = 'https://maven.architectury.dev' }
+    // Jade — Modrinth Maven.
+    maven {
+        name = 'ModrinthMaven'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    // WTHIT — bai.lol Maven.
+    maven {
+        name = 'BaiMaven'
+        url = 'https://maven4.bai.lol'
+        content {
+            includeGroup 'mcp.mobius.waila'
+        }
+    }
+    // Mod Menu — TerraformersMC Maven.
+    maven {
+        name = 'TerraformersMCMaven'
+        url = 'https://maven.terraformersmc.com/releases'
+        content {
+            includeGroup 'com.terraformersmc'
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc_version_fabric_26_1_2}"
+    // No `mappings` line: MC 26.1+ ships unobfuscated; the new Loom performs
+    // no remapping and there is no mappings artifact to declare.
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version_26_1_2}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version_26_1_2}"
+    // GameTest API is no longer bundled in the fabric-api fat jar on 26.x
+    // (upstream moved it out). The 26.x line resets this module to 4.0.19
+    // with its own @GameTest annotation (vanilla's is gone) — version pinned
+    // EXPLICITLY: the fabric-api-bom's Gradle module metadata carries no
+    // dependency variants, so platform() contributes nothing and a bare
+    // module id resolves to a stale intermediary-era 2.0.4. Only the headless
+    // gameTestServer run activates it (-Dfabric-api.gametest=true); the
+    // entrypoint class stays inert in normal launches.
+    implementation "net.fabricmc.fabric-api:fabric-gametest-api-v1:${fabric_gametest_api_version_26_1_2}"
+
+    // MixinExtras — the FishingHook fishing-drops @Redirect is compiled
+    // against Fabric Mixin 0.17.4, whose bytecode MixinExtras 0.5.4
+    // (bundled in loader <=0.19.x) cannot wrap ("ArrayList cannot be cast to
+    // AnnotationNode" during class transformation, fixed in 0.5.5). Nest
+    // 0.5.5 into our jar so older dev/production loaders pick the fixed
+    // version; newer loaders ship 0.5.5+ themselves and the highest wins.
+    compileOnly("io.github.llamalad7:mixinextras-fabric:0.5.5")
+    include(implementation("io.github.llamalad7:mixinextras-fabric:0.5.5"))
+
+    implementation project(':common')
+
+    // JEI (optional client mod; same annotation-based plugin discovery on
+    // Fabric — @JeiPlugin). compileOnly for the API, runtimeOnly for dev runs.
+    compileOnly "mezz.jei:jei-${mc_version_fabric_26_1_2}-fabric:${jei_version_fabric_26_1_2}"
+    runtimeOnly "mezz.jei:jei-${mc_version_fabric_26_1_2}-fabric:${jei_version_fabric_26_1_2}"
+
+    // REI (optional client mod; rei_client entrypoint discovery — the
+    // @REIPluginClient annotation is a Forge/NeoForge mechanism).
+    compileOnly "me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version_fabric_26_1_2}"
+    runtimeOnly "me.shedaniel:RoughlyEnoughItems-fabric:${rei_version_fabric_26_1_2}"
+    // REI 26.x's EntryStacks.of overloads reference architectury's FluidStack
+    // in their signatures; javac needs the class file resolvable to pick the
+    // ItemStack overload (REI's pom carries architectury as runtime-scope
+    // only). Pinned to the version RoughlyEnoughItems 26.1.819 declares.
+    compileOnly "dev.architectury:architectury-fabric:20.0.6"
+
+    // Cloth Config (optional client config GUI; same screen, JSON backend).
+    compileOnly "me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version_fabric_26_1_2}"
+    runtimeOnly "me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version_fabric_26_1_2}"
+
+    // Jade (hover information overlay; @WailaPlugin annotation discovery).
+    compileOnly "maven.modrinth:jade:${jade_version_fabric_26_1_2}"
+
+    // WTHIT (hover information overlay; waila_plugins.json entry in resources).
+    compileOnly "mcp.mobius.waila:wthit-api:${wthit_version_fabric_26_1_2}"
+
+    // Mod Menu (optional client mod; hosts the Cloth Config entry button).
+    // compileOnly: the hook class is only referenced from the "modmenu"
+    // entrypoint, which Fabric never invokes without Mod Menu installed.
+    compileOnly "com.terraformersmc:modmenu:${modmenu_version_fabric_26_1_2}"
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'full'
+        showStandardStreams = false
+    }
+}
+
+sourceSets.main.resources {
+    srcDir project(':common').file('src/main/resources')
+}
+
+// Multiple srcDirs in sourceSets.main.resources can collide on era-specific
+// files (data/csgobox/advancement/root.json has a 26.x-specific form here and
+// a 1.21.1-era form in common). Tell processResources to pick the first one
+// written, which prefers the version-specific assets in src/main/resources
+// over the shared common/ baseline (same as v26_1_2).
+tasks.named('processResources', ProcessResources).configure {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+sourceSets.main.java {
+    srcDir project(':common').file('src/main/java')
+    srcDir project(':common').file('src/main/mcshared')
+}
+
+// The preview strategy chain does not exist on 26.x (same as v26_1_2/v26_2 —
+// the 26.x rendering-state architecture replaced it); the mcshared public
+// surface compiles nowhere else either. Phase 2 wires the JSON declaration
+// layer if a fabric 26.x port of the preview manager lands.
+sourceSets.main.java {
+    exclude 'com/reclizer/csgobox/api/preview/**'
+}
+
+processResources {
+    inputs.property 'mod_version', mod_version
+    inputs.property 'mod_name', mod_name
+    inputs.property 'mod_authors', mod_authors
+
+    filesMatching('fabric.mod.json') {
+        expand([
+                mod_version: mod_version,
+                mod_name   : mod_name,
+                mod_authors: mod_authors,
+        ])
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+    // Slim builds drop LocalVariableTable (keeps LineNumberTable for crash
+    // reports). Default builds are untouched.
+    if (project.hasProperty('slim')) {
+        options.debugOptions.debugLevel = 'lines,source'
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    archiveFileName = "${mod_id}-fabric-${mc_version_fabric_26_1_2}-${version}.jar"
+    manifest {
+        attributes([
+                "Specification-Title": mod_id,
+                "Specification-Vendor": mod_authors,
+                "Specification-Version": "1",
+                "Implementation-Title": project.name,
+                "Implementation-Version": project.jar.archiveVersion,
+                "Implementation-Vendor": mod_authors,
+        ])
+    }
+    // Same stale incremental-javac guard as the other platforms.
+    exclude { it.name ==~ /.+[ ][0-9]+(\..+)?/ || it.name ==~ /.+\+[0-9]+(\..+)?/ }
+}

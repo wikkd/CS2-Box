@@ -1,0 +1,1345 @@
+package com.reclizer.csgobox.fabric_26_1_2.gui;
+
+import com.reclizer.csgobox.fabric_26_1_2.sounds.ModSounds;
+import com.reclizer.csgobox.fabric_26_1_2.utils.ButtonPalette;
+import com.reclizer.csgobox.utils.ColorTools;
+import com.reclizer.csgobox.utils.Easing;
+import com.reclizer.csgobox.utils.ItemDrag3D;
+import com.reclizer.csgobox.fabric_26_1_2.utils.AnimRenderOps;
+import com.reclizer.csgobox.fabric_26_1_2.utils.DiscInspect;
+import com.reclizer.csgobox.fabric_26_1_2.utils.RenderFontTool;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
+import com.reclizer.csgobox.box.BoxGrades;
+import com.reclizer.csgobox.box.BoxOdds;
+import com.reclizer.csgobox.fabric_26_1_2.box.BoxDefinition;
+import com.reclizer.csgobox.fabric_26_1_2.box.BoxRegistry;
+import com.reclizer.csgobox.fabric_26_1_2.box.GradeGroup;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
+
+public class CsLookItemScreen extends Screen {
+    private final Player player;
+    private ItemStack openItem;
+    private int grade;
+    /** Screen to return to on close; {@code null} in the unboxing flow (the
+     *  screen then closes to the world). Non-null when opened from the
+     *  right-click "检视" context menu to inspect an item from a preview page. */
+    private final Screen previousScreen;
+    private final ItemDrag3D itemDrag = new ItemDrag3D(0, 0);
+
+    /** Wear panel visibility, toggled by the info (ⓘ) toolbar button. */
+    private boolean showInfoPanel = false;
+    /** Info panel open/close animation: 0 = closed, 1 = open. */
+    private float infoPanelAnim = 0F;
+    /** Enchant panel visibility, toggled by the more toolbar button; the
+     *  button is only armed when the item actually carries enchantments. */
+    private boolean showEnchantPanel = false;
+    /** Enchant panel open/close animation: 0 = closed, 1 = open. */
+    private float enchantPanelAnim = 0F;
+    /** Enchant name rows (tooltip styling: curses render red), built once —
+     *  the inspected item never changes while the screen is open. */
+    private List<FormattedCharSequence> enchantRows;
+    /** Item lore rows (tooltip styling), built once. CS2 shows flavour text
+     *  under the model; we render up to {@link #MAX_LORE_ROWS} lines centred
+     *  above the bottom divider. */
+    private List<FormattedCharSequence> loreRows;
+    private static final int MAX_LORE_ROWS = 6;
+    /** Source box id for grid-inspect entries (null elsewhere); feeds the
+     *  more panel's drop-chance line. */
+    private final Identifier boxId;
+    private String oddsText;
+    /** Browse mode (the CS2-style "inspect items" entry): the box's full
+     *  content list with per-item grades and the current index; null =
+     *  single inspect (reward / right-click flows). */
+    private List<ItemStack> browseItems;
+    private List<Integer> browseGrades;
+    private int browseIndex = -1;
+    /** Box display name for the browse header ("Inspecting <box> i/n"). */
+    private Component browseBoxName;
+    private final float wearValue;
+    private final int patternSeed;
+    private final int skinId;
+    private final int skinStyleIndex;
+
+    private static final Identifier ICON_INSPECT =
+            Identifier.parse("csgobox:textures/gui/toolbar/inspect.png");
+    private static final Identifier ICON_PERSON =
+            Identifier.parse("csgobox:textures/gui/toolbar/model.png");
+    private static final Identifier ICON_INFO =
+            Identifier.parse("csgobox:textures/gui/toolbar/info.png");
+    private static final Identifier ICON_STICKER =
+            Identifier.parse("csgobox:textures/gui/toolbar/sticker.png");
+    private static final Identifier ICON_MORE =
+            Identifier.parse("csgobox:textures/gui/toolbar/more.png");
+
+
+    /** Content bounding boxes (px in the 32x32 texture) per toolbar slot,
+     *  kept in sync with the artwork: inspect 30x29, info 26x26,
+     *  sticker 30x23, more 5x21. One row per layout — the compact layout
+     *  holds different icons than shipment at the same slot (sticker is
+     *  slot 1 compact but slot 2 shipment), so the layouts cannot share
+     *  positional arrays. */
+    private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
+    private static final int[][] COMPACT_CONTENT = {{30, 29}, {28, 30}, {30, 23}, {5, 21}};
+
+    /** Tooltip lang keys per toolbar button (shipment toolbar, with wear). */
+    private static final String[] TOOLTIP_KEYS = {
+            "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.person",
+            "gui.csgobox.csgo_box.toolbar.info",
+            "gui.csgobox.csgo_box.toolbar.sticker",
+            "gui.csgobox.csgo_box.toolbar.more"
+    };
+    /** Tooltip keys for the compact inspect toolbar (no wear button: the
+     *  right-click inspect flow confirms nothing about an item's wear). */
+    private static final String[] TOOLTIP_KEYS_INSPECT = {
+            "gui.csgobox.csgo_box.toolbar.inspect",
+            "gui.csgobox.csgo_box.toolbar.person",
+            "gui.csgobox.csgo_box.toolbar.sticker",
+            "gui.csgobox.csgo_box.toolbar.more"
+    };
+
+    /** Toolbar hover state: index of hovered button (-1 = none) and 0..1 glow. */
+    private int hoveredButton = -1;
+    private float toolbarGlow = 0F;
+    private int screenTicks = 0;
+    /** Ticks since the last drag input, for the idle spin delay. */
+    private int idleSpinTicks;
+
+    /** Decorative finish styles, mirrored in lang (style.custom_paint etc). */
+    private static final String[] SKIN_STYLES = {
+            "custom_paint", "gunsmith", "patina", "hydrographic", "spray_paint", "anodized"
+    };
+
+    /** Random scenery (picture toolbar button): pitch band around the horizon
+     *  in degrees; yaw is a full random circle. */
+    private static final float SCENERY_PITCH_RANGE_DEG = 30.0F;
+    /** Flight duration in client ticks: a slow cinematic glide (instant-replay
+     *  style camera move). */
+    private static final int SCENERY_GLIDE_TICKS = 60;
+    /** Background panorama spin: continuous slow yaw drift while the screen
+     *  is open, in degrees per client tick — the vanilla main-menu pace
+     *  (PanoramaRenderer adds deltaTicks * panoramaSpeed * 0.1, i.e. 2 deg/s
+     *  at the default 100% panorama speed). */
+    private static final float SCENERY_SPIN_DEG_PER_TICK = 0.1F;
+    /** Mount parking spot: this far in front of the player's face (along the
+     *  view direction), so the camera starts outside the head model. */
+    private static final double SCENERY_MOUNT_FORWARD = 0.5;
+    /** Scenery flight: distance range from the player (blocks) and the
+     *  clearance above the surface heightmap the camera parks at. */
+    private static final double SCENERY_DIST_MIN = 8.0;
+    private static final double SCENERY_DIST_RANGE = 12.0;
+    private static final double SCENERY_SURFACE_CLEARANCE = 2.0;
+    /** Client-side rig entity id seed (negative: never collides with server
+     *  entity ids, which count up from zero). */
+    private static int sceneryRigIdCounter;
+
+    /** Scenery camera rig: a client-side-only marker entity the render camera
+     *  rides via {@link Minecraft#setCameraEntity} (the vanilla spectator
+     *  camera mechanism, no mixins). Markers never render and have no AI, and
+     *  the player's own view is never touched. */
+    private Entity sceneryRig;
+    private Entity sceneryOriginalCamera;
+    /** Flight animation state: pose to fly from, target pose, and tick
+     *  progress within SCENERY_GLIDE_TICKS (-1 = not flying). */
+    private double sceneryFromX;
+    private double sceneryFromY;
+    private double sceneryFromZ;
+    private float sceneryFromYaw;
+    private float sceneryFromPitch;
+    private double sceneryToX;
+    private double sceneryToY;
+    private double sceneryToZ;
+    private float sceneryToYaw;
+    private float sceneryToPitch;
+    private int sceneryAnimTick = -1;
+    /** Guards the screen-open camera mount so window resizes don't re-mount. */
+    private boolean sceneryAutoStarted;
+    /** True while we hid the local player model for the panorama mount
+     *  (skipped when already invisible, e.g. an invisibility potion). */
+    private boolean sceneryPlayerHidden;
+    /** Inspect-button animation mode: cached living-entity previews (mob
+     *  drops) walk in place while on; toggled by the inspect toolbar button
+     *  (index 0, the single inspect entry), armed only when the current item
+     *  renders as a living entity. */
+    private boolean mobAnimMode = false;
+
+    /** CS2 agent-style inspect: show the viewer's own character (skin +
+     *  worn armor + offhand) holding the inspected item. Armed by the
+     *  person toolbar button; not available for creature-backed items. */
+    private boolean personMode = false;
+
+
+
+    /** CS2-style browse entry ("inspect items"): walks the box's whole
+     *  content list; the side arrows cycle previous / next. */
+    public CsLookItemScreen(List<ItemStack> browseItems, List<Integer> browseGrades, int startIndex,
+                            Screen previousScreen, Identifier boxId, Component boxName) {
+        this(browseItems.get(startIndex), browseGrades.get(startIndex), previousScreen, boxId);
+        this.browseItems = List.copyOf(browseItems);
+        this.browseGrades = List.copyOf(browseGrades);
+        this.browseIndex = startIndex;
+        this.browseBoxName = boxName;
+    }
+
+    /** Displays the server-authoritative reward after the progress animation completes. */
+    public CsLookItemScreen(ItemStack item, int grade) {
+        this(item, grade, null);
+    }
+
+    /**
+     * Same screen but opened from the right-click "检视" context menu to inspect
+     * an item from a preview page: silent (no entry chime) and returns to
+     * {@code previousScreen} on close instead of closing to the world.
+     */
+    public CsLookItemScreen(ItemStack item, int grade, Screen previousScreen) {
+        this(item, grade, previousScreen, null);
+    }
+
+    /** Grid-inspect entry: carries the source box id so the more panel can
+     *  show the item's exact drop chance from the client-synced registry. */
+    public CsLookItemScreen(ItemStack item, int grade, Screen previousScreen, Identifier boxId) {
+        super(Minecraft.getInstance(), Minecraft.getInstance().font, Component.literal("look_item"));
+        this.player = Minecraft.getInstance().player;
+        this.openItem = item == null ? ItemStack.EMPTY : item.copy();
+        this.grade = grade;
+        this.previousScreen = previousScreen;
+        this.boxId = boxId;
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        if (!this.openItem.isEmpty() && this.openItem.isDamageableItem() && this.openItem.getDamageValue() > 0) {
+            int maxDamage = this.openItem.getMaxDamage();
+            this.wearValue = maxDamage > 0 ? (float) this.openItem.getDamageValue() / maxDamage : rnd.nextFloat();
+        } else {
+            this.wearValue = rnd.nextFloat();
+        }
+        this.patternSeed = rnd.nextInt(1000);
+        this.skinId = rnd.nextInt(100, 1301);
+        this.skinStyleIndex = rnd.nextInt(SKIN_STYLES.length);
+        // Inspect entry is silent: the unboxing chime belongs to the reward flow.
+        if (previousScreen == null && this.player != null && !this.openItem.isEmpty()) {
+            float vol = 1.0F;
+            if (vol > 0) {
+                player.playSound(ModSounds.CS_FINSH.get(), vol * 10F, 1F);
+            }
+        }
+    }
+
+    /** True when this screen presents a confirmed shipment (unboxing result
+     *  or terminal post-buy showcase): only then is wear viewable — the wear
+     *  panel's skin/pattern/wear card is the drop's own generated metadata.
+     *  The right-click inspect flow ({@code previousScreen} set) confirms
+     *  nothing about an item's wear, so the wear button is hidden there. */
+    private boolean showsShipment() {
+        return this.previousScreen == null;
+    }
+
+    private int backButtonWidth() {
+        return Math.max(64, this.width * 7 / 100);
+    }
+
+    private int backButtonX() {
+        return Math.max(8, this.width - backButtonWidth() - 16);
+    }
+
+    private int backButtonY() {
+        return this.height - 8 - this.height * 5 / 100;
+    }
+
+    private int toolbarButtonSize() {
+        return Math.max(17, this.height * 35 / 1000);
+    }
+
+    private int toolbarButtonX(int index) {
+        return Math.max(8, 8 + index * (toolbarButtonSize() * 7 / 5));
+    }
+
+    private int toolbarButtonY() {
+        return this.height - 8 - toolbarButtonSize();
+    }
+
+    private float toolbarEnterEase(int index) {
+        float enterT = Math.max(0F, Math.min(1F, (this.screenTicks - index * 0.8F) / 3F));
+        return 1F - (1F - enterT) * (1F - enterT);
+    }
+
+    private int toolbarEnterRise(int index) {
+        return (int) (8F * (1F - toolbarEnterEase(index)));
+    }
+
+    /** Enter transition progress: 0 at screen open, 1 after 300ms (6 ticks). */
+    private float enterE() {
+        return Easing.easeOutCubic(Math.min(1F, this.screenTicks / 6F));
+    }
+
+    private String wearTierKey() {
+        float w = this.wearValue;
+        if (w < 0.07F) return "gui.csgobox.csgo_box.wear_fn";
+        if (w < 0.15F) return "gui.csgobox.csgo_box.wear_mw";
+        if (w < 0.38F) return "gui.csgobox.csgo_box.wear_ft";
+        if (w < 0.45F) return "gui.csgobox.csgo_box.wear_ww";
+        return "gui.csgobox.csgo_box.wear_bs";
+    }
+
+    private String formatWear() {
+        return String.format(Locale.ROOT, "%.9f", this.wearValue);
+    }
+
+    // Preview geometry shared by renderBg (positions the PIP render state)
+    // and mouseDragged (keeps the drag-detection rectangle in lock-step with
+    // what the user actually sees). Mirrors CsboxScreen's helper trio so the
+    // result screen and the box-opening screen render the same held item at
+    // the same on-screen pixel size.
+    private int previewTextureSize() {
+        int containerTop = this.height * 22 / 100;
+        int containerBottom = this.height * 88 / 100;
+        int containerHeight = containerBottom - containerTop;
+        // The PIP target/scissor hard-clips at this square and the 0.82 rest
+        // fit leaves only ~1.22 spans of room — a diagonally dragged model
+        // projects up to ~1.4+ spans and its extremities got cut (2026-11-28
+        // "display area too small"). 88% of the container band gives the
+        // rotated model that headroom while the square still stays inside
+        // the grade bar / divider band.
+        return Math.max(144, Math.min(this.width * 34 / 100, containerHeight * 88 / 100));
+    }
+
+    private int previewPixelX() {
+        return (this.width - previewTextureSize()) / 2;
+    }
+
+    private int previewPixelY() {
+        // Container = vertical band between the grade bar and the divider
+        // above the button. Centre the crate within it so the result focus
+        // sits in the visual middle of the screen.
+        int containerTop = this.height * 22 / 100;
+        int containerBottom = this.height * 88 / 100;
+        return (containerTop + containerBottom - previewTextureSize()) / 2;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+        this.itemDrag.tick();
+        renderLookBackground(guiGraphics);
+        // renderBg before renderLabels: button rectangle must be drawn first,
+        // then the centered button text on top. Reversed order (the previous
+        // behaviour) caused the text to be hidden behind the rectangle.
+        // Title (y=5%) and grade label (y=11%) sit in their own band, so
+        // swapping the two render calls has no other z-order side-effects.
+        renderBg(guiGraphics, mouseX, mouseY);
+        renderLabels(guiGraphics, mouseX, mouseY);
+    }
+
+    private void renderLookBackground(GuiGraphicsExtractor guiGraphics) {
+        if (this.minecraft != null && this.minecraft.level != null) {
+            int fill = UiBackdrop.fill();
+            AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.width, this.height, fill, fill);
+        }
+        // CS2 examine stage light: soft black bands fall away from the
+        // item band so the model reads as the lit centre of the page.
+        // Side bands reuse the vertical gradient through a quarter turn.
+        int edge = 0x42000000;
+        int topBand = this.height * 32 / 100;
+        int botBand = this.height * 66 / 100;
+        int sideBand = this.width * 20 / 100;
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.width, topBand, edge, 0);
+        AnimRenderOps.fillGradient(guiGraphics, 0, botBand, this.width, this.height, 0, edge);
+        var pose = guiGraphics.pose();
+        pose.pushMatrix();
+        pose.translate(0, this.height);
+        pose.rotate(-(float) Math.PI / 2);
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.height, sideBand, edge, 0);
+        pose.popMatrix();
+        pose.pushMatrix();
+        pose.translate(this.width, 0);
+        pose.rotate((float) Math.PI / 2);
+        AnimRenderOps.fillGradient(guiGraphics, 0, 0, this.height, sideBand, edge, 0);
+        pose.popMatrix();
+    }
+
+    private void renderBg(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+        if (this.minecraft != null) {
+            this.minecraft.options.hideGui = true;
+        }
+        if (openItem.isEmpty()) return;
+
+        // Enter transition: the strip screen's dark backdrop fades out while
+        // the item scales up from 0.9 to 1.0 over 300ms (6 ticks).
+        int fadeAlpha = (int) (0xFF * (1F - enterE())) & 0xFF;
+        if (fadeAlpha > 0) {
+            AnimRenderOps.fill(guiGraphics, 0, 0, this.width, this.height,
+                    (fadeAlpha << 24) | 0x000000);
+        }
+
+        float scale = (showcaseSquareSize() / 16F) * (0.9F + 0.1F * enterE());
+        int dividerY = this.height - 18 - toolbarButtonSize();
+        AnimRenderOps.fill(guiGraphics, this.width * 25 / 100, dividerY,
+                this.width * 75 / 100, dividerY + 1, 0xFFD3D3D3);
+        renderGradeBar(guiGraphics);
+        // Centre the result preview in the available band; mouseDragged below
+        // uses the same showcase square so drag-detection matches what
+        // the user sees.
+        if (this.personMode) {
+            // CS2 agent-style: the viewer's own character holding the item,
+            // posture following the cursor (vanilla-inventory style).
+            AnimRenderOps.renderPersonHeldPreview(guiGraphics, openItem, this.player,
+                    showcasePixelX(), showcasePixelY(), mouseX, mouseY, scale);
+        } else {
+            AnimRenderOps.renderItem3DUnclipped(guiGraphics, openItem, this.player,
+                    showcasePixelX(), showcasePixelY(),
+                    this.itemDrag.rotation(), scale);
+        }
+
+        renderLore(guiGraphics);
+
+        int btnX = backButtonX();
+        int btnY = backButtonY();
+        int btnW = backButtonWidth();
+        int btnH = this.height * 5 / 100;
+        boolean hoverButton = ButtonPalette.isInside(mouseX, mouseY, btnX, btnY, btnW, btnH);
+        ButtonPalette.drawButton(guiGraphics, ButtonPalette.DANGER, btnX, btnY, btnW, btnH, hoverButton);
+
+        renderInfoPanel(guiGraphics);
+        renderEnchantPanel(guiGraphics);
+        renderToolbar(guiGraphics, mouseX, mouseY);
+    }
+
+    private void renderToolbar(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+        int size = toolbarButtonSize();
+        int y = toolbarButtonY();
+        float anim = this.infoPanelAnim;
+        // The wear (ⓘ) button ships only in shipment flows; the inspect
+        // toolbar is compact [inspect, sticker, more] with no dead slot.
+        boolean shipment = this.showsShipment();
+        Identifier[] icons = shipment
+                ? new Identifier[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                : new Identifier[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
+        String[] tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
+        int[][] contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
+        this.hoveredButton = -1;
+        for (int i = 0; i < icons.length; i++) {
+            int x = toolbarButtonX(i);
+            int by = y + toolbarEnterRise(i);
+            int alpha = (int) (0xFF * toolbarEnterEase(i));
+
+            boolean hover = ButtonPalette.isInside(mouseX, mouseY, x, by, size, size);
+            if (hover) {
+                this.hoveredButton = i;
+            }
+            // Inspect (index 0) owns the default mode and keeps the white
+            // square unless person mode takes it; its green edge lights only
+            // while the mob-animation inspect mode is active.
+            boolean specialInspect = this.mobAnimMode || DiscInspect.isPlaying();
+            boolean active = (i == 0 && !this.personMode) || (i == 1 && this.personMode)
+                    || (i == 2 && shipment && this.showInfoPanel)
+                    || (i == icons.length - 1 && this.showEnchantPanel);
+            if (hover && !active) {
+                AnimRenderOps.fill(guiGraphics, x, by, x + size, by + size,
+                        (((alpha * 0x26) >> 8) << 24) | 0xFFFFFF);
+            }
+            if (active) {
+                AnimRenderOps.fill(guiGraphics, x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
+                if (i == 0 && specialInspect) {
+                    AnimRenderOps.fill(guiGraphics, x + 2, by + size - 2, x + size - 2, by + size,
+                            (alpha << 24) | 0x54FF54);
+                }
+            }
+            int iconSize = Math.max(12, Math.min(64, size * 3 / 4));
+            int maxEdge = Math.max(contents[i][0], contents[i][1]);
+            int screenW = iconSize * contents[i][0] / maxEdge;
+            int screenH = iconSize * contents[i][1] / maxEdge;
+            int iconX = x + (size - screenW) / 2;
+            int iconY = by + (size - screenH) / 2;
+            int u = (32 - contents[i][0]) / 2;
+            int v = (32 - contents[i][1]) / 2;
+            int iconColor;
+            if (active) {
+                iconColor = 0xFF1D1D22; // dark icon knocked out of the white square
+            } else {
+                float b = i == this.hoveredButton ? 1F : 0.9F;
+                iconColor = 0xFF000000 | ((int) (0xFF * b) << 16) | ((int) (0xFF * b) << 8) | (int) (0xFF * b);
+            }
+            iconColor = (alpha << 24) | (iconColor & 0xFFFFFF);
+            AnimRenderOps.blitTextured(guiGraphics, icons[i],
+                iconX, iconY, screenW, screenH, u, v,
+                contents[i][0], contents[i][1], 32, 32, iconColor);
+        }
+        renderToolbarTooltip(guiGraphics, mouseX, mouseY, tooltips);
+    }
+
+
+    private void renderToolbarTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, String[] tooltips) {
+        if (this.hoveredButton < 0 || this.toolbarGlow < 0.05F) return;
+        int size = toolbarButtonSize();
+        int x = toolbarButtonX(this.hoveredButton);
+        int y = toolbarButtonY() + toolbarEnterRise(this.hoveredButton);
+        int textW = this.font.width(Component.translatable(tooltips[this.hoveredButton]).getVisualOrderText());
+        int tooltipW = (int) (textW * 0.7F) + 8;
+        int tooltipH = (int) (this.font.lineHeight * 0.7F) + 4;
+        int tipX = x + (size - tooltipW) / 2;
+        int tipY = y - tooltipH - 6;
+        tipX = Math.max(2, Math.min(tipX, this.width - tooltipW - 2));
+        tipY = Math.max(2, tipY);
+        int alpha = (int) (0xCC * this.toolbarGlow * toolbarEnterEase(this.hoveredButton));
+        AnimRenderOps.fill(guiGraphics, tipX, tipY, tipX + tooltipW, tipY + tooltipH, (alpha << 24) | 0x101014);
+        int textAlpha = (int) (0xFF * this.toolbarGlow * toolbarEnterEase(this.hoveredButton));
+        renderText(guiGraphics,
+                Component.translatable(tooltips[this.hoveredButton]).getVisualOrderText(),
+                tipX + 4, tipY + 2, 0.7F, (textAlpha << 24) | 0xCCCCCC);
+    }
+
+    private void renderInfoPanel(GuiGraphicsExtractor guiGraphics) {
+        if (this.infoPanelAnim < 0.02F || openItem.isEmpty()) return;
+        float anim = this.infoPanelAnim;
+        int textAlpha = (int) (0xFF * anim) & 0xFF;
+        int cardAlpha = (int) (0xE0 * anim) & 0xFF;
+        float scale = 0.7F;
+        int rowH = 13;
+        String[] labelKeys = {
+                "gui.csgobox.csgo_box.info.skin_style",
+                "gui.csgobox.csgo_box.info.skin_id",
+                "gui.csgobox.csgo_box.info.pattern",
+                "gui.csgobox.csgo_box.info.wear_rating",
+                "gui.csgobox.csgo_box.info.exterior"
+        };
+        Component[] valueTexts = {
+                Component.translatable("gui.csgobox.csgo_box.style." + SKIN_STYLES[this.skinStyleIndex]),
+                Component.literal(String.valueOf(this.skinId)),
+                Component.literal(String.valueOf(this.patternSeed)),
+                Component.literal(formatWear()),
+                Component.translatable(wearTierKey())
+        };
+        int gap = 8;
+        int padX = 8;
+        int padY = 6;
+        int maxRowW = 0;
+        for (int i = 0; i < labelKeys.length; i++) {
+            maxRowW = Math.max(maxRowW,
+                    (int) (this.font.width(Component.translatable(labelKeys[i]).getVisualOrderText()) * scale)
+                            + gap + (int) (this.font.width(valueTexts[i].getVisualOrderText()) * scale));
+        }
+        int cardW = maxRowW + padX * 2;
+        int cardH = labelKeys.length * rowH + padY * 2;
+        int anchorX = toolbarButtonX(2) + toolbarButtonSize() / 2;
+        int cardX = anchorX - cardW / 2;
+        cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
+        int cardBottom = toolbarButtonY() - 8;
+        int cardY = cardBottom - cardH + Math.round(8F * (1F - anim));
+        renderRoundedRect(guiGraphics, cardX, cardY, cardW, cardH, 4, (cardAlpha << 24) | 0x101014);
+        int textY = cardY + padY;
+        for (int i = 0; i < labelKeys.length; i++) {
+            drawInfoRow(guiGraphics, cardX + padX, cardX + cardW - padX, textY + i * rowH, scale,
+                    labelKeys[i], valueTexts[i], textAlpha);
+        }
+    }
+
+    private void renderRoundedRect(GuiGraphicsExtractor guiGraphics, int x, int y, int w, int h, int r, int color) {
+        for (int dy = 0; dy < h; dy++) {
+            int cut = 0;
+            if (dy < r) {
+                cut = r - (int) Math.sqrt((double) (r * r - (r - 1 - dy) * (r - 1 - dy)));
+            } else if (dy > h - r - 1) {
+                int t = h - 1 - dy;
+                cut = r - (int) Math.sqrt((double) (r * r - (r - 1 - t) * (r - 1 - t)));
+            }
+            AnimRenderOps.fill(guiGraphics, x + cut, y + dy, x + w - cut, y + dy + 1, color);
+        }
+    }
+
+    private void drawInfoRow(GuiGraphicsExtractor guiGraphics, int labelX, int valueRight, int y, float scale,
+                             String labelKey, Component value, int textAlpha) {
+        renderText(guiGraphics, Component.translatable(labelKey).getVisualOrderText(), labelX, y, scale,
+                (textAlpha << 24) | 0x9A9A9A);
+        float valueWidth = this.font.width(value.getVisualOrderText()) * scale;
+        RenderFontTool.drawString(guiGraphics, this.font, value.getVisualOrderText(),
+                valueRight - valueWidth, y, 0, 0, scale, (textAlpha << 24) | 0xFFFFFF);
+    }
+
+    /** Enchant panel (the more button's card): one row per enchantment, in
+     *  the tooltip's own styling — names in their default colour, curses in
+     *  red. Anchored above the more button, the same card language as the
+     *  wear panel above the info button. */
+    private void renderEnchantPanel(GuiGraphicsExtractor guiGraphics) {
+        if (this.enchantPanelAnim < 0.02F || openItem.isEmpty()) return;
+        float anim = this.enchantPanelAnim;
+        if (this.enchantRows == null) {
+            this.enchantRows = collectEnchantRows();
+        }
+        if (this.oddsText == null) {
+            this.oddsText = oddsLine();
+        }
+        int textAlpha = (int) (0xFF * anim) & 0xFF;
+        int cardAlpha = (int) (0xE0 * anim) & 0xFF;
+        float scale = 0.7F;
+        int rowH = 13;
+        int padX = 8;
+        int padY = 6;
+        int maxRowW = 0;
+        for (FormattedCharSequence row : this.enchantRows) {
+            maxRowW = Math.max(maxRowW, (int) (this.font.width(row) * scale));
+        }
+        int cardW = maxRowW + padX * 2;
+        int cardH = (this.enchantRows.size() + (this.oddsText != null ? 1 : 0)) * rowH + padY * 2;
+        int moreSlot = this.showsShipment() ? 4 : 3;
+        int anchorX = toolbarButtonX(moreSlot) + toolbarButtonSize() / 2;
+        int cardX = anchorX - cardW / 2;
+        cardX = Math.max(2, Math.min(cardX, this.width - cardW - 2));
+        int cardBottom = toolbarButtonY() - 8;
+        int cardY = cardBottom - cardH + Math.round(8F * (1F - anim));
+        renderRoundedRect(guiGraphics, cardX, cardY, cardW, cardH, 4, (cardAlpha << 24) | 0x101014);
+        int textY = cardY + padY;
+        for (FormattedCharSequence row : this.enchantRows) {
+            renderText(guiGraphics, row, cardX + padX, textY, scale, (textAlpha << 24) | 0xD8D8D8);
+            textY += rowH;
+        }
+        if (this.oddsText != null) {
+            renderText(guiGraphics, Component.literal(this.oddsText).getVisualOrderText(),
+                    cardX + padX, textY, scale, (textAlpha << 24) | 0x9A9A9A);
+        }
+    }
+
+    /** Enchant name rows for the inspected item, one per enchantment in
+     *  component order (the order the item tooltip shows them): the item's
+     *  own enchantments first, then an enchanted book's stored ones - books
+     *  keep their enchantments in a separate component the crafting getter
+     *  never reads. */
+    /** Odds line for the more panel ("Odds: 5.0%"), or null when the source
+     *  box is unknown, hides odds, or cannot roll this item. */
+    private String oddsLine() {
+        if (this.boxId == null || this.grade < 1) {
+            return null;
+        }
+        BoxDefinition def = BoxRegistry.get(this.boxId);
+        if (def == null || def.hideOdds()) {
+            return null;
+        }
+        List<GradeGroup> groups = def.grades();
+        GradeGroup group = null;
+        for (int gi = 0; gi < groups.size(); gi++) {
+            if (BoxGrades.levelAt(groups.size(), gi) == this.grade) {
+                group = groups.get(gi);
+                break;
+            }
+        }
+        if (group == null) {
+            return null;
+        }
+        double gradeChance = BoxOdds.gradeChance(def.getWeightArray(), this.grade);
+        int itemIdx = group.items().indexOf(this.openItem);
+        double chance = itemIdx >= 0
+                ? BoxOdds.itemChance(gradeChance, group.itemWeightAt(itemIdx),
+                        group.items().size(), group.positiveItemWeightSum())
+                : BoxOdds.itemChance(gradeChance, group.items().size());
+        if (chance <= 0) {
+            return null;
+        }
+        return I18n.get("gui.csgobox.csgo_box.odds_line", BoxOdds.percent(chance));
+    }
+
+    /** True when the more button has something to show: enchantments or a
+     *  computable drop chance (grid-inspect entries carry the source box). */
+    private boolean hasMoreDetails() {
+        if (this.enchantRows == null) {
+            this.enchantRows = collectEnchantRows();
+        }
+        return !this.enchantRows.isEmpty() || oddsLine() != null;
+    }
+
+    private List<FormattedCharSequence> collectEnchantRows() {
+        List<FormattedCharSequence> rows = new ArrayList<>();
+        appendEnchantRows(rows, EnchantmentHelper.getEnchantmentsForCrafting(openItem));
+        appendEnchantRows(rows,
+                openItem.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
+        return rows;
+    }
+
+    /** True while the screen walks the box's whole content list. */
+    private boolean isBrowsing() {
+        return this.browseItems != null;
+    }
+
+    /** Builds the top-centre browse header ("Inspecting <box> i/n"). */
+    private FormattedCharSequence browseHeader() {
+        String name = this.browseBoxName != null ? this.browseBoxName.getString() : "";
+        String header = I18n.get("gui.csgobox.inspect.browsing", name)
+                + "  " + (this.browseIndex + 1) + "/" + this.browseItems.size();
+        return Component.literal(header).getVisualOrderText();
+    }
+
+    /** Switches the browsed item: rebuilds the per-item lazy state (lore,
+     *  enchant rows, odds), closes the panels and ticks the UI. */
+    private void switchTo(int newIndex) {
+        if (newIndex < 0 || newIndex >= this.browseItems.size() || newIndex == this.browseIndex) {
+            return;
+        }
+        this.browseIndex = newIndex;
+        this.openItem = this.browseItems.get(newIndex);
+        this.grade = this.browseGrades.get(newIndex);
+        this.loreRows = null;
+        this.enchantRows = null;
+        this.oddsText = null;
+        this.showInfoPanel = false;
+        this.showEnchantPanel = false;
+        this.personMode = false;
+        DiscInspect.stop();
+        if (this.player != null) {
+            this.player.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
+        }
+    }
+
+    /** Hit box {x0, y0, x1, y1} of a browse arrow: side -1 = previous, 1 = next. */
+    private int[] browseArrowRect(int side) {
+        int w = 44;
+        int edge = Math.max(6, this.width * 3 / 100);
+        int x0 = side < 0 ? edge : this.width - edge - w;
+        int y0 = this.height * 4 / 100;
+        return new int[]{x0, y0, x0 + w, y0 + this.height * 10 / 100};
+    }
+
+    /** CS2 reveal grade bar: one segment per box tier in its config colour,
+     *  the item's own tier bright and raised - reads where this drop landed
+     *  in the box's grade table. No box context collapses to a plain
+     *  rarity-coloured strip under the title. */
+    private void renderGradeBar(GuiGraphicsExtractor guiGraphics) {
+        int alpha = (int) (0xFF * enterE()) & 0xFF;
+        int left = this.width * 25 / 100;
+        int right = this.width * 75 / 100;
+        int y = this.height * 14 / 100;
+        // CS2 inspect rarity underline: one strip in the item's own
+        // grade colour (neutral grey when there is no grade).
+        int color = this.grade >= 1 ? gradeColor(this.grade) & 0xFFFFFF : 0xD3D3D3;
+        AnimRenderOps.fill(guiGraphics, left, y, right, y + 4,
+                (alpha << 24) | color);
+    }
+
+    /** Source box label for the CS2 subtitle line: the browse carry-over
+     *  name while browsing, else the registry name of the inspected box
+     *  id. Null when neither is available (plain right-click inspect). */
+    private String subtitleBoxLabel() {
+        if (isBrowsing() && this.browseBoxName != null) {
+            return this.browseBoxName.getString();
+        }
+        if (this.boxId != null) {
+            BoxDefinition def = BoxRegistry.get(this.boxId);
+            if (def != null) {
+                return def.name().getString();
+            }
+        }
+        return null;
+    }
+
+    /** Tier colour for the browse peeks: configured group colour when the
+     *  source box is known, canonical palette otherwise. */
+    private int gradeColor(int tier) {
+        if (this.boxId != null) {
+            BoxDefinition def = BoxRegistry.get(this.boxId);
+            if (def != null) {
+                List<GradeGroup> groups = def.grades();
+                for (int gi = 0; gi < groups.size(); gi++) {
+                    if (BoxGrades.levelAt(groups.size(), gi) == tier) {
+                        return groups.get(gi).color();
+                    }
+                }
+            }
+        }
+        return ColorTools.colorItems(tier);
+    }
+
+    /** Lore rows in the tooltip's own styling (vanilla gray), capped at
+     *  {@link #MAX_LORE_ROWS} so huge lore blocks cannot swamp the model. */
+    private List<FormattedCharSequence> collectLoreRows() {
+        ItemLore lore = openItem.get(DataComponents.LORE);
+        if (lore == null || lore.styledLines().isEmpty()) {
+            return List.of();
+        }
+        List<FormattedCharSequence> rows = new ArrayList<>();
+        for (Component line : lore.styledLines()) {
+            if (rows.size() >= MAX_LORE_ROWS) {
+                break;
+            }
+            rows.add(line.getVisualOrderText());
+        }
+        return rows;
+    }
+
+    /** CS2-style flavour text block: lore lines centred just above the
+     *  bottom divider (drawn before the panels, so an open wear/enchant
+     *  card covers it the same way it covers the model). Rows keep their
+     *  tooltip styling — drawn via the styled drawString like the enchant
+     *  card, no flattening. */
+    private void renderLore(GuiGraphicsExtractor guiGraphics) {
+        if (openItem.isEmpty()) return;
+        if (this.loreRows == null) {
+            this.loreRows = collectLoreRows();
+        }
+        if (this.loreRows.isEmpty()) return;
+        int alpha = (int) (0xFF * enterE()) & 0xFF;
+        float scale = 0.8F;
+        int rowH = 12;
+        int dividerY = this.height - 18 - toolbarButtonSize();
+        int y = dividerY - 8 - this.loreRows.size() * rowH;
+        for (FormattedCharSequence row : this.loreRows) {
+            float rowW = this.font.width(row) * scale;
+            RenderFontTool.drawString(guiGraphics, this.font, row,
+                    (this.width - rowW) / 2.0F, y, 0, 0, scale,
+                    (alpha << 24) | 0xB0B0B0);
+            y += rowH;
+        }
+    }
+
+    private static void appendEnchantRows(List<FormattedCharSequence> rows, ItemEnchantments enchants) {
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchants.entrySet()) {
+            rows.add(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText());
+        }
+    }
+
+    /** True when the inspected item carries at least one enchantment; the
+     *  more button only opens the panel then (enchanted books count - their
+     *  stored enchantments live in a separate component). */
+    private boolean hasEnchantments() {
+        if (openItem.isEmpty()) {
+            return false;
+        }
+        if (!EnchantmentHelper.getEnchantmentsForCrafting(openItem).isEmpty()) {
+            return true;
+        }
+        return !openItem.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
+    }
+
+
+    private void renderLabels(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+        if (openItem.isEmpty()) return;
+        // CS2-style browse chrome: header line, side arrows, neighbour peeks.
+        if (isBrowsing()) {
+            FormattedCharSequence header = browseHeader();
+            float headerW = this.font.width(header) * 0.7F;
+            RenderFontTool.drawString(guiGraphics, this.font, header,
+                    (this.width - headerW) / 2.0F, this.height * 1.5F / 100F, 0, 0, 0.7F, 0xFFCCCCCC);
+
+            int[] prevRect = browseArrowRect(-1);
+            int[] nextRect = browseArrowRect(1);
+            boolean prevHover = mouseX >= prevRect[0] && mouseX <= prevRect[2]
+                    && mouseY >= prevRect[1] && mouseY <= prevRect[3];
+            boolean nextHover = mouseX >= nextRect[0] && mouseX <= nextRect[2]
+                    && mouseY >= nextRect[1] && mouseY <= nextRect[3];
+            RenderFontTool.drawString(guiGraphics, this.font,
+                    Component.literal("<").getVisualOrderText(),
+                    prevRect[0] + 14, prevRect[1] + 2, 0, 0, 2.2F,
+                    prevHover ? 0xFFFFFFFF : 0xFFB0B0B0);
+            RenderFontTool.drawString(guiGraphics, this.font,
+                    Component.literal(">").getVisualOrderText(),
+                    nextRect[0] + 14, nextRect[1] + 2, 0, 0, 2.2F,
+                    nextHover ? 0xFFFFFFFF : 0xFFB0B0B0);
+
+            // Neighbour peeks: name + rarity-coloured dot beside each arrow.
+            {
+                ItemStack prevItem = this.browseItems.get((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size());
+                Component prevName = prevItem.getItem().getName(prevItem);
+                float peekW = this.font.width(prevName.getVisualOrderText()) * 0.6F;
+                float peekX = prevRect[0];
+                float peekY = prevRect[3] + 6;
+                RenderFontTool.drawString(guiGraphics, this.font, prevName.getVisualOrderText(),
+                        peekX, peekY, 0, 0, 0.6F, 0xFFAAAAAA);
+                AnimRenderOps.fill(guiGraphics, (int) (peekX + peekW + 4), (int) peekY + 2,
+                        (int) (peekX + peekW + 8), (int) peekY + 6,
+                        0xFF000000 | (gradeColor(this.browseGrades.get((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size())) & 0xFFFFFF));
+            }
+            {
+                ItemStack nextItem = this.browseItems.get((this.browseIndex + 1) % this.browseItems.size());
+                Component nextName = nextItem.getItem().getName(nextItem);
+                float peekW = this.font.width(nextName.getVisualOrderText()) * 0.6F;
+                float peekX = nextRect[2] - peekW - 10;
+                float peekY = nextRect[3] + 6;
+                RenderFontTool.drawString(guiGraphics, this.font, nextName.getVisualOrderText(),
+                        peekX, peekY, 0, 0, 0.6F, 0xFFAAAAAA);
+                AnimRenderOps.fill(guiGraphics, (int) (peekX + peekW + 4), (int) peekY + 2,
+                        (int) (peekX + peekW + 8), (int) peekY + 6,
+                        0xFF000000 | (gradeColor(this.browseGrades.get((this.browseIndex + 1) % this.browseItems.size())) & 0xFFFFFF));
+            }
+        }
+
+        Style style = Style.EMPTY.withBold(true);
+        int titleAlpha = (int) (0xFF * enterE()) & 0xFF;
+        int titleMaxWidth = Math.round(this.width * 54F / 100F);
+        float titleScale = 1.6F;
+        float titleX = centeredTextX(openItem.getItem().getName(openItem).getString(), titleScale, titleMaxWidth);
+        RenderFontTool.drawStringClamped(guiGraphics, this.font, openItem.getItem().getName(openItem),
+                titleX, this.height * 5F / 100F, 0, 0, titleScale,
+                titleMaxWidth, (titleAlpha << 24) | 0xFFFFFF);
+        // CS2 subtitle: source box over the grade tier, centred under the title.
+        Component gradeName = grade >= 1 && grade <= 5
+                ? Component.translatable("gui.csgobox.csgo_box.grade" + grade)
+                : Component.translatable("gui.csgobox.csgo_box.grade_n", grade);
+        String boxLabel = subtitleBoxLabel();
+        Component subtitle = boxLabel != null
+                ? Component.literal(boxLabel + " · " + gradeName.getString()) : gradeName;
+        float subtitleX = centeredTextX(subtitle.getString(), 0.8F, Math.round(this.width * 54F / 100F));
+        renderText(guiGraphics, subtitle.getVisualOrderText(),
+                subtitleX, this.height * 10.5F / 100F, 0.8F, (titleAlpha << 24) | 0xFFCCCCCC);
+        // Button text colour tracks the panel painted in renderBg: hovered
+        // button -> textColorHover, otherwise -> textColor. The previous
+        // implementation used a constant white that clashed with the warm
+        // danger fill.
+        int bx = backButtonX();
+        int by = backButtonY();
+        int bw = backButtonWidth();
+        int bh = this.height * 5 / 100;
+        boolean backHover = ButtonPalette.isInside(mouseX, mouseY, bx, by, bw, bh);
+        int backText = backHover ? ButtonPalette.DANGER.textColorHover() : ButtonPalette.DANGER.textColor();
+        renderCenteredText(guiGraphics,
+                Component.translatable("gui.csgobox.csgo_box.close").withStyle(style).getVisualOrderText(),
+                bx, by, bw, bh, 0.8F, backText);
+    }
+
+    private void renderText(GuiGraphicsExtractor guiGraphics, FormattedCharSequence text, float x, float y, float scale) {
+        renderText(guiGraphics, text, x, y, scale, 0xFFFFFFFF);
+    }
+
+    private void renderText(GuiGraphicsExtractor guiGraphics, FormattedCharSequence text, float x, float y,
+                            float scale, int color) {
+        RenderFontTool.drawString(guiGraphics, this.font, text, x, y, 0, 0, scale, color);
+    }
+
+    private float centeredTextX(String text, float scale, int maxWidth) {
+        float renderedWidth = Math.min(this.font.width(text) * scale, maxWidth);
+        return (this.width - renderedWidth) / 2.0F;
+    }
+
+    private void renderCenteredText(GuiGraphicsExtractor guiGraphics, FormattedCharSequence text,
+                                    int x, int y, int w, int h, float scale, int color) {
+        float textX = x + (w - this.font.width(text) * scale) / 2.0F;
+        float textY = y + (h - this.font.lineHeight * scale) / 2.0F + 1;
+        RenderFontTool.drawString(guiGraphics, this.font, text, textX, textY, 0, 0, scale, color);
+    }
+
+    /** Creature showcase (mobAnimMode): frame the model big and centred,
+     *  CS2 agent-inspect style; otherwise the normal item square. */
+    private int showcaseSquareSize() {
+        return this.mobAnimMode || this.personMode
+                ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
+                : previewTextureSize();
+    }
+
+    private int showcasePixelX() {
+        return (this.width - showcaseSquareSize()) / 2;
+    }
+
+    private int showcasePixelY() {
+        return this.mobAnimMode || this.personMode
+                ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
+                : previewPixelY();
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        // Match the actual rendered crate rectangle (centred horizontally
+        // and vertically inside the 16%–92% container). The previous code
+        // used width*37% + frameWidth as the centre of an upper-left
+        // rectangle, which no longer matched the centred draw site.
+        int size = showcaseSquareSize();
+        int x = showcasePixelX();
+        int y = showcasePixelY();
+        boolean isInRange = mouseX >= x && mouseX <= x + size
+                && mouseY >= y && mouseY <= y + size;
+        if (event.button() == 0 && isInRange && !this.personMode) {
+            this.itemDrag.accumulate(dragX, dragY);
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        this.itemDrag.release();
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+
+        // Browse arrows: previous / next item in the box's content list.
+        if (isBrowsing() && event.button() == 0) {
+            double cx = event.x();
+            double cy = event.y();
+            int[] prevRect = browseArrowRect(-1);
+            int[] nextRect = browseArrowRect(1);
+            if (cx >= prevRect[0] && cx <= prevRect[2] && cy >= prevRect[1] && cy <= prevRect[3]) {
+                switchTo((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size());
+                return true;
+            }
+            if (cx >= nextRect[0] && cx <= nextRect[2] && cy >= nextRect[1] && cy <= nextRect[3]) {
+                switchTo((this.browseIndex + 1) % this.browseItems.size());
+                return true;
+            }
+        }
+        int btnX = backButtonX();
+        int btnY = backButtonY();
+        int btnW = backButtonWidth();
+        int btnH = this.height * 5 / 100;
+        if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), btnX, btnY, btnW, btnH)) {
+            this.onClose();
+            return true;
+        }
+        int infoSize = toolbarButtonSize();
+        // Inspect button (index 0) is the single inspect entry: it toggles the
+        // mob-animation inspect mode for living-entity drops (dead placeholder
+        // for other items, which keep our own 3D drag preview).
+        int inspectX = toolbarButtonX(0);
+        int inspectY = toolbarButtonY() + toolbarEnterRise(0);
+        if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), inspectX, inspectY, infoSize, infoSize)) {
+            this.personMode = false;
+            // Records (and inspect-audio SPI/declaration items) have no
+            // special inspect mode of their own: the inspect button doubles
+            // as the music switch (play/stop), checked before every other
+            // branch below.
+            if (DiscInspect.isAudioItem(this.openItem)) {
+                DiscInspect.toggle(this.openItem);
+                return true;
+            }
+            if (AnimRenderOps.hasPreviewMobInstance()) {
+                this.mobAnimMode = !this.mobAnimMode;
+            }
+            return true;
+        }
+        // Person button (slot 1): CS2 agent-style inspect of the viewer's own
+        // character holding the item. Creature-backed items are excluded —
+        // they keep the mob-animation showcase on the inspect button.
+        int personX = toolbarButtonX(1);
+        int personY = toolbarButtonY() + toolbarEnterRise(1);
+        if (event.button() == 0 && !AnimRenderOps.hasPreviewMobInstance()
+                && ButtonPalette.isInside(event.x(), event.y(), personX, personY, infoSize, infoSize)) {
+            this.personMode = !this.personMode;
+            if (this.personMode) {
+                this.showInfoPanel = false;
+                this.showEnchantPanel = false;
+            }
+            return true;
+        }
+        // Wear (ⓘ, slot 2) exists in shipment flows only: the inspect flow
+        // (previousScreen set) confirms nothing, so wear stays unviewable.
+        if (this.showsShipment()) {
+            int infoX = toolbarButtonX(2);
+            int infoY = toolbarButtonY() + toolbarEnterRise(2);
+            if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), infoX, infoY, infoSize, infoSize)) {
+                this.showInfoPanel = !this.showInfoPanel;
+                if (this.showInfoPanel) {
+                    this.showEnchantPanel = false;
+                }
+                return true;
+            }
+        }
+        int stickerSlot = this.showsShipment() ? 3 : 2;
+        int stickerX = toolbarButtonX(stickerSlot);
+        int stickerY = toolbarButtonY() + toolbarEnterRise(stickerSlot);
+        if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), stickerX, stickerY, infoSize, infoSize)) {
+            this.randomizeScenery();
+            return true;
+        }
+        // More (last slot): enchanted items toggle the enchant panel; the
+        // cards are mutually exclusive so the two anchors never overlap.
+        int moreSlot = this.showsShipment() ? 4 : 3;
+        int moreX = toolbarButtonX(moreSlot);
+        int moreY = toolbarButtonY() + toolbarEnterRise(moreSlot);
+        if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), moreX, moreY, infoSize, infoSize)) {
+            if (this.hasMoreDetails()) {
+                this.showEnchantPanel = !this.showEnchantPanel;
+                if (this.showEnchantPanel) {
+                    this.showInfoPanel = false;
+                }
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    /** Screen-open camera mount: the background rides the scenery rig like
+     *  the main-menu panorama (continuous slow spin; the position never
+     *  changes until a "change scenery" click). */
+    @Override
+    public void init() {
+        super.init();
+        AnimRenderOps.clearPreviewMobInstance();
+        if (!this.sceneryAutoStarted) {
+            this.sceneryAutoStarted = true;
+            this.beginSceneryPanorama();
+        }
+    }
+
+    /** Mounts the render camera onto a rig parked at the player's eye so the
+     *  backdrop spins slowly from the player's own view (main-menu panorama
+     *  style). No flight: the rig stays put until a "change scenery" click. */
+    private void beginSceneryPanorama() {
+        if (this.minecraft == null || this.minecraft.level == null || this.player == null) {
+            return;
+        }
+        if (this.sceneryRig != null) {
+            return;
+        }
+        this.sceneryRig = this.createSceneryRig();
+        if (this.sceneryRig == null) {
+            return;
+        }
+        this.sceneryOriginalCamera = this.minecraft.getCameraEntity();
+        this.minecraft.setCameraEntity(this.sceneryRig);
+        // The panorama shows the world, not the player: hide the local model
+        // while mounted (mid-spin the head would otherwise sweep through the
+        // close-up frame). Restored in removed().
+        if (!this.player.isInvisible()) {
+            this.player.setInvisible(true);
+            this.sceneryPlayerHidden = true;
+        }
+    }
+
+    /** True while the scenery rig owns the render camera (panorama mount);
+     *  read by the render-cancel handler in the event package. */
+    public boolean isSceneryRigMounted() {
+        return this.sceneryRig != null;
+    }
+
+    /** Scenery toolbar button (index 4): fly the render camera to a random
+     *  nearby spot so the live world backdrop behind the item changes, while
+     *  the player's own view is never touched. The camera rides a client-side
+     *  marker entity (vanilla spectator camera mechanism), mounted when the
+     *  screen opens and later flying from wherever it currently is.
+     *  {@link #removed()} hands the camera back and discards the rig. */
+    private void randomizeScenery() {
+        if (this.minecraft == null || this.minecraft.level == null || this.player == null) {
+            return;
+        }
+        if (this.sceneryRig == null) {
+            this.sceneryRig = this.createSceneryRig();
+            if (this.sceneryRig == null) {
+                return;
+            }
+            this.sceneryOriginalCamera = this.minecraft.getCameraEntity();
+            this.minecraft.setCameraEntity(this.sceneryRig);
+            this.sceneryFromX = this.sceneryRig.getX();
+            this.sceneryFromY = this.sceneryRig.getY();
+            this.sceneryFromZ = this.sceneryRig.getZ();
+            this.sceneryFromYaw = this.sceneryRig.getYRot();
+            this.sceneryFromPitch = this.sceneryRig.getXRot();
+        } else {
+            this.sceneryFromX = this.sceneryRig.getX();
+            this.sceneryFromY = this.sceneryRig.getY();
+            this.sceneryFromZ = this.sceneryRig.getZ();
+            this.sceneryFromYaw = this.sceneryRig.getYRot();
+            this.sceneryFromPitch = this.sceneryRig.getXRot();
+        }
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        double angle = rnd.nextDouble() * Math.PI * 2.0;
+        double dist = SCENERY_DIST_MIN + rnd.nextDouble() * SCENERY_DIST_RANGE;
+        // Glide the short way around the circle: wrap the delta, not the target.
+        this.sceneryToX = this.player.getX() + Math.cos(angle) * dist;
+        this.sceneryToY = this.scenerySurfaceY(this.sceneryToX, this.player.getZ() + Math.sin(angle) * dist);
+        this.sceneryToZ = this.player.getZ() + Math.sin(angle) * dist;
+        this.sceneryToYaw = this.sceneryFromYaw + wrapDegrees(rnd.nextFloat() * 360.0F - this.sceneryFromYaw);
+        this.sceneryToPitch = (rnd.nextFloat() * 2.0F - 1.0F) * SCENERY_PITCH_RANGE_DEG;
+        this.sceneryAnimTick = 0;
+
+    }
+
+    /** Surface height at the target block, with an unloaded-chunk fallback
+     *  (heightmaps answer the world floor for missing chunks). */
+    private double scenerySurfaceY(double x, double z) {
+        ClientLevel level = this.minecraft.level;
+        int surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, (int) Math.floor(x), (int) Math.floor(z));
+        if (surface <= level.getMinY()) {
+            return this.player.getY() + 4.0;
+        }
+        return surface + SCENERY_SURFACE_CLEARANCE;
+    }
+
+    /** Advances the scenery camera: between flights it spins the rig yaw
+     *  slowly and continuously (main-menu panorama pace); during a flight it
+     *  eases the rig (and thus the render camera) from the pose the click
+     *  started at toward the random target over SCENERY_GLIDE_TICKS client
+     *  ticks. Old-position bookkeeping feeds the vanilla per-frame
+     *  interpolation, so both stay smooth at frame rate. */
+    private void advanceSceneryGlide() {
+        if (this.sceneryRig == null) {
+            return;
+        }
+        if (this.sceneryAnimTick < 0) {
+            // Panorama spin: slow continuous yaw drift, position untouched.
+            this.sceneryRig.yRotO = this.sceneryRig.getYRot();
+            this.sceneryRig.setYRot(wrapDegrees(this.sceneryRig.getYRot() + SCENERY_SPIN_DEG_PER_TICK));
+            return;
+        }
+        this.sceneryAnimTick++;
+        float t = Math.min(1.0F, (float) this.sceneryAnimTick / (float) SCENERY_GLIDE_TICKS);
+        float e = 1.0F - (1.0F - t) * (1.0F - t) * (1.0F - t); // easeOutCubic
+        this.sceneryRig.xo = this.sceneryRig.getX();
+        this.sceneryRig.yo = this.sceneryRig.getY();
+        this.sceneryRig.zo = this.sceneryRig.getZ();
+        this.sceneryRig.yRotO = this.sceneryRig.getYRot();
+        this.sceneryRig.xRotO = this.sceneryRig.getXRot();
+        this.sceneryRig.setPos(this.sceneryFromX + (this.sceneryToX - this.sceneryFromX) * e,
+                this.sceneryFromY + (this.sceneryToY - this.sceneryFromY) * e,
+                this.sceneryFromZ + (this.sceneryToZ - this.sceneryFromZ) * e);
+        this.sceneryRig.setYRot(this.sceneryFromYaw + (this.sceneryToYaw - this.sceneryFromYaw) * e);
+        this.sceneryRig.setXRot(this.sceneryFromPitch + (this.sceneryToPitch - this.sceneryFromPitch) * e);
+        if (t >= 1.0F) {
+            this.sceneryAnimTick = -1;
+        }
+    }
+    /** Creates the client-side-only camera rig (a marker entity, which never
+     *  renders and has no AI) and registers it into the client level. */
+    private Entity createSceneryRig() {
+        ClientLevel level = this.minecraft.level;
+        Entity rig = EntityType.MARKER.create(level, EntitySpawnReason.COMMAND);
+        if (rig == null) {
+            return null;
+        }
+        rig.setId(-1_900_000_000 - sceneryRigIdCounter++);
+        rig.setPos(this.player.getX(), this.player.getEyeY(), this.player.getZ());
+        rig.setYRot(this.player.getYRot());
+        rig.setXRot(this.player.getXRot());
+        // Park in front of the face (along the view direction) so the camera
+        // starts outside the head model instead of sitting inside it.
+        double lookYaw = Math.toRadians(this.player.getYRot());
+        double lookPitch = Math.toRadians(this.player.getXRot());
+        rig.setPos(rig.getX() - Math.sin(lookYaw) * Math.cos(lookPitch) * SCENERY_MOUNT_FORWARD,
+                rig.getY() - Math.sin(lookPitch) * SCENERY_MOUNT_FORWARD,
+                rig.getZ() + Math.cos(lookYaw) * Math.cos(lookPitch) * SCENERY_MOUNT_FORWARD);
+        rig.xo = rig.getX();
+        rig.yo = rig.getY();
+        rig.zo = rig.getZ();
+        rig.yRotO = rig.getYRot();
+        rig.xRotO = rig.getXRot();
+        level.addEntity(rig);
+        return rig;
+    }
+
+    /** Wraps an angle delta to [-180, 180). */
+    private static float wrapDegrees(float deg) {
+        deg %= 360.0F;
+        if (deg >= 180.0F) {
+            deg -= 360.0F;
+        }
+        if (deg < -180.0F) {
+            deg += 360.0F;
+        }
+        return deg;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key() == 256) {
+            this.onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        if (this.minecraft != null) {
+            this.minecraft.options.hideGui = false;
+        }
+        if (this.previousScreen != null && this.minecraft != null) {
+            this.minecraft.setScreen(this.previousScreen);
+        } else {
+            super.onClose();
+        }
+    }
+
+    @Override
+    public void removed() {
+        // Same protection as onClose(): death/respawn replaces this screen via
+        // setScreen() -> Screen.removed(), which would otherwise leave
+        // hideGui=true and hide the HUD permanently.
+        if (this.minecraft != null) {
+            this.minecraft.options.hideGui = false;
+        }
+        DiscInspect.stop();
+        if (this.sceneryRig != null) {
+            // Hand the render camera back to the player and drop the rig.
+            if (this.minecraft != null && this.minecraft.getCameraEntity() == this.sceneryRig) {
+                this.minecraft.setCameraEntity(this.sceneryOriginalCamera != null
+                        ? this.sceneryOriginalCamera : this.player);
+            }
+            this.sceneryRig.discard();
+            this.sceneryRig = null;
+            this.sceneryAnimTick = -1;
+            this.sceneryAutoStarted = false;
+        }
+        AnimRenderOps.resetPreviewMobAnimation();
+        this.mobAnimMode = false;
+        this.personMode = false;
+        if (this.sceneryPlayerHidden) {
+            if (this.player != null) {
+                this.player.setInvisible(false);
+            }
+            this.sceneryPlayerHidden = false;
+        }
+        super.removed();
+    }
+
+    @Override
+    public final void tick() {
+        super.tick();
+        // Idle showcase spin: once untouched for a beat, keep the model
+        // slowly turning (CS2 examine idle); any drag hands control back.
+        if (!this.itemDrag.isDragging() && !this.mobAnimMode && !DiscInspect.isPlaying()) {
+            if (++this.idleSpinTicks >= 50) {
+                this.itemDrag.spinYaw(0.0085F);
+            }
+        } else {
+            this.idleSpinTicks = 0;
+        }
+        // CS2 examine entry: one soft UI whoosh as the page settles.
+        if (this.screenTicks == 1 && this.player != null) {
+            this.player.playSound(ModSounds.TERMINAL_OPEN_UI.get(), 0.6F, 1.0F);
+        }
+        this.screenTicks++;
+        float glowTarget = this.hoveredButton >= 0 ? 1F : 0F;
+        this.toolbarGlow += (glowTarget - this.toolbarGlow) * 0.5F;
+        float panelTarget = this.showInfoPanel ? 1F : 0F;
+        this.infoPanelAnim += (panelTarget - this.infoPanelAnim) * 0.35F;
+        if (Math.abs(this.infoPanelAnim - panelTarget) < 0.005F) {
+            this.infoPanelAnim = panelTarget;
+        }
+        float enchantTarget = this.showEnchantPanel ? 1F : 0F;
+        this.enchantPanelAnim += (enchantTarget - this.enchantPanelAnim) * 0.35F;
+        if (Math.abs(this.enchantPanelAnim - enchantTarget) < 0.005F) {
+            this.enchantPanelAnim = enchantTarget;
+        }
+        if (this.minecraft == null || this.minecraft.player == null) return;
+        this.advanceSceneryGlide();
+        AnimRenderOps.tickPreviewMobAnimations(this.mobAnimMode);
+        if (!this.minecraft.player.isAlive() || this.minecraft.player.isRemoved()) {
+            this.onClose();
+        }
+    }
+}
