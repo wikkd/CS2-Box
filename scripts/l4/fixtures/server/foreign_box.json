@@ -1,0 +1,19 @@
+{
+  "type": "csbox",
+  "name": "Foreign Box",
+  "key": "minecraft:paper",
+  "scope": {
+    "only": [
+      "other-server"
+    ]
+  },
+  "grade1": [
+    {
+      "id": "minecraft:diamond"
+    }
+  ],
+  "grade2": [],
+  "grade3": [],
+  "grade4": [],
+  "grade5": []
+}

@@ -1,0 +1,14 @@
+{
+  "type": "csbox",
+  "name": "Plain Box",
+  "key": "minecraft:paper",
+  "grade1": [
+    {
+      "id": "minecraft:diamond"
+    }
+  ],
+  "grade2": [],
+  "grade3": [],
+  "grade4": [],
+  "grade5": []
+}

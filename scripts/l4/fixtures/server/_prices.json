@@ -1,0 +1,14 @@
+{
+  "minecraft:diamond": 100,
+  "minecraft:emerald": [
+    60,
+    {
+      "price": 120,
+      "scope": {
+        "only": [
+          "scope-test-a"
+        ]
+      }
+    }
+  ]
+}

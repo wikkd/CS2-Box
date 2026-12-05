@@ -1,0 +1,15 @@
+{
+  "type": "csbox",
+  "name": "Client Own Box",
+  "key": "minecraft:paper",
+  "grade1": [
+    {
+      "id": "minecraft:diamond",
+      "count": 2
+    }
+  ],
+  "grade2": [],
+  "grade3": [],
+  "grade4": [],
+  "grade5": []
+}

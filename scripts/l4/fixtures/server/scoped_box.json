@@ -1,0 +1,19 @@
+{
+  "type": "csbox",
+  "name": "Scoped Box",
+  "key": "minecraft:paper",
+  "scope": {
+    "only": [
+      "scope-test-a"
+    ]
+  },
+  "grade1": [
+    {
+      "id": "minecraft:emerald"
+    }
+  ],
+  "grade2": [],
+  "grade3": [],
+  "grade4": [],
+  "grade5": []
+}
