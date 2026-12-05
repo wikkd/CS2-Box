@@ -13,6 +13,10 @@ window.CSBI18N = (function () {
       'app.new': '新建',
       'app.import': '导入',
       'app.example': '示例',
+      'app.tutorial': '教程',
+      'app.tutorialTitle': '打开在线配置教程',
+      'app.aiPrompt': 'AI 提示词',
+      'app.aiPromptTitle': '复制一段提示词，发给任意 AI 助手帮你写箱子配置',
       'app.undo': '↶ 撤销',
       'app.redo': '↷ 重做',
       'app.share': '分享链接',
@@ -491,6 +495,58 @@ window.CSBI18N = (function () {
       'paste.do': '确定',
       'tutorial.close': '关闭',
 
+      'help.tutorialTitle': '配置教程',
+      'help.tutorial': '<p>三步上手：<b>「示例」导入一个成箱</b> → 改档位与物品 → 「价格表」页补齐价格，然后 <b>「下载全部」</b>把两个文件放进游戏 <code>config/csbox/</code> 文件夹，游戏内执行 <code>/csbox reload</code> 生效。</p>' +
+        '<ul>' +
+        '<li><a href="https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials" target="_blank" rel="noopener">打开在线图文教程（Gitee，与游戏内 /csbox help 的链接相同）</a>：各版本中英双语齐全，最新 v2.0.3。</li>' +
+        '<li>游戏内输入 <code>/csbox help</code> 也有可点击的教程链接。</li>' +
+        '<li>想让 AI 帮你从零写一箱？点工具栏「AI 提示词」复制提示词，发给任意 AI 助手。</li>' +
+        '</ul>',
+      'toast.promptCopied': '提示词已复制，粘贴给 AI 助手即可',
+      'prompt.title': 'AI 配置提示词',
+      'prompt.hint': '复制下面整段提示词，发给任意 AI 助手（ChatGPT / Claude / 本地模型都行），它就能按 CS2-Box 的格式帮你写箱子。把 AI 回答里的两个 JSON 分别用「导入」粘进来即可继续编辑。',
+      'prompt.copy': '复制提示词',
+      'prompt.close': '关闭',
+      'prompt.text': '你是 Minecraft 模组「CS2-Box（CS 宝箱）」的配置助手。请按我的需求产出可直接使用的配置，最终回答给出两个 JSON 代码块：①箱子文件 ②统一价格表。\n' +
+        '\n' +
+        '## 文件位置\n' +
+        '- 箱子：config/csbox/<box_id>.json。box_id 即文件名（去掉 .json），只允许小写字母、数字和 _ . / -。\n' +
+        '- 价格表：config/csbox/_prices.json。全局一份，所有箱子共用。\n' +
+        '\n' +
+        '## 箱子 JSON 常用字段（全部可选，按需出现）\n' +
+        '- name：显示名，可带 "#RRGGBB " 颜色前缀（如 "#FF5555 武器供应商终端"）。\n' +
+        '- type："csbox"（普通宝箱，默认，可省略）或 "terminal"（终端机，玩家用钱购买）。终端机禁止 key 字段。\n' +
+        '- key：开启所需钥匙物品 id（如 "csgobox:csgo_key1" 金钥匙；"minecraft:air" = 免钥匙）。\n' +
+        '- drop：实体掉落概率 0.0-1.0（留空用默认）。\n' +
+        '- entity：掉落来源生物，扁平交替列表，如 ["minecraft:zombie", 0.5, "minecraft:skeleton"]（id 后可跟该生物专属概率，省略则用 drop）。\n' +
+        '- 档位（两种写法二选一）：\n' +
+        '  - 旧式：random:[w1,w2,w3,w4,w5]（grade1..grade5 的权重，显式 0 = 该档不参与）+ grade1..grade5 各档物品数组。\n' +
+        '  - 自定义：grades:[{"id":"tier1","name":"常见","color":"#9DA2A6","weight":60,"items":[...]},...]（id 缺省 tier1..N，weight 缺省 1，可加 stock；自定义档位会整体取代旧式写法）。\n' +
+        '- icon：整数 = CustomModelData；"ns:path" = 物品模型 id（26.x 直接渲染）。\n' +
+        '- requires：前置模组 id 数组（如 ["tacz"]；玩家未装该模组则整箱跳过）。\n' +
+        '- pity：{"grade":"tier5","every":50,"first_open":true}（保底：每 50 开未出该档则强制给一次；every >= 2；first_open = 首开必给）。\n' +
+        '- 其他：wear:[0.0,1.0] 磨损区间；open_cost 每次开箱点数；upgrade:{"target":"另一箱id","consume":9} 升级合成；bonus:{"chance":0.1,"mode":"double"}；hide_odds 隐藏概率提示；allow_bulk 关批量开箱；keys:[额外钥匙id]；negotiation:{"rounds":3,"timeout_minutes":60,"price_bias":-0.2} 终端机砍价。\n' +
+        '- 终端机专用：discount 折扣；stock 库存；max_per_player 每人限购；cooldown_seconds 冷却；permission 权限节点。\n' +
+        '\n' +
+        '## 物品条目（items / gradeN 数组元素）\n' +
+        '- 普通物品：{"id":"minecraft:diamond","count":1,"weight":10,"note":"钻石"}。count 可为固定数或 [最小,最大]；weight 是档内权重（默认 1）；note 是概率表显示名。\n' +
+        '- 方块标签：{"tag":"#minecraft:logs"}；战利品表：{"loot_table":"minecraft:chests/simple_dungeon"}。\n' +
+        '- 附魔："enchant":true（随机附魔）或 "enchant":{"id":"minecraft:sharpness","level":3}（level 可 [min,max]）。\n' +
+        '- 数据组件（26.x）："components":{"minecraft:enchantments":{"minecraft:power":5}}。\n' +
+        '- TACZ 枪械：{"id":"tacz:modern_kinetic_gun","tag":{"GunId":"tacz:ak47"}}，弹药用 {"AmmoId":"tacz:556x45"}；价格键相应为 "tacz:modern_kinetic_gun#tacz:ak47"（26.x 默认不支持 #变体 键）。\n' +
+        '\n' +
+        '## 价格表 _prices.json\n' +
+        '- 平铺对象："minecraft:diamond": 1500（固定价）或 "minecraft:iron_ingot": [100, 300]（范围价，终端机报价/拆解时随机取整）。\n' +
+        '- 铁律：箱内每个物品 id 都必须在价格表里有价，缺一个整箱拒载（加载时报错）。\n' +
+        '\n' +
+        '## 产出要求\n' +
+        '1. 需求不明先问我：箱子主题、档位数、各档价值梯度、掉落生物还是终端机、要不要钥匙。\n' +
+        '2. 概率与价值要合理：低档 weight 大价格低，高档 weight 小价格高。\n' +
+        '3. 输出前自查：所有物品 id 真实存在且带命名空间；每个 id 都进了价格表；JSON 语法合法；box_id 字符合法。\n' +
+        '4. 两个 JSON 之后附一句部署说明：文件放进 config/csbox/ 后游戏内 /csbox reload 生效（可用 /csbox validate 预检）。\n' +
+        '\n' +
+        '我的需求：（在这里写你的箱子想法，例如「末日废土风格的武器终端机，四档，单件价 100-50000」）',
+
       'example.title': '内置示例',
       'example.load': '载入',
       'example.close': '关闭',
@@ -508,6 +564,10 @@ window.CSBI18N = (function () {
       'app.new': 'New',
       'app.import': 'Import',
       'app.example': 'Examples',
+      'app.tutorial': 'Tutorial',
+      'app.tutorialTitle': 'Open the online config tutorial',
+      'app.aiPrompt': 'AI Prompt',
+      'app.aiPromptTitle': 'Copy a ready-made prompt and give it to any AI assistant to draft crates for you',
       'app.undo': '↶ Undo',
       'app.redo': '↷ Redo',
       'app.share': 'Share link',
@@ -985,6 +1045,58 @@ window.CSBI18N = (function () {
       'paste.cancel': 'Cancel',
       'paste.do': 'OK',
       'tutorial.close': 'Close',
+
+      'help.tutorialTitle': 'Configuration tutorial',
+      'help.tutorial': '<p>Three steps: <b>import a bundled example (Examples)</b> → edit tiers and items → fill prices on the Prices page, then <b>Download All</b> and put both files into the game\'s <code>config/csbox/</code> folder — run <code>/csbox reload</code> in-game to apply.</p>' +
+        '<ul>' +
+        '<li><a href="https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials" target="_blank" rel="noopener">Open the online illustrated tutorial (Gitee — same link as in-game /csbox help)</a>: bilingual zh/en for every version, latest v2.0.3.</li>' +
+        '<li>In game, <code>/csbox help</code> also prints a clickable tutorial link.</li>' +
+        '<li>Want an AI to draft a crate for you? Use the "AI Prompt" toolbar button and paste the prompt to any AI assistant.</li>' +
+        '</ul>',
+      'toast.promptCopied': 'Prompt copied — paste it to your AI assistant',
+      'prompt.title': 'AI config prompt',
+      'prompt.hint': 'Copy the whole prompt below and send it to any AI assistant (ChatGPT / Claude / a local model — anything works); it will draft crates in CS2-Box format for you. Paste each of the two JSON blocks from the reply back here via Import to keep editing.',
+      'prompt.copy': 'Copy prompt',
+      'prompt.close': 'Close',
+      'prompt.text': 'You are the config assistant for the Minecraft mod "CS2-Box". Produce ready-to-use configs for my request; the final answer must contain two JSON code blocks: (1) the box file, (2) the unified price table.\n' +
+        '\n' +
+        '## File locations\n' +
+        '- Box: config/csbox/<box_id>.json. The box_id is the file name (minus .json); only lowercase letters, digits and _ . / - are allowed.\n' +
+        '- Price table: config/csbox/_prices.json. One global file shared by every box.\n' +
+        '\n' +
+        '## Common box fields (all optional, include as needed)\n' +
+        '- name: display name, may carry a "#RRGGBB " color prefix (e.g. "#FF5555 Weapon Vendor").\n' +
+        '- type: "csbox" (regular crate, default, may be omitted) or "terminal" (players buy items with money). Terminals must NOT declare a key field.\n' +
+        '- key: key item id required to open (e.g. "csgobox:csgo_key1" golden key; "minecraft:air" = keyless).\n' +
+        '- drop: entity drop chance 0.0-1.0 (empty = mod default).\n' +
+        '- entity: drop sources as a flat alternating list, e.g. ["minecraft:zombie", 0.5, "minecraft:skeleton"] (an id may be followed by its own chance; omitted = use drop).\n' +
+        '- Tiers (pick ONE style):\n' +
+        '  - Legacy: random:[w1,w2,w3,w4,w5] (weights for grade1..grade5, explicit 0 = tier skipped) plus grade1..grade5 item arrays.\n' +
+        '  - Custom: grades:[{"id":"tier1","name":"Common","color":"#9DA2A6","weight":60,"items":[...]},...] (id defaults to tier1..N, weight defaults to 1, optional stock; the custom array replaces the legacy style entirely).\n' +
+        '- icon: integer = CustomModelData; "ns:path" = item-model id (rendered directly on 26.x).\n' +
+        '- requires: array of required mod ids (e.g. ["tacz"]; the whole box is skipped when the mod is missing).\n' +
+        '- pity: {"grade":"tier5","every":50,"first_open":true} (guarantee: force the tier after 50 opens without it; every >= 2; first_open = the very first open is forced).\n' +
+        '- Others: wear:[0.0,1.0] wear range; open_cost points per open; upgrade:{"target":"other_box_id","consume":9} upgrade crafting; bonus:{"chance":0.1,"mode":"double"}; hide_odds hides chance lines; allow_bulk disables bulk opening; keys:[extra key ids]; negotiation:{"rounds":3,"timeout_minutes":60,"price_bias":-0.2} terminal haggling.\n' +
+        '- Terminal-only: discount; stock; max_per_player; cooldown_seconds; permission node.\n' +
+        '\n' +
+        '## Item entries (elements of items / gradeN arrays)\n' +
+        '- Plain item: {"id":"minecraft:diamond","count":1,"weight":10,"note":"Diamond"}. count is a fixed number or [min,max]; weight is the in-tier weight (default 1); note is the display name in the probability table.\n' +
+        '- Block tag: {"tag":"#minecraft:logs"}; loot table: {"loot_table":"minecraft:chests/simple_dungeon"}.\n' +
+        '- Enchant: "enchant":true (random enchantments) or "enchant":{"id":"minecraft:sharpness","level":3} (level may be [min,max]).\n' +
+        '- Data components (26.x): "components":{"minecraft:enchantments":{"minecraft:power":5}}.\n' +
+        '- TACZ guns: {"id":"tacz:modern_kinetic_gun","tag":{"GunId":"tacz:ak47"}}, ammo uses {"AmmoId":"tacz:556x45"}; the price key becomes "tacz:modern_kinetic_gun#tacz:ak47" (26.x does not support #variant keys by default).\n' +
+        '\n' +
+        '## Price table _prices.json\n' +
+        '- Flat map: "minecraft:diamond": 1500 (fixed) or "minecraft:iron_ingot": [100, 300] (range; terminal quotes / recycling roll within it).\n' +
+        '- Iron rule: EVERY item id used by a box must have a price here — one missing id rejects the whole box at load time.\n' +
+        '\n' +
+        '## Output requirements\n' +
+        '1. If my request is unclear, ask first: theme, tier count, value curve per tier, mob drops vs terminal, key or not.\n' +
+        '2. Keep odds and value sensible: low tiers get big weights and cheap items, high tiers small weights and pricey items.\n' +
+        '3. Self-check before answering: every item id exists and is namespaced; every id is priced; the JSON is syntactically valid; the box_id characters are legal.\n' +
+        '4. After the two JSON blocks add one deployment line: drop the files into config/csbox/ and run /csbox reload in-game (/csbox validate pre-checks them).\n' +
+        '\n' +
+        'My request: (describe your crate here, e.g. "a post-apocalyptic weapon terminal, four tiers, item prices 100-50000")',
 
       'example.title': 'Built-in examples',
       'example.load': 'Load',

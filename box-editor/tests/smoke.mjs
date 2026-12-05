@@ -218,6 +218,34 @@ try {
     tutorialOpen && tutorialLis >= 8 && tutorialHasReload, 'li=' + tutorialLis);
   await page.click('#tutorial-close');
 
+  // Tutorial entry (online docs mirror) + AI prompt window
+  await page.click('[data-action="tutorial"]');
+  const helpOpen = await page.locator('#tutorial-dialog').evaluate((el) => el.open);
+  const helpLinks = await page.locator('#tutorial-body a[href*="gitee.com"]').count();
+  check('tutorial entry dialog links the online docs',
+    helpOpen && helpLinks >= 1, 'links=' + helpLinks);
+  await page.click('#tutorial-close');
+
+  await page.click('[data-action="ai-prompt"]');
+  const promptOpen = await page.locator('#prompt-dialog').evaluate((el) => el.open);
+  const promptText = (await page.locator('#prompt-textarea').inputValue()) || '';
+  check('AI prompt window opens with the full prompt text',
+    promptOpen && promptText.includes('_prices.json') && promptText.length > 1500,
+    'len=' + promptText.length);
+  check('AI prompt textarea is read-only',
+    await page.locator('#prompt-textarea').evaluate((el) => el.readOnly));
+  await page.click('#prompt-copy'); // headless clipboard may need permissions; the toast proves the path ran
+  await page.waitForTimeout(150);
+  const promptToastShown = await page.locator('#toast').evaluate((el) => el.classList.contains('show'));
+  const promptToastError = await page.locator('#toast').evaluate((el) => el.classList.contains('error'));
+  const promptToastText = ((await page.locator('#toast').textContent()) || '').trim();
+  check('AI prompt copy confirms with a success toast',
+    promptToastShown && !promptToastError && /提示词已复制|Prompt copied/.test(promptToastText),
+    promptToastText.slice(0, 30));
+  await page.click('#prompt-close');
+  check('AI prompt window closes',
+    await page.locator('#prompt-dialog').evaluate((el) => !el.open));
+
   await page.locator('[data-f="meta.fileName"]').hover();
   await page.waitForTimeout(350);
   const tipVisible = await page.locator('.field-tooltip').evaluate((el) => el.classList.contains('show'));

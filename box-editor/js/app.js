@@ -933,6 +933,12 @@
       'btn-import': 'app.import',
       'btn-import-legacy': 'app.importLegacy',
       'btn-example': 'app.example',
+      'btn-tutorial': 'app.tutorial',
+      'btn-ai-prompt': 'app.aiPrompt',
+      'prompt-title': 'prompt.title',
+      'prompt-hint': 'prompt.hint',
+      'prompt-close': 'prompt.close',
+      'prompt-copy': 'prompt.copy',
       'app-foot': 'app.foot',
       'import-title': 'import.title',
       'import-do': 'import.do',
@@ -984,6 +990,8 @@
       'file-add': 'files.add',
       'filebar-toggle': 'files.title',
       'btn-theme': 'app.theme',
+      'btn-tutorial': 'app.tutorialTitle',
+      'btn-ai-prompt': 'app.aiPromptTitle',
       'btn-apply-game': 'app.applyGameTitle',
       'btn-read-game': 'app.readGameTitle',
       'btn-share-ws': 'app.shareWsTitle',
@@ -1191,6 +1199,14 @@
 
     const td = $('#tutorial-dialog');
     if (td) $('#tutorial-close').addEventListener('click', () => td.close());
+
+    const pd = $('#prompt-dialog');
+    if (pd) {
+      $('#prompt-close').addEventListener('click', () => pd.close());
+      $('#prompt-copy').addEventListener('click', () => {
+        copyText(document.getElementById('prompt-textarea').value, t('toast.promptCopied'));
+      });
+    }
 
     const pad = $('#paste-dialog');
     $('#paste-cancel').addEventListener('click', () => pad.close());
@@ -2476,6 +2492,22 @@
           $('#tutorial-title').textContent = t('tacz.tutorialTitle');
           $('#tutorial-body').innerHTML = t('tacz.tutorial'); /* esc-exempt: trusted i18n tutorial text (contains intentional markup) */
           td.showModal();
+          break;
+        }
+        case 'tutorial': {
+          const td = $('#tutorial-dialog');
+          if (!td) break;
+          $('#tutorial-title').textContent = t('help.tutorialTitle');
+          $('#tutorial-body').innerHTML = t('help.tutorial'); /* esc-exempt: trusted i18n tutorial text (contains intentional markup) */
+          td.showModal();
+          break;
+        }
+        case 'ai-prompt': {
+          const pd = $('#prompt-dialog');
+          if (!pd) break;
+          const ta = document.getElementById('prompt-textarea');
+          if (ta) ta.value = t('prompt.text'); // refresh per open: picks up language switches
+          pd.showModal();
           break;
         }
         case 'tab': {
