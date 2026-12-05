@@ -369,9 +369,47 @@ public class CsboxProgressScreen extends Screen {
 
 
         // Bright golden marker line, like the original.
-        guiGraphics.fill((int) lineX, (int) lensTop, (int) lineX + 2, (int) (lensTop + cellHeight),
-                ColorTools.argbColor(230, 255, 215, 0));
+        // Freeze frame (CS2 reveal): the golden line dyes to the winner's
+        // grade color and a soft bloom of the same color settles along it.
+        float settle = Math.max(0F, Math.min(1F, this.waitingBulkTicks / 6F));
+        if (settle > 0F) {
+            drawRevealBloom(guiGraphics, (int) lineX, (int) lensTop,
+                    (int) lineX + 2, (int) (lensTop + cellHeight), settle);
+        }
+        guiGraphics.fill( (int) lineX, (int) magnifiedTop, (int) lineX + 2, (int) magnifiedBottom,
+                revealLineColor(settle));
 
+    }
+
+    /** The marker line's color: gold while the strip rolls, blending
+     *  into the winning grade's color once the strip settles. */
+    private int revealLineColor(float settle) {
+        if (settle <= 0F) {
+            return ColorTools.argbColor(230, 255, 215, 0);
+        }
+        int gradeRgb = ColorTools.colorItems(this.resultGrade) & 0xFFFFFF;
+        return blendRgb(ColorTools.argbColor(230, 255, 215, 0), 0xE6000000 | gradeRgb, settle);
+    }
+
+    /** Soft bloom along the settled marker line: two nested vertical
+     *  gradient bands fading out above and below the stopped card. */
+    private void drawRevealBloom(GuiGraphicsExtractor guiGraphics, int x0, int top, int x1, int bottom, float settle) {
+        int gradeRgb = ColorTools.colorItems(this.resultGrade) & 0xFFFFFF;
+        int core = ((int) (0x30 * settle)) << 24 | gradeRgb;
+        int halo = ((int) (0x16 * settle)) << 24 | gradeRgb;
+        int half = (int) Math.max(12, (bottom - top) * 0.45F);
+        AnimRenderOps.fillGradient(guiGraphics, x0 - 26, top - half, x1 + 26, top, gradeRgb, halo);
+        AnimRenderOps.fillGradient(guiGraphics, x0 - 26, bottom, x1 + 26, bottom + half, halo, gradeRgb);
+        AnimRenderOps.fillGradient(guiGraphics, x0 - 10, top - half, x1 + 10, top, gradeRgb, core);
+        AnimRenderOps.fillGradient(guiGraphics, x0 - 10, bottom, x1 + 10, bottom + half, core, gradeRgb);
+    }
+
+    /** Linear blend between two ARGB colors (t = 0..1; alpha from from). */
+    private static int blendRgb(int from, int to, float t) {
+        int r = (int) (((from >> 16) & 0xFF) + (((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * t);
+        int g = (int) (((from >> 8) & 0xFF) + (((to >> 8) & 0xFF) - ((from >> 8) & 0xFF)) * t);
+        int b = (int) ((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * t);
+        return (from & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
     @Override

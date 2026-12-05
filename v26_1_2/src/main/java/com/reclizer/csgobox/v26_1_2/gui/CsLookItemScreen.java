@@ -416,7 +416,7 @@ public class CsLookItemScreen extends Screen {
         } else {
             AnimRenderOps.renderItem3DUnclipped(guiGraphics, openItem, this.player,
                     showcasePixelX(), showcasePixelY(),
-                    this.itemDrag.rotation(), scale);
+                    this.itemDrag.rotation(), scale * this.itemDrag.zoom());
         }
 
         renderLore(guiGraphics);
@@ -1243,10 +1243,42 @@ public class CsLookItemScreen extends Screen {
         return deg;
     }
 
+    /** CS2 inspect hotkeys: F = inspect (first-person when armed, else
+     *  the item tab's plain 3D preview), Left/Right = browse walk. */
+    private boolean handleInspectHotkey(int key) {
+        if (key == 70) { // F: back to the item tab's plain 3D preview
+            this.personMode = false;
+            return true;
+        }
+        if (isBrowsing() && key == 263) { // Left: previous item
+            switchTo((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size());
+            return true;
+        }
+        if (isBrowsing() && key == 262) { // Right: next item
+            switchTo((this.browseIndex + 1) % this.browseItems.size());
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // Item tab wheel zoom (CS2 examine scope): scales the 3D preview;
+        // the drag state smooths the step. Person mode keeps its framing.
+        if (scrollY != 0 && !this.personMode) {
+            this.itemDrag.zoomBy(scrollY > 0 ? 1.1F : 1F / 1.1F);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == 256) {
             this.onClose();
+            return true;
+        }
+        if (this.handleInspectHotkey(event.key())) {
             return true;
         }
         return super.keyPressed(event);

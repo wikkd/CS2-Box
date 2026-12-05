@@ -321,6 +321,41 @@ public class CsLookItemScreen extends Screen {
         mc.setScreen(new CsLookItemScreen(item, grade, previousScreen));
     }
 
+    /** Everything a quiet reopen must restore after a first-person inspect:
+     *  the browse position (list, grades, index), the box context and the
+     *  inspect entry point — captured when the session starts, replayed by
+     *  {@link #reopenQuietly} when the animation finishes. */
+    public record QuietReopen(ItemStack item, int grade, Screen previousScreen,
+                              ResourceLocation boxId, Component boxName,
+                              List<ItemStack> browseItems, List<Integer> browseGrades,
+                              int browseIndex) {
+    }
+
+    /** Captures this screen's reopen state (browse position included). */
+    public QuietReopen reopenSnapshot() {
+        return new QuietReopen(this.openItem, this.grade, this.previousScreen, this.boxId,
+                this.browseBoxName, this.browseItems, this.browseGrades, this.browseIndex);
+    }
+
+    /** Rebuilds a screen from a {@link QuietReopen} snapshot: a browsed
+     *  session comes back on the same item of the same box walk, a
+     *  grid-inspect keeps its box id, everything else reopens plainly. */
+    public static void reopenQuietly(QuietReopen snap, Minecraft mc) {
+        quietReopen = true;
+        CsLookItemScreen screen;
+        if (snap.browseItems() != null && snap.browseIndex() >= 0
+                && snap.browseIndex() < snap.browseItems().size()) {
+            screen = new CsLookItemScreen(snap.browseItems(), snap.browseGrades(),
+                    snap.browseIndex(), snap.previousScreen, snap.boxId, snap.boxName);
+        } else if (snap.boxId() != null) {
+            screen = new CsLookItemScreen(snap.item(), snap.grade(), snap.previousScreen(),
+                    snap.boxId());
+        } else {
+            screen = new CsLookItemScreen(snap.item(), snap.grade(), snap.previousScreen());
+        }
+        mc.setScreen(screen);
+    }
+
     /** True when this screen presents a confirmed shipment (unboxing result or
      *  terminal post-buy showcase): only then is wear viewable — the wear
      *  panel's skin/pattern/wear card is the drop's own generated metadata.
@@ -461,7 +496,7 @@ public class CsLookItemScreen extends Screen {
                         showcasePixelX(), showcasePixelY(), mouseX, mouseY, scale);
             } else {
                 AnimRenderOps.renderItem3D(guiGraphics, openItem, this.player,
-                        showcasePixelX(), showcasePixelY(), this.itemDrag.rotation(), scale);
+                        showcasePixelX(), showcasePixelY(), this.itemDrag.rotation(), scale * this.itemDrag.zoom());
             }
         }
 
@@ -808,6 +843,10 @@ public class CsLookItemScreen extends Screen {
         this.showEnchantPanel = false;
         this.personMode = false;
         InspectAudio.stop();
+        // Browse-away ends the battle inspect too: the EF widget is
+        // bound to the weapon it was opened for, so keeping it alive
+        // across a switch would pose the previous weapon again.
+        EpicFightInspect.stop();
         InspectAudio.play(this.openItem);
         if (this.player != null) {
             this.player.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
@@ -1079,6 +1118,11 @@ public class CsLookItemScreen extends Screen {
         if (EpicFightInspect.isActive() && EpicFightInspect.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
             return true;
         }
+        // Item tab wheel zoom (CS2 examine scope); the drag state smooths it.
+        if (scrollY != 0 && !this.personMode) {
+            this.itemDrag.zoomBy(scrollY > 0 ? 1.1F : 1F / 1.1F);
+            return true;
+        }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
@@ -1130,7 +1174,7 @@ public class CsLookItemScreen extends Screen {
                         toolbarButtonY() + toolbarEnterRise(1), infoSize, infoSize)) {
             this.onClose();
             FirstPersonInspectHandler.start(this.minecraft.player, this.openItem, this.grade,
-                    null, this.previousScreen);
+                    null, null, this.reopenSnapshot());
             return true;
         }
         // Person button (slot 1): CS2 agent-style inspect of the viewer's own
@@ -1394,10 +1438,39 @@ public class CsLookItemScreen extends Screen {
         return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
     }
 
+    /** CS2 inspect hotkeys: F = inspect (first-person when armed, else
+     *  the item tab's plain 3D preview), Left/Right = browse walk. */
+    private boolean handleInspectHotkey(int key) {
+        if (key == 70) { // F: inspect
+            if (firstPersonArmed() && this.minecraft != null && this.minecraft.player != null) {
+                this.onClose();
+                FirstPersonInspectHandler.start(this.minecraft.player, this.openItem, this.grade,
+                        null, null, this.reopenSnapshot());
+                return true;
+            }
+            // Item tab: leave every other mode for the plain 3D preview.
+            this.personMode = false;
+            EpicFightInspect.stop();
+            return true;
+        }
+        if (isBrowsing() && key == 263) { // Left: previous item
+            switchTo((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size());
+            return true;
+        }
+        if (isBrowsing() && key == 262) { // Right: next item
+            switchTo((this.browseIndex + 1) % this.browseItems.size());
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public boolean keyPressed(int key, int b, int c) {
         if (key == 256) {
             this.onClose();
+            return true;
+        }
+        if (this.handleInspectHotkey(key)) {
             return true;
         }
         return super.keyPressed(key, b, c);

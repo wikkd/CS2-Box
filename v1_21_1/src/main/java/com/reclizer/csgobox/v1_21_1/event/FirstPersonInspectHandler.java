@@ -60,6 +60,10 @@ public final class FirstPersonInspectHandler {
          *  handed back to {@link CsLookItemScreen#openQuietly} so the reopen
          *  keeps the inspect context (no wear button for non-shipment views). */
         Screen lookPreviousScreen;
+        /** Snapshot of the look screen's reopen state (browse position,
+         *  box context); replayed by {@link CsLookItemScreen#reopenQuietly}
+         *  when the animation finishes. Null when started elsewhere. */
+        CsLookItemScreen.QuietReopen reopen;
         /** True when the session took the player out of Epic Fight's player
          *  mode (EF renders the first-person hand itself, hiding TACZ's gun)
          *  and must put it back on finish/cancel. */
@@ -80,7 +84,7 @@ public final class FirstPersonInspectHandler {
      * keeps the GUI).
      */
     public static boolean start(LocalPlayer player, ItemStack item, int grade) {
-        return start(player, item, grade, null, null);
+        return start(player, item, grade, null, null, null);
     }
 
     /**
@@ -90,7 +94,7 @@ public final class FirstPersonInspectHandler {
      * Returns false if it could not start (caller keeps the GUI).
      */
     public static boolean start(LocalPlayer player, ItemStack item, int grade, Screen returnScreen) {
-        return start(player, item, grade, returnScreen, null);
+        return start(player, item, grade, returnScreen, null, null);
     }
 
     /**
@@ -100,7 +104,8 @@ public final class FirstPersonInspectHandler {
      * Returns false if it could not start (caller keeps the GUI).
      */
     public static boolean start(LocalPlayer player, ItemStack item, int grade,
-                                Screen returnScreen, Screen lookPreviousScreen) {
+                                Screen returnScreen, Screen lookPreviousScreen,
+                                CsLookItemScreen.QuietReopen reopen) {
         if (player == null || item == null || item.isEmpty() || pending != null) {
             return false;
         }
@@ -109,6 +114,7 @@ public final class FirstPersonInspectHandler {
         s.grade = grade;
         s.returnScreen = returnScreen;
         s.lookPreviousScreen = lookPreviousScreen;
+        s.reopen = reopen;
         s.restoreHand = player.getMainHandItem().copy();
         // Epic Fight's player mode renders the first-person hand itself:
         // TACZ's native draw/inspect can never appear there and the draw
@@ -215,6 +221,8 @@ public final class FirstPersonInspectHandler {
     private static void restoreUi(Minecraft mc, Session s) {
         if (s.returnScreen != null) {
             mc.setScreen(s.returnScreen);
+        } else if (s.reopen != null) {
+            CsLookItemScreen.reopenQuietly(s.reopen, mc);
         } else {
             CsLookItemScreen.openQuietly(s.item, s.grade, s.lookPreviousScreen, mc);
         }
