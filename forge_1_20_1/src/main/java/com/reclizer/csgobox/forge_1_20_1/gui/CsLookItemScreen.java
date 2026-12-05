@@ -360,7 +360,7 @@ public class CsLookItemScreen extends Screen {
             try {
                 GuiItemMove.renderItemInInventoryFollowsMouse(guiGraphics,
                         showcasePixelX(), showcasePixelY(),
-                        this.itemDrag.rotation(), openItem, this.player, scale * this.itemDrag.zoom());
+                        this.itemDrag.rotation(), openItem, this.player, scale);
             } finally {
                 GuiItemMove.endInspectEffects();
             }
@@ -1025,10 +1025,9 @@ public class CsLookItemScreen extends Screen {
         if (EpicFightInspect.isActive() && EpicFightInspect.mouseScrolled(mouseX, mouseY, scrollY)) {
             return true;
         }
-        // Item tab wheel zoom (CS2 examine scope); the drag state smooths it.
         // CS2 examine text block: the wheel belongs to the description
         // region whenever the cursor is over it (scrolls when it overflows,
-        // is consumed otherwise) - the model only zooms outside the region.
+        // is consumed otherwise); elsewhere the wheel is not consumed.
         if (scrollY != 0 && inTextRegion(mouseX, mouseY)) {
             int max = textMaxScroll();
             if (max > 0) {
@@ -1036,10 +1035,6 @@ public class CsLookItemScreen extends Screen {
                         Math.min((float) max + TEXT_OVERSCROLL,
                                 this.textScrollTgt - (float) (scrollY * 30)));
             }
-            return true;
-        }
-        if (scrollY != 0 && !this.personMode) {
-            this.itemDrag.zoomBy(scrollY > 0 ? 1.1F : 1F / 1.1F);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollY);

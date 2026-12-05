@@ -45,9 +45,6 @@ public final class ItemDrag3D {
     private static final float DT_MIN = 0.001F;        // s
     private static final float DT_MAX = 0.1F;          // s (frame hitch guard)
     private static final long IDLE_RELEASE_NANOS = 2_000_000_000L; // stuck-drag guard
-    private static final float ZOOM_MIN = 0.45F;       // wheel zoom clamp
-    private static final float ZOOM_MAX = 3.0F;
-    private static final float ZOOM_SMOOTH = 10.0F;    // /s zoom follow rate
 
     private final Quat initial;                        // showcase tilt, restored by reset()
 
@@ -68,8 +65,6 @@ public final class ItemDrag3D {
     private float omega;                               // |omega| rad/s (readout)
     private long lastTickNanos;
     private long lastInputNanos;
-    private float zoom = 1F;                           // shown preview zoom
-    private float zoomTgt = 1F;                        // wheel target zoom
 
     /**
      * @param initRotX initial Y-axis rotation (radians), matching the legacy
@@ -113,18 +108,6 @@ public final class ItemDrag3D {
         this.tgt = Quat.norm(Quat.mul(Quat.fromAxisAngle(0, 1, 0, rad), this.tgt));
     }
 
-    /** Multiplies the wheel zoom target (factor > 1 zooms in). The shown
-     *  zoom follows it smoothly in {@code advance(float)}, so the model
-     *  glides to the new size instead of popping. */
-    public void zoomBy(float factor) {
-        this.zoomTgt = clamp(this.zoomTgt * factor, ZOOM_MIN, ZOOM_MAX);
-    }
-
-    /** Current preview zoom multiplier, applied to the renderer's scale. */
-    public float zoom() {
-        return this.zoom;
-    }
-
     /** Adds a raw pointer delta (px) and marks the drag active. */
     public void accumulate(double dx, double dy) {
         this.pendingX += dx;
@@ -160,8 +143,6 @@ public final class ItemDrag3D {
         this.velMag = 0;
         this.approachVel = 0;
         this.omega = 0;
-        this.zoom = 1F;
-        this.zoomTgt = 1F;
         this.dragging = false;
     }
 
@@ -216,8 +197,6 @@ public final class ItemDrag3D {
             this.pendingY = 0;
             dampedSpring(dt);
         }
-
-        this.zoom = lerp(this.zoom, this.zoomTgt, 1 - (float) Math.exp(-ZOOM_SMOOTH * dt));
 
         this.omega = angularSpeed(this.prevQ, this.cur, dt);
         this.prevQ = this.cur;
