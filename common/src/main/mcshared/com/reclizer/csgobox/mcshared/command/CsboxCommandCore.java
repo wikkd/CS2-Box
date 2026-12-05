@@ -13,6 +13,7 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
 import com.reclizer.csgobox.box.PriceTable;
+import com.reclizer.csgobox.box.ServerIdentity;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -27,12 +28,13 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
  * The shared {@code /csbox} command tree (2026-11-29 command-tree sink):
  * moved from the eight platform {@code CsboxCommand} copies. Tree shape,
- * help/info/reload/validate/give/upgrade and {@code nbt hand} live here
+ * help/info/reload/validate/scope/give/upgrade and {@code nbt hand} live here
  * byte-identical across all eight platforms; the era-sensitive touchpoints
  * are injected once via {@link Hooks} — the text factory (1.18.2 keeps
  * {@code new TranslatableComponent}), the {@code sendSuccess} form (supplier
@@ -232,6 +234,9 @@ public final class CsboxCommandCore {
                         .then(Commands.argument("box", h.boxIdArgument())
                                 .suggests(h.boxSuggestions())
                                 .executes(ctx -> validateBox(ctx, h.boxIdFrom(ctx, "box")))))
+                .then(Commands.literal("scope")
+                        .requires(CsboxCommandCore::isGameMaster)
+                        .executes(CsboxCommandCore::showScope))
                 .then(Commands.literal("give")
                         .requires(CsboxCommandCore::isGameMaster)
                         .then(Commands.argument("targets", EntityArgument.players())
@@ -327,6 +332,7 @@ public final class CsboxCommandCore {
         h.success(source, h.text("commands.csgobox.help.line.info"), false);
         h.success(source, h.text("commands.csgobox.help.line.reload"), false);
         h.success(source, h.text("commands.csgobox.help.line.validate"), false);
+        h.success(source, h.text("commands.csgobox.help.line.scope"), false);
         h.success(source, h.text("commands.csgobox.help.line.give_vanilla"), false);
         h.success(source, h.text("commands.csgobox.help.line.give"), false);
         h.success(source, h.text("commands.csgobox.help.line.upgrade"), false);
@@ -350,6 +356,29 @@ public final class CsboxCommandCore {
     private static Component tutorialOnlineLink(Hooks h) {
         return h.urlLink(h.styled(h.text("commands.csgobox.help.tutorial.online"), "aqua", "underline"),
                 TUTORIAL_URL, h.text("commands.csgobox.help.tutorial.online_hover"));
+    }
+
+    /** Requires permission level 2. Prints the identity keys {@code scope}
+     *  rules are matched against on this save / server — the values to copy
+     *  into {@code "scope": {"only": [...]}}. */
+    private static int showScope(CommandContext<CommandSourceStack> ctx) {
+        Hooks h = hooks();
+        CommandSourceStack source = ctx.getSource();
+        if (!ServerIdentity.isBound()) {
+            h.success(source, h.text("commands.csgobox.scope.unbound"), false);
+            return 0;
+        }
+        Set<String> keys = ServerIdentity.keys();
+        h.success(source, h.text("commands.csgobox.scope.header", String.valueOf(keys.size())), false);
+        String explicit = ServerIdentity.explicitId();
+        for (String key : keys) {
+            String role = key.equals(explicit) ? "key_explicit" : "key_auto";
+            h.success(source, h.textAppended("commands.csgobox.scope." + role,
+                    h.styled(h.literal(key), "aqua")), false);
+        }
+        h.success(source, h.text("commands.csgobox.scope.canonical",
+                ServerIdentity.canonicalKey()), false);
+        return keys.size();
     }
 
     /** Requires permission level 2; lists all boxes then any load errors. */
