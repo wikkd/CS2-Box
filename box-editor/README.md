@@ -139,7 +139,16 @@ Data Components 收在物品卡底部的「高级数据」折叠区，粘贴 `/c
   `/csbox help` 的链接相同），并附三步上手摘要
 - **AI 提示词**：工具栏「AI 提示词」按钮打开复制窗口——一段描述 CS2-Box
   配置格式的现成提示词（中英文随界面语言切换），发给任意 AI 助手即可让它
-  代写箱子与价格表；把 AI 回答里的两个 JSON 用「导入」粘回编辑器继续编辑
+  代写箱子与价格表；把 AI 回答里的两个 JSON 用「导入」粘回编辑器继续编辑。
+  提示词自带在线教程链接与离线自检命令，AI 会先探测游戏环境与版本再动笔，
+  产出后先跑自检再回答
+- **离线校验器 CLI**：`https://wikkd.github.io/CS2-Box/cli/csgo-box-validate.mjs`
+  ——单文件零依赖（node >= 18），加载与网页编辑器同一套 data/model/validator
+  源，检查项与游戏加载器对齐（含「每个 id 必须有价」铁律）。用法：
+  `node csgo-box-validate.mjs <箱子>.json [--prices _prices.json] [--version 26.1.2] [--lang en] [--json]`
+  （`--prices` 缺省自动找箱子同目录的 `_prices.json`；`--list-versions` 列出
+  全部版本键）。退出码：0 合法 / 1 有问题 / 2 用法或 IO 错误。仓库内源文件
+  `cli/validate.mjs` 可直接运行，测试在 `tests/cli.test.mjs`
 
 ## 版本差异
 

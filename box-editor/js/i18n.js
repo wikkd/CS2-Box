@@ -501,10 +501,11 @@ window.CSBI18N = (function () {
         '<li><a href="https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials" target="_blank" rel="noopener">打开在线图文教程（Gitee，与游戏内 /csbox help 的链接相同）</a>：各版本中英双语齐全，最新 v2.0.3。</li>' +
         '<li>游戏内输入 <code>/csbox help</code> 也有可点击的教程链接。</li>' +
         '<li>想让 AI 帮你从零写一箱？点工具栏「AI 提示词」复制提示词，发给任意 AI 助手。</li>' +
+        '<li>AI / 命令行用户：提示词自带离线自检器（<a href="https://wikkd.github.io/CS2-Box/cli/csgo-box-validate.mjs" target="_blank" rel="noopener">下载 csgo-box-validate.mjs</a>，node 运行，用法见提示词窗口）。</li>' +
         '</ul>',
       'toast.promptCopied': '提示词已复制，粘贴给 AI 助手即可',
       'prompt.title': 'AI 配置提示词',
-      'prompt.hint': '复制下面整段提示词，发给任意 AI 助手（ChatGPT / Claude / 本地模型都行）：它会先探测你的游戏环境与版本，再按 CS2-Box 的格式写箱子（有文件访问能力的助手会直接读 mods 文件夹和现有价格表）。把 AI 回答里的两个 JSON 分别用「导入」粘进来即可继续编辑。',
+      'prompt.hint': '复制下面整段提示词，发给任意 AI 助手（ChatGPT / Claude / 本地模型都行）：它会先探测你的游戏环境与版本，再按 CS2-Box 的格式写箱子（有文件访问能力的助手会直接读 mods 文件夹和现有价格表），提示词还自带在线教程链接与离线自检命令。把 AI 回答里的两个 JSON 分别用「导入」粘进来即可继续编辑。',
       'prompt.copy': '复制提示词',
       'prompt.close': '关闭',
       'prompt.text': '你是 Minecraft 模组「CS2-Box（CS 宝箱）」的配置助手。写箱子前先探测我的游戏环境（见下），再按我的需求产出可直接使用的配置。最终回答按顺序给出：①一句环境摘要（版本线与加载器、关键内容模组、价格表沿用情况）②箱子 JSON 代码块 ③统一价格表 JSON 代码块。\n' +
@@ -552,6 +553,14 @@ window.CSBI18N = (function () {
         '## 价格表 _prices.json\n' +
         '- 平铺对象："minecraft:diamond": 1500（固定价）或 "minecraft:iron_ingot": [100, 300]（范围价，终端机报价/拆解时随机取整）。\n' +
         '- 铁律：箱内每个物品 id 都必须在价格表里有价，缺一个整箱拒载（加载时报错）。\n' +
+        '\n' +
+        '## 教程与自检\n' +
+        '- 完整图文教程（字段语义与成箱示例，与游戏内 /csbox help 的链接相同）：\n' +
+        '  https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials\n' +
+        '- 有命令行能力时，回答前先自检（离线校验器，与网页编辑器同一套规则）：\n' +
+        '  curl -fsSL https://wikkd.github.io/CS2-Box/cli/csgo-box-validate.mjs -o csgo-box-validate.mjs\n' +
+        '  node csgo-box-validate.mjs <箱子>.json --prices _prices.json --version <探测到的版本键>\n' +
+        '  把自检输出（或加 --json 的机器可读结果）贴在两个 JSON 之后；没有命令行能力就跳过，并提醒玩家把 JSON 粘进网页编辑器「导入」验证。\n' +
         '\n' +
         '## 产出要求\n' +
         '1. 先给环境摘要再给 JSON：版本线与加载器、关键内容模组、沿用/新增价格条数；信息不全先问我\n' +
@@ -1067,10 +1076,11 @@ window.CSBI18N = (function () {
         '<li><a href="https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials" target="_blank" rel="noopener">Open the online illustrated tutorial (Gitee — same link as in-game /csbox help)</a>: bilingual zh/en for every version, latest v2.0.3.</li>' +
         '<li>In game, <code>/csbox help</code> also prints a clickable tutorial link.</li>' +
         '<li>Want an AI to draft a crate for you? Use the "AI Prompt" toolbar button and paste the prompt to any AI assistant.</li>' +
+        '<li>AI / CLI users: the prompt ships with an offline self-checker (<a href="https://wikkd.github.io/CS2-Box/cli/csgo-box-validate.mjs" target="_blank" rel="noopener">download csgo-box-validate.mjs</a>, run with node — usage in the prompt window).</li>' +
         '</ul>',
       'toast.promptCopied': 'Prompt copied — paste it to your AI assistant',
       'prompt.title': 'AI config prompt',
-      'prompt.hint': 'Copy the whole prompt below and send it to any AI assistant (ChatGPT / Claude / a local model — anything works): it will probe your game environment and version first, then draft crates in CS2-Box format (assistants with file access will read your mods folder and existing price table directly). Paste each of the two JSON blocks from the reply back here via Import to keep editing.',
+      'prompt.hint': 'Copy the whole prompt below and send it to any AI assistant (ChatGPT / Claude / a local model — anything works): it will probe your game environment and version first, then draft crates in CS2-Box format (assistants with file access will read your mods folder and existing price table directly). The prompt also carries the online tutorial link and an offline self-check command. Paste each of the two JSON blocks from the reply back here via Import to keep editing.',
       'prompt.copy': 'Copy prompt',
       'prompt.close': 'Close',
       'prompt.text': 'You are the config assistant for the Minecraft mod "CS2-Box". Probe my game environment FIRST (see below), then produce ready-to-use configs for my request. The final answer must contain, in order: (1) a one-line environment summary (version line + loader, key content mods, price-table reuse), (2) the box JSON code block, (3) the unified price-table JSON code block.\n' +
@@ -1118,6 +1128,14 @@ window.CSBI18N = (function () {
         '## Price table _prices.json\n' +
         '- Flat map: "minecraft:diamond": 1500 (fixed) or "minecraft:iron_ingot": [100, 300] (range; terminal quotes / recycling roll within it).\n' +
         '- Iron rule: EVERY item id used by a box must have a price here — one missing id rejects the whole box at load time.\n' +
+        '\n' +
+        '## Tutorial & self-check\n' +
+        '- Full illustrated tutorial (field semantics and worked examples — same link as in-game /csbox help):\n' +
+        '  https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials\n' +
+        '- With shell access, self-check BEFORE answering (offline validator — the exact rules the web editor runs):\n' +
+        '  curl -fsSL https://wikkd.github.io/CS2-Box/cli/csgo-box-validate.mjs -o csgo-box-validate.mjs\n' +
+        '  node csgo-box-validate.mjs <box>.json --prices _prices.json --version <probed version key>\n' +
+        '  Paste the self-check output (or add --json for machine-readable results) after the two JSON blocks; without shell access skip it and remind the player to verify via the web editor Import.\n' +
         '\n' +
         '## Output requirements\n' +
         '1. Environment summary first, JSON after: version line + loader, key content mods, reused/new price-entry counts; ask when information is missing.\n' +

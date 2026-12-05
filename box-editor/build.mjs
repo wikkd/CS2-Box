@@ -48,6 +48,28 @@ async function copy(rel) {
   return buf.length;
 }
 
+// The agent-facing validator CLI ships as ONE self-contained file: shim +
+// the five editor sources + cli/validate.mjs, so a single curl gives agents
+// the exact same checks the editor runs (see cli/validate.mjs header).
+const CLI_LIBS = ['js/data.js', 'js/snbt.js', 'js/i18n.js', 'js/model.js', 'js/validator.js'];
+
+async function makeCli() {
+  const parts = [
+    '#!/usr/bin/env node',
+    'globalThis.window = globalThis;',
+    'globalThis.document = { documentElement: {} }; // i18n.setLang writes html lang',
+  ];
+  for (const rel of CLI_LIBS) {
+    parts.push(await fs.readFile(join(SRC, rel), 'utf8'));
+  }
+  parts.push(await fs.readFile(join(SRC, 'cli/validate.mjs'), 'utf8'));
+  const buf = Buffer.from(parts.join('\n'), 'utf8');
+  const dst = join(OUT, 'cli', 'csgo-box-validate.mjs');
+  await ensureDir(join(dst, '..'));
+  await fs.writeFile(dst, buf);
+  return ['cli/csgo-box-validate.mjs', buf.length];
+}
+
 async function main() {
   await ensureDir(OUT);
   const copied = [];
@@ -58,6 +80,12 @@ async function main() {
       console.error(`[build] missing source: ${f} (${e.message})`);
       process.exitCode = 1;
     }
+  }
+  try {
+    copied.push(await makeCli());
+  } catch (e) {
+    console.error(`[build] cli bundle failed: ${e.message}`);
+    process.exitCode = 1;
   }
   // sanity: data.js must be the generated embedded bundle
   try {
