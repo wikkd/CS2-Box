@@ -301,7 +301,7 @@
   "commands.csgobox.info.flag_requires": "依赖模组：%1$s",
   "commands.csgobox.info.flag_icon": "图标：%1$s",
   "commands.csgobox.info.flag_discount": "终端折扣：%1$s%%",
-  "commands.csgobox.info.flag_stock": "终端库存：%1$s（每 %2$s 分钟补货）",
+  "commands.csgobox.info.flag_stock": "终端库存：%1$s",
   "commands.csgobox.info.flag_max_per_player": "每人上限：%1$s",
   "commands.csgobox.info.flag_cooldown": "冷却：%1$s 秒",
   "commands.csgobox.info.flag_permission": "权限节点：%1$s",
