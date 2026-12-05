@@ -51,18 +51,25 @@ const HELP = [
   '  --lang <zh|en>       Message language (default: zh)',
   '  --json               Machine-readable output on stdout',
   '  --list-versions      Print valid --version keys and exit',
+  '  --schema             Compact field reference (box / item entries / prices) and exit',
+  '  --catalog            Baked common item / entity / key id suggestions and exit',
+  '  --from-jar <file>    List GunId/AmmoId/AttachmentId from an installed TACZ-style',
+  '                       mod jar (reads the zip central directory, no extraction)',
   '  --help               This help',
   '',
   'Exit codes: 0 valid, 1 issues found, 2 usage / IO error.',
 ].join('\n');
 
 function parseArgs(argv) {
-  const opts = { files: [], prices: null, version: DEFAULT_VERSION, lang: 'zh', json: false, help: false, listVersions: false };
+  const opts = { files: [], prices: null, version: DEFAULT_VERSION, lang: 'zh', json: false, help: false, listVersions: false, schema: false, catalog: false, fromJar: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--json') opts.json = true;
     else if (a === '--list-versions') opts.listVersions = true;
+    else if (a === '--schema') opts.schema = true;
+    else if (a === '--catalog') opts.catalog = true;
+    else if (a === '--from-jar') opts.fromJar = argv[++i];
     else if (a === '--prices') opts.prices = argv[++i];
     else if (a === '--version') opts.version = argv[++i];
     else if (a === '--lang') opts.lang = argv[++i];
@@ -95,10 +102,121 @@ function readJson(file, what) {
 import { readFileSync as readFs, existsSync, statSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 
+/* --------- info commands (token-saving: offline answers, no fetching) --------- */
+
+function printIdList(ids) {
+  // compact wrapped id lines — no per-id prose, agents only need the tokens
+  let line = '';
+  for (const id of ids) {
+    if (line.length && line.length + id.length + 1 > 96) { console.log(line); line = ''; }
+    line += (line ? '  ' : '') + id;
+  }
+  if (line) console.log(line);
+}
+
+function printCatalog() {
+  console.log('Baked catalog — common ids the editor suggests (bare ids = minecraft:).');
+  console.log('Mod-specific ids (guns etc.) are NOT here: use --from-jar <mod.jar>.');
+  const items = (DATA.itemSuggestions || []).map((s) => (s.id.includes(':') ? s.id : 'minecraft:' + s.id)
+    + (s.zh ? '  ' + s.zh : ''));
+  const entities = (DATA.entitySuggestions || []).map((s) => (s.id.includes(':') ? s.id : 'minecraft:' + s.id)
+    + (s.zh ? '  ' + s.zh : ''));
+  const keys = (DATA.keySuggestions || []).map((s) => s.id + (s.zh ? '  ' + s.zh : ''));
+  console.log('\nitems (' + items.length + ') — full line: id + display name:');
+  for (const l of items) console.log('  ' + l);
+  console.log('\nentity ids (' + entities.length + '):');
+  printIdList(entities);
+  console.log('\nkey ids (' + keys.length + '):');
+  printIdList(keys);
+}
+
+function schemaTypeOf(def) {
+  if (!def) return '?';
+  if (def.type) return Array.isArray(def.type) ? def.type.join('|') : def.type;
+  if (def.oneOf) return def.oneOf.map((o) => o.type || '?').join('|');
+  if (def.enum) return 'enum: ' + def.enum.join('/');
+  return '?';
+}
+
+function printFieldTable(title, props) {
+  if (!props) return;
+  console.log('\n== ' + title + ' ==');
+  for (const [name, def] of Object.entries(props)) {
+    const desc = ((def.description || '').replace(/\s+/g, ' ')).slice(0, 120);
+    console.log('  ' + name + '  [' + schemaTypeOf(def) + ']' + (desc ? '  ' + desc : ''));
+  }
+}
+
+function printSchemaSummary() {
+  const box = DATA.schemas.box || {};
+  console.log('CS2-Box schema summary (authoritative; full JSON in the repo docs/box-schema/).');
+  printFieldTable('box top-level fields (all optional unless noted)', box.properties);
+  // gradeN/$refs point at #/$defs/{grade,tier,item} — the item entry def is baked there
+  const defs = box.$defs || {};
+  const itemProps = (defs.item && defs.item.properties)
+    || (((defs.grade || {}).items || {}).properties)
+    || null;
+  printFieldTable('item entry fields (gradeN / grades[].items elements)', itemProps);
+  const prices = DATA.schemas.prices || {};
+  console.log('\n== prices (_prices.json) ==');
+  console.log('  ' + ((prices.description || '').replace(/\s+/g, ' ')).slice(0, 700));
+}
+
+function printFromJar(file) {
+  let buf;
+  try {
+    buf = readFs(file);
+  } catch (e) {
+    fail("cannot read jar '" + file + "': " + e.message);
+  }
+  // locate the end-of-central-directory record (scan tail; zip comments are tiny)
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) fail("'" + file + "' is not a zip/jar (no EOCD record)");
+  const count = buf.readUInt16LE(eocd + 10);
+  let ptr = buf.readUInt32LE(eocd + 16);
+  // index names look like assets/<...>/data/<ns>/index/<guns|ammo|attachments>/<id>.json
+  const re = /\/index\/(guns|ammo|attachments)\/([A-Za-z0-9_.-]+)\.json$/;
+  const nsRe = /data\/([A-Za-z0-9_.-]+)$/;
+  const buckets = { guns: new Map(), ammo: new Map(), attachments: new Map() };
+  for (let n = 0; n < count && ptr + 46 <= buf.length; n++) {
+    if (buf.readUInt32LE(ptr) !== 0x02014b50) break;
+    const nameLen = buf.readUInt16LE(ptr + 28);
+    const extraLen = buf.readUInt16LE(ptr + 30);
+    const cmtLen = buf.readUInt16LE(ptr + 32);
+    const name = buf.toString('utf8', ptr + 46, ptr + 46 + nameLen);
+    const m = re.exec(name);
+    if (m) {
+      const nsM = nsRe.exec(name.slice(0, m.index));
+      const ns = nsM ? nsM[1] : 'tacz';
+      buckets[m[1]].set(ns + ':' + m[2], true);
+    }
+    ptr += 46 + nameLen + extraLen + cmtLen;
+  }
+  const guns = [...buckets.guns.keys()].sort();
+  const ammo = [...buckets.ammo.keys()].sort();
+  const atts = [...buckets.attachments.keys()].sort();
+  if (!guns.length && !ammo.length) {
+    fail('no TACZ-style index (data/<ns>/index/guns|ammo) found in ' + file);
+  }
+  console.log(file + ' — mod index ids (variant values for GunId/AmmoId/AttachmentId):');
+  console.log('\nguns (' + guns.length + ') — GunId values, price key <gun item>#<GunId>:');
+  printIdList(guns);
+  console.log('\nammo (' + ammo.length + ') — AmmoId values, price key <ammo item>#<AmmoId>:');
+  printIdList(ammo);
+  console.log('\nattachments (' + atts.length + ') — AttachmentId values:');
+  printIdList(atts);
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) { console.log(HELP); process.exit(0); }
   if (opts.listVersions) { console.log(VERSION_KEYS.join('\n')); process.exit(0); }
+  if (opts.schema) { printSchemaSummary(); process.exit(0); }
+  if (opts.catalog) { printCatalog(); process.exit(0); }
+  if (opts.fromJar) { printFromJar(opts.fromJar); process.exit(0); }
   if (opts.lang !== 'zh' && opts.lang !== 'en') fail('--lang must be zh or en');
   I18N.setLang(opts.lang);
   if (!VERSION_KEYS.includes(opts.version)) {

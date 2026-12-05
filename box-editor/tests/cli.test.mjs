@@ -114,3 +114,83 @@ if (existsSync(BUNDLE)) {
 } else {
   console.log('# dist/cli/csgo-box-validate.mjs not built yet — bundle test skipped (run `npm run build`)');
 }
+
+/* --------- info commands (token-saving) --------- */
+
+test('--from-jar lists gun/ammo/attachment ids from a TACZ-style jar', async () => {
+  const zlib = await import('node:zlib');
+  const entries = [
+    ['META-INF/MANIFEST.MF', 'Manifest-Version: 1.0'],
+    ['assets/tacz/logo.png', 'png-bytes'],
+    ['assets/tacz/custom/tacz_default_gun/data/tacz/index/guns/ak47.json', '{"name":"AK-47"}'],
+    ['assets/tacz/custom/tacz_default_gun/data/tacz/index/guns/m4a1.json', '{"name":"M4A1"}'],
+    ['assets/tacz/custom/tacz_default_gun/data/tacz/index/ammo/556x45.json', '{"name":"5.56"}'],
+    ['assets/tacz/custom/tacz_default_gun/data/tacz/index/attachments/scope_x4.json', '{"name":"Scope"}'],
+  ].map(([name, text]) => {
+    const data = zlib.deflateRawSync(Buffer.from(text, 'utf8'));
+    const nameBuf = Buffer.from(name, 'utf8');
+    const lh = Buffer.alloc(30 + nameBuf.length + data.length);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);
+    lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(data.length, 18);
+    lh.writeUInt32LE(Buffer.byteLength(text), 22);
+    lh.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(lh, 30);
+    data.copy(lh, 30 + nameBuf.length);
+    return { name, lh, data, size: data.length, raw: Buffer.byteLength(text) };
+  });
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const e of entries) {
+    parts.push(e.lh);
+    const cd = Buffer.alloc(46 + Buffer.byteLength(e.name));
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(8, 10);
+    cd.writeUInt32LE(e.size, 20);
+    cd.writeUInt32LE(e.raw, 24);
+    cd.writeUInt16LE(Buffer.byteLength(e.name), 28);
+    cd.writeUInt32LE(offset, 42);
+    Buffer.from(e.name, 'utf8').copy(cd, 46);
+    central.push(cd);
+    offset += e.lh.length;
+  }
+  const cdBuf = Buffer.concat(central);
+  parts.push(cdBuf);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  parts.push(eocd);
+  const jar = path.join(dir, 'fake-tacz.jar');
+  writeFileSync(jar, Buffer.concat(parts));
+
+  const r = run(CLI, ['--from-jar', jar]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /guns \(2\)/);
+  assert.match(r.stdout, /tacz:ak47  +tacz:m4a1/);
+  assert.match(r.stdout, /tacz:556x45/);
+  assert.match(r.stdout, /tacz:scope_x4/);
+});
+
+test('--schema prints compact field reference', () => {
+  const r = run(CLI, ['--schema']);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /== box top-level fields/);
+  assert.match(r.stdout, /pity/);
+  assert.match(r.stdout, /== item entry fields/);
+  assert.match(r.stdout, /== prices/);
+});
+
+test('--catalog prints baked suggestions', () => {
+  const r = run(CLI, ['--catalog']);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /items \(2\d\d\)/);
+  assert.match(r.stdout, /minecraft:diamond/);
+  assert.match(r.stdout, /entity ids \(7\d\)/);
+  assert.match(r.stdout, /csgobox:csgo_key/);
+});

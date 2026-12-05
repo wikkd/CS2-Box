@@ -548,18 +548,21 @@ window.CSBI18N = (function () {
         '- 方块标签：{"tag":"#minecraft:logs"}；战利品表：{"loot_table":"minecraft:chests/simple_dungeon"}。\n' +
         '- 附魔："enchant":true（随机附魔）或 "enchant":{"id":"minecraft:sharpness","level":3}（level 可 [min,max]）。\n' +
         '- 数据组件（26.x）："components":{"minecraft:enchantments":{"minecraft:power":5}}。\n' +
-        '- TACZ 枪械：{"id":"tacz:modern_kinetic_gun","tag":{"GunId":"tacz:ak47"}}，弹药用 {"AmmoId":"tacz:556x45"}；价格键相应为 "tacz:modern_kinetic_gun#tacz:ak47"（26.x 默认不支持 #变体 键）。\n' +
+        '- TACZ 枪械：{"id":"tacz:modern_kinetic_gun","tag":{"GunId":"tacz:ak47"}}（tag 也可写 SNBT 字符串 "{GunId:\\"tacz:ak47\\"}"，两形态都收），弹药用 {"AmmoId":"tacz:556x45"}；价格键相应为 "tacz:modern_kinetic_gun#tacz:ak47"（26.x 默认不支持 #变体 键）。枪械/弹药 id 以玩家实际安装的 TACZ 版本为准，用 --from-jar 列出，别凭记忆编。\n' +
         '\n' +
         '## 价格表 _prices.json\n' +
         '- 平铺对象："minecraft:diamond": 1500（固定价）或 "minecraft:iron_ingot": [100, 300]（范围价，终端机报价/拆解时随机取整）。\n' +
         '- 铁律：箱内每个物品 id 都必须在价格表里有价，缺一个整箱拒载（加载时报错）。\n' +
         '\n' +
         '## 教程与自检\n' +
-        '- 完整图文教程（字段语义与成箱示例，与游戏内 /csbox help 的链接相同）：\n' +
+        '- 本提示词已含全部必需规则，一般无需再抓教程或解包模组 jar；需要更深入的成箱示例再看：\n' +
         '  https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials\n' +
-        '- 有命令行能力时，回答前先自检（离线校验器，与网页编辑器同一套规则）：\n' +
+        '- 有命令行能力时先取离线校验器（与网页编辑器同一套规则），它自带三个省时命令：\n' +
         '  curl -fsSL https://wikkd.github.io/CS2-Box/cli/csgo-box-validate.mjs -o csgo-box-validate.mjs\n' +
-        '  node csgo-box-validate.mjs <箱子>.json --prices _prices.json --version <探测到的版本键>\n' +
+        '  node csgo-box-validate.mjs --schema                    # 全部字段速查表（动笔前看，别凭记忆猜字段）\n' +
+        '  node csgo-box-validate.mjs --catalog                   # 内置通用物品/实体/钥匙 id（带显示名）\n' +
+        '  node csgo-box-validate.mjs --from-jar mods/tacz-1.1.8.jar   # 从实际安装的 TACZ jar 列出全部 GunId/AmmoId/AttachmentId（零解压）\n' +
+        '- 回答前自检：node csgo-box-validate.mjs <箱子>.json --prices _prices.json --version <探测到的版本键>\n' +
         '  把自检输出（或加 --json 的机器可读结果）贴在两个 JSON 之后；没有命令行能力就跳过，并提醒玩家把 JSON 粘进网页编辑器「导入」验证。\n' +
         '\n' +
         '## 产出要求\n' +
@@ -1123,18 +1126,21 @@ window.CSBI18N = (function () {
         '- Block tag: {"tag":"#minecraft:logs"}; loot table: {"loot_table":"minecraft:chests/simple_dungeon"}.\n' +
         '- Enchant: "enchant":true (random enchantments) or "enchant":{"id":"minecraft:sharpness","level":3} (level may be [min,max]).\n' +
         '- Data components (26.x): "components":{"minecraft:enchantments":{"minecraft:power":5}}.\n' +
-        '- TACZ guns: {"id":"tacz:modern_kinetic_gun","tag":{"GunId":"tacz:ak47"}}, ammo uses {"AmmoId":"tacz:556x45"}; the price key becomes "tacz:modern_kinetic_gun#tacz:ak47" (26.x does not support #variant keys by default).\n' +
+        '- TACZ guns: {"id":"tacz:modern_kinetic_gun","tag":{"GunId":"tacz:ak47"}} (tag may also be the SNBT string "{GunId:\\"tacz:ak47\\"}" — both forms are accepted), ammo uses {"AmmoId":"tacz:556x45"}; the price key becomes "tacz:modern_kinetic_gun#tacz:ak47" (26.x does not support #variant keys by default). Gun/ammo ids follow the TACZ version actually installed — list them with --from-jar, never invent them.\n' +
         '\n' +
         '## Price table _prices.json\n' +
         '- Flat map: "minecraft:diamond": 1500 (fixed) or "minecraft:iron_ingot": [100, 300] (range; terminal quotes / recycling roll within it).\n' +
         '- Iron rule: EVERY item id used by a box must have a price here — one missing id rejects the whole box at load time.\n' +
         '\n' +
         '## Tutorial & self-check\n' +
-        '- Full illustrated tutorial (field semantics and worked examples — same link as in-game /csbox help):\n' +
+        '- This prompt already carries every required rule — do NOT fetch the tutorial or unpack mod jars unless deeper worked examples are needed:\n' +
         '  https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials\n' +
-        '- With shell access, self-check BEFORE answering (offline validator — the exact rules the web editor runs):\n' +
+        '- With shell access, grab the offline validator first (same rules as the web editor); it has three time-saving commands:\n' +
         '  curl -fsSL https://wikkd.github.io/CS2-Box/cli/csgo-box-validate.mjs -o csgo-box-validate.mjs\n' +
-        '  node csgo-box-validate.mjs <box>.json --prices _prices.json --version <probed version key>\n' +
+        '  node csgo-box-validate.mjs --schema                    # compact reference for every field (read before writing; never guess field names)\n' +
+        '  node csgo-box-validate.mjs --catalog                   # baked common item / entity / key ids (with display names)\n' +
+        '  node csgo-box-validate.mjs --from-jar mods/tacz-1.1.8.jar   # list every GunId/AmmoId/AttachmentId from the actually installed TACZ jar (no extraction)\n' +
+        '- Self-check BEFORE answering: node csgo-box-validate.mjs <box>.json --prices _prices.json --version <probed version key>\n' +
         '  Paste the self-check output (or add --json for machine-readable results) after the two JSON blocks; without shell access skip it and remind the player to verify via the web editor Import.\n' +
         '\n' +
         '## Output requirements\n' +

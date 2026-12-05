@@ -147,7 +147,11 @@ Data Components 收在物品卡底部的「高级数据」折叠区，粘贴 `/c
   源，检查项与游戏加载器对齐（含「每个 id 必须有价」铁律）。用法：
   `node csgo-box-validate.mjs <箱子>.json [--prices _prices.json] [--version 26.1.2] [--lang en] [--json]`
   （`--prices` 缺省自动找箱子同目录的 `_prices.json`；`--list-versions` 列出
-  全部版本键）。退出码：0 合法 / 1 有问题 / 2 用法或 IO 错误。仓库内源文件
+  全部版本键）。另有三个省时查询命令：`--schema` 打印紧凑字段速查表（箱子
+  顶层 / 物品条目 / 价格表），`--catalog` 列出内置通用物品/实体/钥匙 id 建议
+  （209 物品带显示名），`--from-jar <tacz.jar>` 直接从已安装的 TACZ 类 mod
+  jar 中央目录列出全部 GunId/AmmoId/AttachmentId（零解压，不依赖网络）。
+  退出码：0 合法 / 1 有问题 / 2 用法或 IO 错误。仓库内源文件
   `cli/validate.mjs` 可直接运行，测试在 `tests/cli.test.mjs`
 
 ## 版本差异
