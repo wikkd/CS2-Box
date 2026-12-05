@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -41,6 +42,16 @@ public final class BoxFileWatcher {
 
     private static final long DEBOUNCE_MILLIS = 300L;
 
+    /**
+     * Reloads stay suppressed this long after {@link #runSuppressed} returns:
+     * the poll thread may still be holding, or the debounce may still be
+     * counting down on, events raised by the writes inside the task. Generous
+     * on purpose — the only change it can swallow is an edit made within a
+     * second or two of the mod's own write, and a leaked reload would load
+     * that write as if it were the owner's.
+     */
+    private static final long SUPPRESS_TAIL_MILLIS = 1500L;
+
     private final Path dir;
     private final BoxReloadCallback callback;
     private final WatchService watchService;
@@ -51,6 +62,10 @@ public final class BoxFileWatcher {
     private final AtomicBoolean pendingChanges = new AtomicBoolean(false);
     private final AtomicBoolean reloadInFlight = new AtomicBoolean(false);
     private final AtomicReference<ScheduledFuture<?>> pendingFuture = new AtomicReference<>();
+    /** {@link System#nanoTime()} up to which reloads are dropped. */
+    private final AtomicLong suppressUntilNanos = new AtomicLong(0L);
+    /** Nesting depth of {@link #runSuppressed}; reloads are off while > 0. */
+    private final AtomicInteger suppressDepth = new AtomicInteger(0);
 
     private volatile Thread pollThread;
     private volatile boolean stopped;
@@ -163,6 +178,35 @@ public final class BoxFileWatcher {
         infoLogger.accept("Stopped watching " + dir);
     }
 
+    /**
+     * Runs {@code task} with reloads suppressed: the JSON writes it performs
+     * never trigger the reload callback — neither while it runs nor within a
+     * short tail after it, which covers events the poll thread or the
+     * debounce was still holding. For writes the mod itself makes behind the
+     * watcher's back (box / price configs pulled from a server on login);
+     * those changes are not the owner's edits and must not be loaded as if
+     * they were. A reload scheduled before the call still runs.
+     */
+    public void runSuppressed(Runnable task) {
+        if (suppressDepth.getAndIncrement() == 0) {
+            suppressUntilNanos.set(Long.MAX_VALUE);
+        }
+        try {
+            task.run();
+        } finally {
+            // Only the outermost call opens the window again; a nested call
+            // ending must not un-suppress the task that is still running.
+            if (suppressDepth.decrementAndGet() == 0) {
+                suppressUntilNanos.set(
+                        System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SUPPRESS_TAIL_MILLIS));
+            }
+        }
+    }
+
+    private boolean isSuppressed() {
+        return System.nanoTime() < suppressUntilNanos.get();
+    }
+
     private void pollLoop() {
         while (!stopped) {
             WatchKey key;
@@ -185,7 +229,7 @@ public final class BoxFileWatcher {
                     sawJsonChange = true;
                 }
             }
-            if (sawJsonChange) {
+            if (sawJsonChange && !isSuppressed()) {
                 scheduleReload();
             }
 

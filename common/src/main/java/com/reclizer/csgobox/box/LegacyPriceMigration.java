@@ -41,6 +41,9 @@ import java.util.TreeMap;
  *       differences, so the average is the least surprising single value.</li>
  *   <li>An existing {@code _prices.json} entry is never overwritten: the
  *       author's table wins, migration only fills missing keys.</li>
+ *   <li>Scoped entries and tier lists ({@code {"price": ..., "scope": ...}})
+ *       count as "already priced" and are written back untouched — the
+ *       migration itself only ever writes plain integers / ranges.</li>
  *   <li>Entries without a single item id ({@code #tag} item-tag references,
  *       {@code loot_table}) or with an invalid price (negative / fractional /
  *       non-numeric) are <b>left in place</b> so the validator keeps
@@ -110,8 +113,10 @@ public final class LegacyPriceMigration {
         // 2) existing table (authoritative for keys it already has).
         Path tablePath = boxesDir.resolve(PriceTable.FILE_NAME);
         Map<String, PriceRange> table = new TreeMap<>();
+        JsonObject existingRaw = null;
         if (Files.exists(tablePath)) {
-            if (!loadExistingTable(tablePath, table, warnings)) {
+            existingRaw = loadExistingTable(tablePath, table, warnings);
+            if (existingRaw == null) {
                 // Broken table: refuse to move prices out of the boxes they
                 // still own. Nothing is written.
                 return new Result(0, 0, 0, warnings);
@@ -154,7 +159,7 @@ public final class LegacyPriceMigration {
         // on success strip boxes so a failed table write can never orphan the
         // old prices. Keys already present in the table need no write — the
         // box fields are still stripped because the table now owns the price.
-        if (migratedKeys > 0 && !writeTable(tablePath, table, warnings)) {
+        if (migratedKeys > 0 && !writeTable(tablePath, existingRaw, table, warnings)) {
             return new Result(0, 0, 0, warnings);
         }
 
@@ -326,50 +331,86 @@ public final class LegacyPriceMigration {
         return variant == null || variant.isEmpty() ? id : id + "#" + variant;
     }
 
-    /** Reads an existing price table into {@code table}. Returns false (and a
-     *  warning) when the file is missing-invalid, in which case the caller
-     *  must abort so a broken table never causes price loss. */
-    private static boolean loadExistingTable(Path tablePath, Map<String, PriceRange> table,
-                                             List<String> warnings) {
+    /**
+     * Reads an existing price table into {@code table}. Returns the table's
+     * raw JSON (or null, and a warning, when the file is missing-invalid — the
+     * caller must then abort so a broken table never causes price loss).
+     */
+    private static JsonObject loadExistingTable(Path tablePath, Map<String, PriceRange> table,
+                                                 List<String> warnings) {
         try {
             JsonObject json = GSON.fromJson(Files.readString(tablePath, StandardCharsets.UTF_8),
                     JsonObject.class);
             if (json == null) {
                 warnings.add("无法自动迁移：_prices.json 顶层不是 JSON 对象，请先修复");
-                return false;
+                return null;
             }
             List<String> issues = new ArrayList<>();
             PriceTable parsed = PriceTable.parse(json, issues);
             if (!issues.isEmpty()) {
                 warnings.add("无法自动迁移：_prices.json 存在非法条目（"
                         + issues.get(0) + "），请先修复/删除后再重载");
-                return false;
+                return null;
             }
             for (Map.Entry<String, PriceRange> e : parsed.entries().entrySet()) {
                 table.put(e.getKey(), e.getValue());
             }
-            return true;
+            return json;
         } catch (JsonSyntaxException e) {
             warnings.add("无法自动迁移：_prices.json 语法损坏，请先修复后再重载");
-            return false;
+            return null;
         } catch (IOException e) {
             warnings.add("无法自动迁移：无法读取 _prices.json: " + e.getMessage());
-            return false;
+            return null;
         }
     }
 
-    private static boolean writeTable(Path tablePath, Map<String, PriceRange> table,
-                                      List<String> warnings) {
+    /** True for the two classic value shapes: a bare integer, or a
+     *  {@code [min, max]} pair of integers. Anything else (a scoped entry, a
+     *  tier list) is the author's newer syntax and is copied verbatim. */
+    private static boolean isClassicPriceShape(JsonElement value) {
+        if (value.isJsonPrimitive()) {
+            return value.getAsJsonPrimitive().isNumber();
+        }
+        if (value.isJsonArray()) {
+            JsonArray arr = value.getAsJsonArray();
+            if (arr.size() != 2) {
+                return false;
+            }
+            for (JsonElement bound : arr) {
+                if (!bound.isJsonPrimitive() || !bound.getAsJsonPrimitive().isNumber()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Writes the merged table, keys sorted. Classic values serialize exactly
+     * as they always did (integer or {@code [min, max]}); a key whose existing
+     * value is a scoped entry or tier list keeps that value untouched — the
+     * migration only ever adds plain prices for newly migrated keys.
+     */
+    private static boolean writeTable(Path tablePath, JsonObject existingRaw,
+                                      Map<String, PriceRange> table, List<String> warnings) {
         JsonObject out = new JsonObject();
         for (Map.Entry<String, PriceRange> e : table.entrySet()) {
+            String key = e.getKey();
+            JsonElement raw = existingRaw == null ? null : existingRaw.get(key);
+            if (raw != null && !isClassicPriceShape(raw)) {
+                out.add(key, raw);
+                continue;
+            }
             PriceRange r = e.getValue();
             if (r.isFixed()) {
-                out.addProperty(e.getKey(), r.min());
+                out.addProperty(key, r.min());
             } else {
                 JsonArray arr = new JsonArray();
                 arr.add(r.min());
                 arr.add(r.max());
-                out.add(e.getKey(), arr);
+                out.add(key, arr);
             }
         }
         try {

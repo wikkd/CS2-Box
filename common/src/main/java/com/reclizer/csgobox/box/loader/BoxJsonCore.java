@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.reclizer.csgobox.box.BoxDefaults;
 import com.reclizer.csgobox.box.BoxGrades;
@@ -13,6 +14,8 @@ import com.reclizer.csgobox.box.LegacyPriceMigration;
 import com.reclizer.csgobox.box.PriceRange;
 import com.reclizer.csgobox.box.PriceTable;
 import com.reclizer.csgobox.box.PriceTableRegistry;
+import com.reclizer.csgobox.box.ScopeRule;
+import com.reclizer.csgobox.box.ServerIdentity;
 import com.reclizer.csgobox.box.TradeUpConfig;
 import com.reclizer.csgobox.box.TradeUpRegistry;
 import com.reclizer.csgobox.box.text.TextBlocksCore;
@@ -320,6 +323,10 @@ public final class BoxJsonCore<T, D> {
         // them from the box files so the removed field stops erroring.
         LegacyPriceMigration.migrateLegacyPrices(boxesDir);
 
+        // Optional explicit identity key (_server.json), published before the
+        // price table so scoped tiers resolve against the full identity.
+        loadServerIdentity(boxesDir);
+
         // v2.0.1+: the central terminal price table is read once per scan and
         // baked into every box's GradeGroup prices.
         PriceTable priceTable = loadPriceTable(boxesDir);
@@ -338,12 +345,22 @@ public final class BoxJsonCore<T, D> {
         List<Path> scannedFiles = new ArrayList<>();
         int[] loaded = {0};
         int[] skipped = {0};
+        int[] outOfScope = {0};
         try {
             forEachBoxJson(boxesDir, file -> {
                 String fileName = file.getFileName().toString();
                 scannedFiles.add(file);
                 try {
-                    Optional<ParsedBox<T>> result = loadFromFile(boxesDir, file, priceTable);
+                    FileOutcome<T> outcome = loadFromFile(boxesDir, file, priceTable);
+                    if (outcome.scopeSkipped()) {
+                        // Out of scope on this save / server: never loaded
+                        // here — and a copy pre-loaded before the server bound
+                        // its identity must not linger in the registry.
+                        ops.removeBox(fileName.substring(0, fileName.length() - 5));
+                        outOfScope[0]++;
+                        return;
+                    }
+                    Optional<ParsedBox<T>> result = outcome.definition();
                     if (result.isEmpty()) {
                         // loadFromFile already logged the per-grade or per-item reason.
                         skipped[0]++;
@@ -365,6 +382,10 @@ public final class BoxJsonCore<T, D> {
         logger.info(
                 "Scanned {} JSON file(s) in {}; loaded {}, skipped {}",
                 scannedFiles.size(), boxesDir, loaded[0], skipped[0]);
+        if (outOfScope[0] > 0) {
+            logger.info("Scope: {} box config(s) do not apply to this save/server",
+                    outOfScope[0]);
+        }
     }
 
     /**
@@ -394,6 +415,10 @@ public final class BoxJsonCore<T, D> {
         // them from the box files so the removed field stops erroring.
         LegacyPriceMigration.migrateLegacyPrices(boxesDir);
 
+        // Explicit identity key (_server.json) re-read on every reload too —
+        // before the price table, so a scoped tier follows an id edit at once.
+        loadServerIdentity(boxesDir);
+
         // v2.0.1+: central price table re-read on every reload, so editing
         // _prices.json picks up immediately (cache entries are keyed by hash).
         PriceTable priceTable = loadPriceTable(boxesDir);
@@ -409,6 +434,7 @@ public final class BoxJsonCore<T, D> {
         Set<String> seenIds = new HashSet<>();
         int[] loaded = {0};
         int[] skipped = {0};
+        int[] outOfScope = {0};
 
         try {
             forEachBoxJson(boxesDir, file -> {
@@ -424,7 +450,17 @@ public final class BoxJsonCore<T, D> {
                 }
                 seenIds.add(boxIdStr);
                 try {
-                    Optional<ParsedBox<T>> result = loadFromFile(boxesDir, file, priceTable);
+                    FileOutcome<T> outcome = loadFromFile(boxesDir, file, priceTable);
+                    if (outcome.scopeSkipped()) {
+                        // Out of scope here: "not seen", so a copy registered
+                        // earlier (e.g. pre-loaded at startup, or in scope
+                        // before the owner narrowed it) is removed together
+                        // with the vanished files below.
+                        seenIds.remove(boxIdStr);
+                        outOfScope[0]++;
+                        return;
+                    }
+                    Optional<ParsedBox<T>> result = outcome.definition();
                     if (result.isPresent()) {
                         ops.register(ops.toDefinition(result.get()));
                         loaded[0]++;
@@ -453,12 +489,17 @@ public final class BoxJsonCore<T, D> {
             // later re-creation of the same file name cannot serve a stale hash.
             parseCache.remove(boxId + ".json");
             removed++;
-            logger.info("Removed box no longer present in config: csgobox:{}", boxId);
+            logger.info("Removed box no longer in scope on this save/server"
+                    + " or no longer present in config: csgobox:{}", boxId);
         }
 
         logger.info(
                 "Reload preserving: scanned {} (of {} previously registered); loaded {}, skipped {}, removed {}",
                 seenIds.size(), previousIds.size(), loaded[0], skipped[0], removed);
+        if (outOfScope[0] > 0) {
+            logger.info("Scope: {} box config(s) do not apply to this save/server",
+                    outOfScope[0]);
+        }
     }
 
     public List<LoadDiagnostic> getDiagnostics() {
@@ -477,6 +518,9 @@ public final class BoxJsonCore<T, D> {
         String fileName = file.getFileName().toString();
         int before = diagnostics.size();
         Optional<ParsedBox<T>> result;
+        // What a load would do right now: the scope verdict and the scoped
+        // prices follow the identity as currently configured on disk.
+        loadServerIdentity(era.boxesDir());
         try {
             byte[] bytes = Files.readAllBytes(file);
             result = parseFromBytes(bytes, file, loadPriceTable(era.boxesDir()));
@@ -516,7 +560,7 @@ public final class BoxJsonCore<T, D> {
                         new String(Files.readAllBytes(file), StandardCharsets.UTF_8),
                         JsonObject.class);
                 List<String> issues = new ArrayList<>();
-                PriceTable.parse(json, issues);
+                PriceTable.parseEntries(json, issues);
                 for (String issue : issues) {
                     recordLoadError(file, fileName, "PriceTable: " + issue);
                 }
@@ -581,10 +625,26 @@ public final class BoxJsonCore<T, D> {
         }
     }
 
-    private Optional<ParsedBox<T>> loadFromFile(Path boxesDir, Path file, PriceTable priceTable) throws IOException {
+    /**
+     * Outcome of reading one box file: its parse result, or "out of scope" —
+     * a well-formed {@code scope} that does not name this save / server. Such
+     * a file is neither parsed nor cached nor diagnosed.
+     */
+    private record FileOutcome<T>(Optional<ParsedBox<T>> definition, boolean scopeSkipped) {
+
+        static <T> FileOutcome<T> skipped() {
+            return new FileOutcome<>(Optional.empty(), true);
+        }
+    }
+
+    private FileOutcome<T> loadFromFile(Path boxesDir, Path file, PriceTable priceTable) throws IOException {
         String fileName = file.getFileName().toString();
 
         byte[] bytes = Files.readAllBytes(file);
+        if (isOutOfScope(bytes, file)) {
+            logger.info("Skipping {}: its scope does not include this save/server", file);
+            return FileOutcome.skipped();
+        }
         String hash = sha256Hex(bytes);
 
         CachedFile<T> cached = parseCache.get(fileName);
@@ -599,7 +659,7 @@ public final class BoxJsonCore<T, D> {
             // Unchanged (box content and price table): reuse the cached parse
             // and its diagnostics.
             diagnostics.addAll(cached.errors());
-            return cached.definition();
+            return new FileOutcome<>(cached.definition(), false);
         }
 
         int errorsBefore = diagnostics.size();
@@ -607,7 +667,58 @@ public final class BoxJsonCore<T, D> {
         List<LoadDiagnostic> produced = new ArrayList<>(
                 diagnostics.subList(errorsBefore, diagnostics.size()));
         parseCache.put(fileName, new CachedFile<>(hash, priceTable.hash(), result, produced));
-        return result;
+        return new FileOutcome<>(result, false);
+    }
+
+    /** The quoted JSON key {@code "scope"} as UTF-8 bytes. */
+    private static final byte[] SCOPE_TOKEN = "\"scope\"".getBytes(StandardCharsets.UTF_8);
+
+    /** Naive byte search for the {@code "scope"} key: a cheap gate so files
+     *  without the field never pay for the scope pre-check's extra parse. A
+     *  stray hit inside some string only costs that parse — the verdict is
+     *  still read from the top-level member. */
+    private static boolean mentionsScope(byte[] bytes) {
+        outer:
+        for (int i = 0; i + SCOPE_TOKEN.length <= bytes.length; i++) {
+            for (int k = 0; k < SCOPE_TOKEN.length; k++) {
+                if (bytes[i + k] != SCOPE_TOKEN[k]) {
+                    continue outer;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether the file carries a well-formed {@code scope} that does not name
+     * the running save / server. Decided on the raw bytes before the parse
+     * cache: the verdict depends on the identity as much as on the file, so
+     * it is never cached. Files without a scope and runs without a bound
+     * identity (client start-up pre-load) take the unchanged old path —
+     * scope filtering only ever narrows. A malformed scope is left to the
+     * regular parse, which reports and rejects it.
+     */
+    private boolean isOutOfScope(byte[] bytes, Path file) {
+        if (!ServerIdentity.isBound() || !mentionsScope(bytes)) {
+            return false;
+        }
+        try {
+            JsonElement root = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
+            if (!root.isJsonObject()) {
+                return false;
+            }
+            ScopeRule.Parsed scope = ScopeRule.parse(root.getAsJsonObject().get("scope"));
+            return scope.rule() != null && !ServerIdentity.applies(scope.rule());
+        } catch (RuntimeException e) {
+            // Broken JSON: the regular parse reports it with a position.
+            return false;
+        }
+    }
+
+    /** True for the schema fields of the {@code scope} member. */
+    private static boolean isScopeField(String field) {
+        return "scope".equals(field) || field.startsWith("scope.");
     }
 
     private static String sha256Hex(byte[] bytes) {
@@ -651,11 +762,30 @@ public final class BoxJsonCore<T, D> {
         if (json == null) return Optional.empty();
 
         // Schema issues surface as LoadError entries (diagnostic, not load-blocking); field fallback still runs below.
+        boolean scopeBroken = false;
         for (BoxJsonSchemaValidator.SchemaIssue issue : BoxJsonSchemaValidator.validate(json)) {
             logger.warn("Schema issue in {} field {}: {}",
                     file, issue.field(), issue.reason());
             recordLoadError(file, fileName,
                     "Schema: " + issue.field() + " — " + issue.reason());
+            if (isScopeField(issue.field())) {
+                scopeBroken = true;
+            }
+        }
+        // A malformed restriction must never widen into "everywhere": the
+        // schema issue above is already recorded, the box itself is refused.
+        if (scopeBroken) {
+            logger.error("Skipping {}: invalid scope", file);
+            return Optional.empty();
+        }
+        // A valid scope that does not name this save / server: the live
+        // loaders never get this far (loadFromFile skips the file before
+        // parsing) — this warning is what /csbox validate shows for it.
+        ScopeRule.Parsed scope = ScopeRule.parse(json.get("scope"));
+        if (scope.rule() != null && !ServerIdentity.applies(scope.rule())) {
+            logger.info("Scope of {} does not include this save/server: {}", file, scope.rule());
+            recordLoadWarning(file, fileName, "Scope: " + scope.rule()
+                    + " does not include this save/server — the box is not loaded here");
         }
 
         try {
@@ -1206,17 +1336,55 @@ public final class BoxJsonCore<T, D> {
                     new String(Files.readAllBytes(file), StandardCharsets.UTF_8),
                     JsonObject.class);
             List<String> issues = new ArrayList<>();
-            PriceTable table = PriceTable.parse(json, issues);
+            Map<String, List<PriceTable.Entry>> tiers = PriceTable.parseEntries(json, issues);
             for (String issue : issues) {
                 logger.warn("Price table issue in {}: {}", file, issue);
                 recordLoadError(file, PriceTable.FILE_NAME, "PriceTable: " + issue);
             }
-            return table;
+            // Scoped tiers resolve against the running save / server. With no
+            // server bound (client start-up pre-load) nothing is filtered:
+            // each key simply takes its first tier.
+            return ServerIdentity.isBound()
+                    ? PriceTable.resolve(tiers, ServerIdentity.keys())
+                    : PriceTable.resolveUnscoped(tiers);
         } catch (Exception e) {
             logger.error("Failed to load price table {}: {}", file, e.getMessage());
             recordLoadError(file, PriceTable.FILE_NAME,
                     "Failed to load price table: " + e.getMessage());
             return PriceTable.EMPTY;
+        }
+    }
+
+    /**
+     * The optional explicit identity key — {@code config/csbox/_server.json},
+     * {@code {"id": "skyblock-1"}} — published to {@link ServerIdentity} so
+     * {@code scope} rules and scoped price tiers can name this save / server
+     * by a stable name. Read on every load and reload, before the price
+     * table. A missing file means "no explicit id"; a broken one records a
+     * load error and counts as none.
+     */
+    private void loadServerIdentity(Path boxesDir) {
+        Path file = boxesDir.resolve(ServerIdentity.FILE_NAME);
+        if (!Files.exists(file)) {
+            ServerIdentity.setExplicitId(null);
+            return;
+        }
+        try {
+            JsonObject json = GSON.fromJson(
+                    new String(Files.readAllBytes(file), StandardCharsets.UTF_8),
+                    JsonObject.class);
+            List<String> issues = new ArrayList<>();
+            String id = ServerIdentity.parseId(json, issues);
+            for (String issue : issues) {
+                logger.warn("Server id issue in {}: {}", file, issue);
+                recordLoadError(file, ServerIdentity.FILE_NAME, "ServerId: " + issue);
+            }
+            ServerIdentity.setExplicitId(id);
+        } catch (Exception e) {
+            logger.error("Failed to read server id {}: {}", file, e.getMessage());
+            recordLoadError(file, ServerIdentity.FILE_NAME,
+                    "Failed to read server id: " + e.getMessage());
+            ServerIdentity.setExplicitId(null);
         }
     }
 

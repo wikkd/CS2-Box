@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,12 +39,36 @@ import java.util.regex.Pattern;
  * the terminal samples a fresh price per offer and the recycler samples per
  * recycle; fixed values are just ranges with {@code min == max}.</p>
  *
+ * <p>Scoped prices (optional, additive — the two shapes above are unchanged):
+ * a value may also be one scoped entry {@code {"price": 120, "scope":
+ * {"only": ["skyblock-1"]}}} or a list mixing prices and scoped entries
+ * {@code [60, {"price": 120, "scope": {...}}]}. A two-number array is always a
+ * range, never a list. On a matching save / server the first matching scoped
+ * entry wins, otherwise the (single) unscoped default applies, otherwise the
+ * item is unpriced. {@link #parseEntries} keeps every tier;
+ * {@link #resolve} picks the one in force for an identity and yields an
+ * ordinary single-price table — so every consumer keeps using the plain
+ * lookup API.</p>
+ *
  * <p>Pure {@link JsonElement} functions — no Minecraft or platform imports —
  * so the same source compiles in the common module and is reused by every
  * platform loader. The underscore prefix keeps the file out of the box scan
  * ({@code forEachBoxJson} skips {@code _}*).</p>
  */
 public final class PriceTable {
+
+    /**
+     * One priced tier of a table key: the price plus the scope it is limited
+     * to ({@code null} scope = the everywhere-active default).
+     */
+    public record Entry(PriceRange range, ScopeRule scope) {
+
+        public Entry {
+            if (range == null || range.isUnpriced()) {
+                throw new IllegalArgumentException("entry needs a priced range");
+            }
+        }
+    }
 
     /** File name inside {@code config/csbox/}; underscore = never a box. */
     public static final String FILE_NAME = "_prices.json";
@@ -79,6 +104,11 @@ public final class PriceTable {
         this.hash = hash;
     }
 
+    /** True for a table key: {@code ns:path} with an optional {@code #variant} suffix. */
+    public static boolean isValidKey(String key) {
+        return key != null && KEY_RE.matcher(key).matches();
+    }
+
     /**
      * Parses a price table object. Every non-conforming key/value is reported
      * through {@code issues} (as a human-readable message) and skipped; the
@@ -86,28 +116,182 @@ public final class PriceTable {
      * degrades to the remaining valid prices instead of failing everything.
      * A null root (syntax error produced no object) reports one issue and
      * returns {@link #EMPTY}.
+     *
+     * <p>Scope-blind: each key contributes its first tier, whatever that
+     * tier's scope says. The loaders resolve scoped tables through
+     * {@link #parseEntries} + {@link #resolve}; this convenience is for
+     * diagnostics and scope-free callers.</p>
      */
     public static PriceTable parse(JsonObject json, List<String> issues) {
         if (json == null) {
             issues.add(FILE_NAME + " root must be a JSON object");
             return EMPTY;
         }
-        Map<String, PriceRange> map = new LinkedHashMap<>();
+        return resolveUnscoped(parseEntries(json, issues));
+    }
+
+    /**
+     * Parses a price table object into every tier of every key, in file
+     * order. Every non-conforming key/value is reported through
+     * {@code issues} and skipped as a whole (a key with one bad tier is out).
+     */
+    public static Map<String, List<Entry>> parseEntries(JsonObject json, List<String> issues) {
+        Map<String, List<Entry>> entries = new LinkedHashMap<>();
+        if (json == null) {
+            issues.add(FILE_NAME + " root must be a JSON object");
+            return entries;
+        }
         for (Map.Entry<String, JsonElement> e : json.entrySet()) {
             String key = e.getKey();
             JsonElement value = e.getValue();
             String where = "entry '" + key + "'";
-            if (!KEY_RE.matcher(key).matches()) {
+            if (!isValidKey(key)) {
                 issues.add(where + " is not a valid key — expected ns:path "
                         + "(optionally '#'variant for NBT-distinguished items)");
                 continue;
             }
-            PriceRange range = parsePrice(value, where, issues);
-            if (range != null) {
-                map.put(key, range);
+            List<Entry> parsed = parseValue(value, where, issues);
+            if (parsed != null) {
+                entries.put(key, parsed);
+            }
+        }
+        return entries;
+    }
+
+    /**
+     * The single-price table in force on the save / server identified by
+     * {@code identityKeys}: per key the first scoped tier matching the
+     * identity, else its unscoped default, else unpriced.
+     */
+    public static PriceTable resolve(Map<String, List<Entry>> entries, Set<String> identityKeys) {
+        Map<String, PriceRange> map = new LinkedHashMap<>();
+        for (Map.Entry<String, List<Entry>> e : entries.entrySet()) {
+            PriceRange chosen = null;
+            for (Entry entry : e.getValue()) {
+                if (entry.scope() != null && entry.scope().matches(identityKeys)) {
+                    chosen = entry.range();
+                    break;
+                }
+            }
+            if (chosen == null) {
+                for (Entry entry : e.getValue()) {
+                    if (entry.scope() == null) {
+                        chosen = entry.range();
+                        break;
+                    }
+                }
+            }
+            if (chosen != null) {
+                map.put(e.getKey(), chosen);
             }
         }
         return new PriceTable(Collections.unmodifiableMap(map), hashOf(map));
+    }
+
+    /** Scope-blind table: the first tier of every key. */
+    public static PriceTable resolveUnscoped(Map<String, List<Entry>> entries) {
+        Map<String, PriceRange> map = new LinkedHashMap<>();
+        for (Map.Entry<String, List<Entry>> e : entries.entrySet()) {
+            if (!e.getValue().isEmpty()) {
+                map.put(e.getKey(), e.getValue().get(0).range());
+            }
+        }
+        return new PriceTable(Collections.unmodifiableMap(map), hashOf(map));
+    }
+
+    /**
+     * One table value → its tiers. A number or a two-number array is the
+     * familiar single price; an object is one (optionally scoped) entry; an
+     * array holding at least one object is a tier list. Any other array stays
+     * on the legacy range path, so its diagnostics are unchanged. Returns null
+     * (after reporting) when the value is unusable.
+     */
+    private static List<Entry> parseValue(JsonElement value, String where, List<String> issues) {
+        if (value.isJsonArray()) {
+            JsonArray arr = value.getAsJsonArray();
+            boolean tierList = false;
+            for (JsonElement element : arr) {
+                if (element.isJsonObject()) {
+                    tierList = true;
+                    break;
+                }
+            }
+            if (tierList) {
+                return parseTierList(arr, where, issues);
+            }
+        } else if (value.isJsonObject()) {
+            List<String> local = new ArrayList<>();
+            Entry entry = parseObjectEntry(value.getAsJsonObject(), where, local);
+            if (!local.isEmpty()) {
+                issues.addAll(local);
+                return null;
+            }
+            return entry == null ? null : List.of(entry);
+        }
+        PriceRange range = parsePrice(value, where, issues);
+        return range == null ? null : List.of(new Entry(range, null));
+    }
+
+    /**
+     * A tier list such as {@code [60, {"price": 120, "scope": {...}}]}: each
+     * element is a price (integer or {@code [min, max]}) or a
+     * {@code {price, scope}} object. At most one tier may go without a scope
+     * (the default). One bad element drops the whole key.
+     */
+    private static List<Entry> parseTierList(JsonArray arr, String where, List<String> issues) {
+        List<String> local = new ArrayList<>();
+        List<Entry> entries = new ArrayList<>();
+        int defaults = 0;
+        for (int i = 0; i < arr.size(); i++) {
+            JsonElement element = arr.get(i);
+            String at = where + " tier " + (i + 1) + "/" + arr.size();
+            Entry entry = null;
+            if (element.isJsonObject()) {
+                entry = parseObjectEntry(element.getAsJsonObject(), at, local);
+            } else if (element.isJsonPrimitive() || element.isJsonArray()) {
+                PriceRange range = parsePrice(element, at, local);
+                if (range != null) {
+                    entry = new Entry(range, null);
+                }
+            } else {
+                local.add(at + " must be a price (non-negative integer or [min, max])"
+                        + " or an object {\"price\": ..., \"scope\": ...}");
+            }
+            if (entry != null) {
+                if (entry.scope() == null) {
+                    defaults++;
+                }
+                entries.add(entry);
+            }
+        }
+        if (defaults > 1) {
+            local.add(where + " lists " + defaults + " prices without a scope"
+                    + " — keep exactly one as the default");
+        }
+        if (!local.isEmpty()) {
+            issues.addAll(local);
+            return null;
+        }
+        return entries;
+    }
+
+    /** One {@code {"price": ..., "scope": {...}}} object (either field optional). */
+    private static Entry parseObjectEntry(JsonObject obj, String at, List<String> issues) {
+        for (String field : obj.keySet()) {
+            if (!"price".equals(field) && !"scope".equals(field)) {
+                issues.add(at + " has an unknown field '" + field + "' (expected \"price\", \"scope\")");
+            }
+        }
+        if (!obj.has("price")) {
+            issues.add(at + " is missing \"price\"");
+            return null;
+        }
+        ScopeRule.Parsed scope = ScopeRule.parse(obj.get("scope"));
+        if (scope.error() != null) {
+            issues.add(at + " \"scope\" " + scope.error());
+        }
+        PriceRange range = parsePrice(obj.get("price"), at + " \"price\"", issues);
+        return range != null && scope.error() == null ? new Entry(range, scope.rule()) : null;
     }
 
     /**

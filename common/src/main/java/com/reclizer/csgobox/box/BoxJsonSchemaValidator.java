@@ -46,6 +46,7 @@ public final class BoxJsonSchemaValidator {
         validateV2xGameplayFields(json, issues);
         validateRemovedPriceField(json, issues);
         validateV21Fields(json, issues);
+        validateScope(json, issues);
         validateTopLevelKeys(json, issues);
         return issues;
     }
@@ -67,7 +68,9 @@ public final class BoxJsonSchemaValidator {
             "announce_above", "available_from", "available_until", "open_cost",
             "sound", "negotiation", "upgrade",
             // v2.1.1 RP-04 drop-source expansion.
-            "fishing_rate");
+            "fishing_rate",
+            // Save / server the box takes effect on (absent = everywhere).
+            "scope");
 
     /** Tier-level fields of the custom {@code "grades"} array. */
     private static final java.util.Set<String> KNOWN_TIER_KEYS = java.util.Set.of(
@@ -79,6 +82,22 @@ public final class BoxJsonSchemaValidator {
     private static final java.util.Set<String> KNOWN_ITEM_KEYS = java.util.Set.of(
             "id", "tag", "loot_table", "count", "weight", "enchant",
             "components", "price");
+
+    /**
+     * Optional {@code "scope"} — where the box takes effect: a whitelist
+     * {@code {"only": [...]}} or a blacklist {@code {"except": [...]}} of save
+     * / server identity keys; absent or {@code null} = everywhere. The shape
+     * rules live in {@link ScopeRule#parse}. Unlike the other schema issues
+     * (diagnostic only) a malformed scope does block the load: a broken
+     * restriction must never widen into "everywhere".
+     */
+    private static void validateScope(JsonObject json, List<SchemaIssue> issues) {
+        if (!json.has("scope")) return;
+        ScopeRule.Parsed scope = ScopeRule.parse(json.get("scope"));
+        if (scope.error() != null) {
+            issues.add(new SchemaIssue("scope", scope.error()));
+        }
+    }
 
     private static void validateTopLevelKeys(JsonObject json, List<SchemaIssue> issues) {
         for (String key : json.keySet()) {
