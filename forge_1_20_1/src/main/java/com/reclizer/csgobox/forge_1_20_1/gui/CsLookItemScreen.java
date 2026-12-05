@@ -7,6 +7,9 @@ import net.minecraft.util.FormattedCharSequence;
 import com.reclizer.csgobox.forge_1_20_1.sounds.ModSounds;
 import com.reclizer.csgobox.forge_1_20_1.utils.ButtonPalette;
 import com.reclizer.csgobox.utils.ColorTools;
+import com.reclizer.csgobox.box.text.TextBlocksRegistry;
+import com.reclizer.csgobox.box.text.TextLine;
+import com.reclizer.csgobox.box.text.TextStyle;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.forge_1_20_1.utils.AnimRenderOps;
 import com.reclizer.csgobox.forge_1_20_1.utils.InspectAudio;
@@ -72,6 +75,19 @@ public class CsLookItemScreen extends Screen {
      *  above the bottom divider. */
     private List<FormattedCharSequence> loreRows;
     private static final int MAX_LORE_ROWS = 6;
+    /** One rendered line of the lower text block: content plus draw style. */
+    private record TextRow(FormattedCharSequence seq, int argb, float scale) {
+    }
+    /** Compiled lower text block: examine-text lines resolved from
+     *  {@code config/csbox/text/} (blue mechanic / orange value / white
+     *  flavour, CS2-style) with the item's own lore appended as white
+     *  lines. Null until first built; cleared on browse switches. */
+    private List<TextRow> textRows;
+    /** Total drawn height of {@link #textRows} in px (scroll extent). */
+    private int textRowsHeight;
+    /** Smoothed scroll offset for the lower text block (target follows wheel). */
+    private float textScroll;
+    private float textScrollTgt;
     /** Source box id for grid-inspect entries (null elsewhere); feeds the
      *  more panel's drop-chance line. */
     private final ResourceLocation boxId;
@@ -354,7 +370,7 @@ public class CsLookItemScreen extends Screen {
         boolean hoverButton = ButtonPalette.isInside(mouseX, mouseY, btnX, btnY, btnW, btnH);
         ButtonPalette.drawButton(guiGraphics, ButtonPalette.DANGER, btnX, btnY, btnW, btnH, hoverButton);
 
-        renderLore(guiGraphics);
+        renderTextBlock(guiGraphics);
         renderInfoPanel(guiGraphics);
         renderEnchantPanel(guiGraphics);
         renderToolbar(guiGraphics, mouseX, mouseY);
@@ -516,6 +532,9 @@ public class CsLookItemScreen extends Screen {
         this.openItem = this.browseItems.get(newIndex);
         this.grade = this.browseGrades.get(newIndex);
         this.loreRows = null;
+        this.textRows = null;
+        this.textScroll = 0;
+        this.textScrollTgt = 0;
         this.enchantRows = null;
         this.oddsText = null;
         this.showInfoPanel = false;
@@ -627,23 +646,140 @@ public class CsLookItemScreen extends Screen {
      *  card covers it the same way it covers the model). Rows keep their
      *  tooltip styling — drawn via the styled drawString like the enchant
      *  card, no flattening. */
-    private void renderLore(GuiGraphics guiGraphics) {
-        if (openItem.isEmpty()) return;
-        if (this.loreRows == null) {
-            this.loreRows = collectLoreRows();
+    /** Builds the lower text block: examine-text lines resolved from the
+     *  text config namespace first, the item's own lore appended as white
+     *  lines (CS2 stacks the flavour text last). Long lines word-wrap at
+     *  the region width via the vanilla splitter. */
+    private void collectTextRows() {
+        List<TextRow> rows = new ArrayList<>();
+        String itemId = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(openItem.getItem()).toString();
+        java.util.Set<String> tags = new java.util.HashSet<>();
+        openItem.getItem().builtInRegistryHolder().tags()
+                .forEach(tk -> tags.add(tk.location().toString()));
+        String boxKey = this.boxId == null ? null : this.boxId.toString();
+        for (TextLine line : TextBlocksRegistry.resolve(itemId, tags, boxKey, this.grade)) {
+            net.minecraft.network.chat.TextColor color =
+                    net.minecraft.network.chat.TextColor.fromRgb(line.style().argb());
+            net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY
+                    .withColor(color)
+                    .withBold(line.style().bold())
+                    .withItalic(line.style().italic());
+            net.minecraft.network.chat.MutableComponent comp =
+                    Component.literal(line.text()).withStyle(style);
+            for (FormattedCharSequence part : this.font.split(comp, (int) (textRegionWidth() / line.style().scale()))) {
+                rows.add(new TextRow(part, line.style().argb(), line.style().scale()));
+            }
         }
-        if (this.loreRows.isEmpty()) return;
+        // lore: appended unwrapped, as the old centred block drew them
+        for (FormattedCharSequence seq : collectLoreRows()) {
+            rows.add(new TextRow(seq, 0xFFE8E8E8, 0.8F));
+        }
+        int total = 0;
+        for (TextRow row : rows) {
+            total += rowHeight(row);
+        }
+        this.textRows = rows;
+        this.textRowsHeight = total;
+    }
+
+    private static int rowHeight(TextRow row) {
+        return Math.max(9, Math.round(12 * row.scale()));
+    }
+
+    private void ensureTextRows() {
+        if (this.textRows == null) {
+            collectTextRows();
+        }
+    }
+
+    /** True once the text block has rows (drives the model-square clamp). */
+    private boolean hasTextBlock() {
+        ensureTextRows();
+        return !this.textRows.isEmpty();
+    }
+
+    private int textRegionWidth() {
+        return this.width * 50 / 100;
+    }
+
+    /** Top of the free band the text block may use: right below the model
+     *  square (which {@link #showcaseSquareSize} clamps while rows exist). */
+    private int textRegionTop() {
+        return showcasePixelY() + showcaseSquareSize() + 8;
+    }
+
+    private int textDividerY() {
+        return LookLayout.dividerY(this.height);
+    }
+
+    private int textMaxScroll() {
+        ensureTextRows();
+        return Math.max(0, this.textRowsHeight - (textDividerY() - 8 - textRegionTop()));
+    }
+
+    private boolean inTextRegion(double mouseX, double mouseY) {
+        int x0 = this.width * 25 / 100;
+        int top = textRegionTop();
+        return mouseX >= x0 && mouseX < x0 + textRegionWidth()
+                && mouseY >= top && mouseY < textDividerY() - 8;
+    }
+
+    /** Cap for the model square while the text block is showing: its bottom
+     *  must leave the 74%H line free (fixed-top squares clamp directly;
+     *  band-centred squares grow half their size past centre). */
+    private int textMaxSquareSize() {
+        if (this.personMode) {
+            return Math.max(64, this.height * 44 / 100);
+        }
+        return Math.max(64, this.height * 60 / 100);
+    }
+
+    /** Applies the text-block clamp to a computed model square. */
+    private int clampTextSquare(int size) {
+        return hasTextBlock() ? Math.min(size, textMaxSquareSize()) : size;
+    }
+
+    /** CS2 examine text block: left-aligned under the model — resolved
+     *  examine-text lines first (blue mechanic / orange value / white
+     *  flavour), the item's own lore appended as white lines. Scrolls when
+     *  the rows exceed the band between the model and the divider; drawn
+     *  before the panels so an open wear/enchant card covers it. */
+    private void renderTextBlock(GuiGraphics recv) {
+        if (openItem.isEmpty()) return;
+        ensureTextRows();
+        if (this.textRows.isEmpty()) return;
         int alpha = (int) (0xFF * LookLayout.enterEase(this.screenTicks)) & 0xFF;
-        float scale = 0.8F;
-        int rowH = 12;
-        int dividerY = LookLayout.dividerY(this.height);
-        int y = dividerY - 8 - this.loreRows.size() * rowH;
-        for (FormattedCharSequence row : this.loreRows) {
-            float rowW = this.font.width(row) * scale;
-            RenderFontTool.drawString(guiGraphics, this.font, row,
-                    (this.width - rowW) / 2.0F, y, 0, 0, scale,
-                    (alpha << 24) | 0xB0B0B0);
-            y += rowH;
+        int x0 = this.width * 25 / 100;
+        int regionTop = textRegionTop();
+        int regionBottom = textDividerY() - 8;
+        int regionH = Math.max(12, regionBottom - regionTop);
+        int maxScroll = Math.max(0, this.textRowsHeight - regionH);
+        if (this.textScrollTgt > maxScroll) {
+            this.textScrollTgt = maxScroll;
+        }
+        this.textScroll += (this.textScrollTgt - this.textScroll) * 0.35F;
+        if (Math.abs(this.textScrollTgt - this.textScroll) < 0.5F) {
+            this.textScroll = this.textScrollTgt;
+        }
+        AnimRenderOps.scissor(recv, x0, regionTop, textRegionWidth(), regionH);
+        int y = regionTop + 4 - Math.round(this.textScroll);
+        for (TextRow row : this.textRows) {
+            int rh = rowHeight(row);
+            if (y + rh > regionTop && y < regionBottom) {
+                RenderFontTool.drawString(recv, this.font, row.seq(), x0, y, 0, 0,
+                        row.scale(), (alpha << 24) | (row.argb() & 0xFFFFFF));
+            }
+            y += rh;
+        }
+        AnimRenderOps.scissorDisable(recv);
+        // CS2-style hairline scrollbar when the rows overflow the band
+        if (maxScroll > 0) {
+            int trackH = regionH - 2;
+            int thumbH = Math.max(12, (int) (trackH * (float) regionH / this.textRowsHeight));
+            int thumbY = regionTop + 1 + (int) ((trackH - thumbH) * (this.textScroll / maxScroll));
+            int barX = x0 + textRegionWidth() - 3;
+            AnimRenderOps.fill(recv, barX, regionTop + 1, barX + 2, regionTop + 1 + trackH, 0x40FFFFFF);
+            AnimRenderOps.fill(recv, barX, thumbY, barX + 2, thumbY + thumbH, 0x90FFFFFF);
         }
     }
 
@@ -820,9 +956,9 @@ public class CsLookItemScreen extends Screen {
         if (this.personMode) {
             // The entity fit chain adds SBW_FIT_BOOST (1.3): the drawn body
             // lands ~1.07x the square, so a 56%H square means a ~60%H figure.
-            return Math.min(this.height * 56 / 100, this.width * 40 / 100);
+            return clampTextSquare(Math.min(this.height * 56 / 100, this.width * 40 / 100));
         }
-        return previewTextureSize();
+        return clampTextSquare(previewTextureSize());
     }
 
     private int showcasePixelX() {
@@ -873,6 +1009,13 @@ public class CsLookItemScreen extends Screen {
             return true;
         }
         // Item tab wheel zoom (CS2 examine scope); the drag state smooths it.
+        // CS2 examine text block: wheel scrolls the description region when
+        // the cursor is over it and it overflows; the model keeps zoom.
+        if (scrollY != 0 && textMaxScroll() > 0 && inTextRegion(mouseX, mouseY)) {
+            this.textScrollTgt = Math.max(0F, Math.min((float) textMaxScroll(),
+                    this.textScrollTgt - (float) (scrollY * 24)));
+            return true;
+        }
         if (scrollY != 0 && !this.personMode) {
             this.itemDrag.zoomBy(scrollY > 0 ? 1.1F : 1F / 1.1F);
             return true;

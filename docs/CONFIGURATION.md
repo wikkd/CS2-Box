@@ -350,6 +350,55 @@
 
 `pity` 与自定义档位组合示例：`"pity": { "grade": "premium", "every": 20, "first_open": true }`——`grade` 引用 `grades` 中的 id，`first_open` 让该玩家的首次开箱同样保底。
 
+### 3.8 检视描述文字（`config/csbox/text/*.json`，v2.2 新增）
+
+检视/浏览页模型下方的左对齐描述文字块（CS2 检视页描述段落形态）。该文件夹为可选命名空间：
+缺失 = 不显示任何自定义行（物品自带 lore 仍按白行显示）。`_` 开头的文件跳过。
+
+```json
+{
+  "priority": 0,
+  "styles": {
+    "blue":   { "color": "#8CA3B8" },
+    "orange": { "color": "#DB8845", "bold": true }
+  },
+  "blocks": [
+    {
+      "when": { "items": ["tacz:modern_kinetic_gun"], "boxes": ["hands_terminal"], "grades": [4] },
+      "base": "blue",
+      "lines": [
+        "该物品具有 StatTrak™ 技术，在其所有者装备时能跟踪若干统计数据。",
+        { "style": "orange", "text": "StatTrak™ 已认证杀敌数：474" },
+        { "text": "非常好用，但价格昂贵，德国制造的 MP7 微型冲锋枪非常适合高强度的近距离作战。" }
+      ]
+    }
+  ]
+}
+```
+
+字段说明：
+
+- `priority`（可选，默认 0）：级联顺序，同分按文件名字典序；**样式类与命中块都按「低优先级在前、
+  高优先级在后」处理**——后者覆盖同名样式类，命中行按序拼接在后。
+- `styles`（可选）：样式类定义。属性 = `color`（`"#RRGGBB"` 或 `"#AARRGGBB"`，**类必填**）、
+  `bold` / `italic`（布尔）、`scale`（行内字号倍率，0.5–2.0，检视页基准 0.8）。
+  内置 `white` / `blue` / `orange` 三类可直接引用且可覆写。
+- `blocks[].when`（可选）：结构化匹配器，三维全部可选（缺省 = 任意）。
+  `items` 支持注册 id（`"tacz:modern_kinetic_gun"`）与原版标签（`"#c:ingots"`）；
+  `boxes` 为箱 id（与文件名同名，如 `"hands_terminal"`）；`grades` 为档位序号（0 起，与箱配置一致）。
+  **不写 `boxes` 的块在无来源箱上下文的右键检视同样命中。**
+- `blocks[].base`（可选）：本块各行的缺省样式类名。
+- `blocks[].lines[]`：行列表。裸字符串 = 白行；对象形态 `{ "text": ..., "style": "类名",
+  "color"/"bold"/"italic"/"scale": 内联覆写 }`（内联属性压在类之上）。
+
+行为与限制：
+
+- 命中的块按级联顺序**拼接**显示，物品原版 lore 行作为白色风味行并入块尾；
+- 行超宽按样式字号自动折行；总行数超出文字带高度时滚轮滚动（右缘显示滚动条）；
+- 上限护栏：单文件 ≤200 块、单块 ≤64 行、单行 ≤512 字符（超限截断或整文件拒绝，见日志）；
+- 未知字段警告忽略；形状错误**整文件拒绝**并记入 `/csbox info error`；
+- 服务端权威：文字块随配置同步下发（专用服客户端无需配置文件夹），`/csbox reload` 与热重载即时生效。
+
 ## 4. 配置重载行为
 
 **TOML 配置(`config/csgobox.toml`)重载**:
@@ -361,7 +410,10 @@
 
 - `/csbox reload` 立即重新加载
 - `enableHotReload`（默认开启）开启时，`config/csbox/*.json` 文件变化会自动热重载（300ms 防抖）
-- **价格表随箱重载**：`/csbox reload` 与热重载会同时重读 `config/csbox/_prices.json`。
+
+**检视文字(`config/csbox/text/*.json`)重载**:
+
+- 与箱子 JSON 同步：`/csbox reload` 与热重载都会重扫 `text/` 文件夹并广播到所有在线客户端- **价格表随箱重载**：`/csbox reload` 与热重载会同时重读 `config/csbox/_prices.json`。
   加载缓存按「箱子文件内容 + 价格表内容」双重 hash 判定，价格表一改，所有箱子定义
   即时按新价重算（箱子文件本身未改也会失效重载）。
 - 现有 JSON 文件**不会被覆盖**(只读)
