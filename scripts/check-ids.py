@@ -244,6 +244,12 @@ def check_top_level(data, errors):
     if "permission" in data and not isinstance(data["permission"], str):
         errors.append("permission: 应为字符串")
 
+    # v2.1.1 生效范围：不写或为 null = 全部存档 / 服务器生效
+    if data.get("scope") is not None:
+        err = _scope_error(data["scope"])
+        if err:
+            errors.append(f"scope: {err}")
+
 
 def check_item(item, where, errors, infos, ns_counts, registry):
     """单个物品条目：来源互斥 + weight/count/enchant 粗查。"""
@@ -436,9 +442,9 @@ def analyze_file(path, registry):
             "infos": infos, "id_counts": ns_counts}
 
 
-def _is_valid_price_value(value):
-    """_prices.json 值：非负整数（固定价）或两元素 [min, max] 范围（闭区间随机价）。
-    与运行时 PriceTable.parse 同口径：bool 不算整数；范围要求两元素、均非负、min<=max。"""
+def _is_simple_price(value):
+    """单价：非负整数（固定价）或两元素 [min, max] 范围（闭区间随机价）。
+    与运行时 PriceTable.parsePrice 同口径：bool 不算整数；范围要求两元素、均非负、min<=max。"""
     if isinstance(value, bool):
         return False
     if isinstance(value, int):
@@ -451,6 +457,80 @@ def _is_valid_price_value(value):
                 and isinstance(hi, int) and hi >= 0
                 and lo <= hi)
     return False
+
+
+def _scope_error(scope):
+    """scope 的校验错误（None = 合法）。与运行时 ScopeRule.parse 同口径：
+    only / except 二选一，1..64 个非空字符串标识（去空白后），每个最长 128。"""
+    if not isinstance(scope, dict):
+        return '应为对象 {"only": [...]} 或 {"except": [...]}'
+    for field in scope:
+        if field not in ("only", "except"):
+            return f"未知字段 {field!r}（只认 only / except）"
+    if ("only" in scope) == ("except" in scope):
+        return "only 与 except 必须且只能写一个"
+    name = "only" if "only" in scope else "except"
+    keys = scope[name]
+    if not isinstance(keys, list):
+        return f"{name}: 应为字符串数组"
+    if not keys:
+        return f"{name}: 不能为空（不限制请删掉 scope 字段）"
+    if len(keys) > 64:
+        return f"{name}: 最多 64 个标识，得到 {len(keys)}"
+    for i, key in enumerate(keys):
+        if not isinstance(key, str):
+            return f"{name}[{i}]: 应为字符串"
+        key = key.strip()
+        if not key:
+            return f"{name}[{i}]: 为空"
+        if len(key) > 128:
+            return f"{name}[{i}]: 超过 128 字符"
+    return None
+
+
+def _price_value_error(value):
+    """_prices.json 取值的校验错误（None = 合法）。与运行时
+    PriceTable.parseValue 同口径：
+    - 单价：非负整数或 [min, max]；
+    - v2.1.1 多档价：{"price": ..., "scope": {...}} 对象，或含至少一个这种对象的
+      列表（其余元素是单价；至多一档不带 scope，作为默认价）。"""
+    if _is_simple_price(value):
+        return None
+    if not (isinstance(value, dict)
+            or (isinstance(value, list)
+                and any(isinstance(x, dict) for x in value))):
+        return "应为非负整数或 [min, max] 范围"
+    tiers = value if isinstance(value, list) else [value]
+    if not tiers:
+        return "多档价列表不能为空"
+    defaults = 0
+    for i, tier in enumerate(tiers):
+        scoped = False
+        if isinstance(tier, dict):
+            unknown = [f for f in tier if f not in ("price", "scope")]
+            if unknown:
+                return f"第 {i + 1} 档有未知字段 {unknown[0]!r}（只认 price / scope）"
+            if "price" not in tier:
+                return f"第 {i + 1} 档缺少 price"
+            scoped = tier.get("scope") is not None
+            if scoped:
+                err = _scope_error(tier["scope"])
+                if err:
+                    return f"第 {i + 1} 档的 scope {err}"
+            ok = _is_simple_price(tier["price"])
+        else:
+            ok = _is_simple_price(tier)
+        if not ok:
+            return f"第 {i + 1} 档的价格应为非负整数或 [min, max] 范围"
+        if not scoped:
+            defaults += 1
+    if defaults > 1:
+        return "最多一档不带 scope（作为默认价）"
+    return None
+
+
+def _is_valid_price_value(value):
+    return _price_value_error(value) is None
 
 
 def analyze_price_table(path):
@@ -483,8 +563,9 @@ def analyze_price_table(path):
             continue
         ns = key.partition(":")[0]
         ns_counts[ns] = ns_counts.get(ns, 0) + 1
-        if not _is_valid_price_value(value):
-            errors.append(f"{path}: {key} 的价格应为非负整数或 [min, max] 范围，得到 {value!r}")
+        err = _price_value_error(value)
+        if err:
+            errors.append(f"{path}: {key} 的价格无效（{err}），得到 {value!r}")
 
     prefixed = [f"{path}: {e}" if not e.startswith(path) else e for e in errors]
     return {"path": path, "valid": not prefixed, "errors": prefixed,

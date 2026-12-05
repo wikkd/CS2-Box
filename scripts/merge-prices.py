@@ -12,7 +12,9 @@ superb-warfare-pack 的既有部署惯例一致：
 - 幂等：重复执行不改变结果；
 - 既有键优先：目标里已有的 id 定价不被来源覆盖（多包部署先到先得）；
 - 键语法按 check-ids.py 的 PRICE_KEY_RE 校验（ns:path，可选 #variant），
-  值必须是非负整数或 [min, max] 闭区间（与 PriceTable/PriceRange schema 一致）；
+  值必须是非负整数或 [min, max] 闭区间（与 PriceTable/PriceRange schema 一致），
+  v2.1.1 起也接受多档价：{"price": ..., "scope": {...}} 对象，或含至少一个这种
+  对象的列表（至多一档不带 scope，作为默认价）；
   来源中的非法条目报错退出，不写入；
 - 合并后按键排序输出（2 空格缩进 + 尾换行）。
 
@@ -25,20 +27,65 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
-PRICE_KEY_RE = re.compile(r"^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$")
+PRICE_KEY_RE = re.compile(r"^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?")
+
+
+def _non_negative_int(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _is_simple_price(value):
+    """固定非负整数或 [min, max] 闭区间（PriceRange，v2.0.1 schema）。"""
+    if _non_negative_int(value):
+        return True
+    return (isinstance(value, list) and len(value) == 2
+            and _non_negative_int(value[0]) and _non_negative_int(value[1])
+            and value[0] <= value[1])
+
+
+def _scope_ok(scope):
+    """与运行时 ScopeRule.parse 同口径：only / except 二选一，1..64 个非空
+    字符串标识（去空白后），每个最长 128。"""
+    if not isinstance(scope, dict) or any(f not in ("only", "except") for f in scope):
+        return False
+    if ("only" in scope) == ("except" in scope):
+        return False
+    keys = scope["only" if "only" in scope else "except"]
+    if not isinstance(keys, list) or not 1 <= len(keys) <= 64:
+        return False
+    return all(isinstance(k, str) and k.strip() and len(k.strip()) <= 128 for k in keys)
+
+
+def price_value_error(value):
+    """价格表取值的校验错误；None = 合法。与运行时 PriceTable.parseValue 同口径。"""
+    if _is_simple_price(value):
+        return None
+    if not (isinstance(value, dict) or (isinstance(value, list)
+                                        and any(isinstance(x, dict) for x in value))):
+        return "is not a non-negative int or [min, max] range"
+    tiers = value if isinstance(value, list) else [value]
+    defaults = 0
+    for i, tier in enumerate(tiers):
+        scoped = False
+        if isinstance(tier, dict):
+            if any(f not in ("price", "scope") for f in tier) or "price" not in tier:
+                return f'tier {i + 1}: expected a {{"price", "scope"}} object'
+            scoped = tier.get("scope") is not None
+            if scoped and not _scope_ok(tier["scope"]):
+                return f"tier {i + 1}: bad scope"
+            if not _is_simple_price(tier["price"]):
+                return f"tier {i + 1}: price must be a non-negative int or [min, max] range"
+        elif not _is_simple_price(tier):
+            return f"tier {i + 1}: price must be a non-negative int or [min, max] range"
+        if not scoped:
+            defaults += 1
+    if defaults > 1:
+        return "at most one tier may go without a scope (the default)"
+    return None
 
 
 def is_valid_price_value(value):
-    """固定非负整数或 [min, max] 闭区间（PriceRange，v2.0.1 schema）。"""
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, int):
-        return value >= 0
-    if isinstance(value, list) and len(value) == 2 and all(
-            isinstance(v, int) and not isinstance(v, bool) and v >= 0
-            for v in value):
-        return value[0] <= value[1]
-    return False
+    return price_value_error(value) is None
 
 
 def load_table(path):
@@ -57,9 +104,9 @@ def load_table(path):
         if not PRICE_KEY_RE.match(key):
             print(f"ERROR: {path}: bad key {key!r}", file=sys.stderr)
             sys.exit(1)
-        if not is_valid_price_value(value):
-            print(f"ERROR: {path}: {key!r} = {value!r} is not a non-negative int "
-                  f"or [min, max] range", file=sys.stderr)
+        err = price_value_error(value)
+        if err:
+            print(f"ERROR: {path}: {key!r} = {value!r} {err}", file=sys.stderr)
             sys.exit(1)
     return data
 
