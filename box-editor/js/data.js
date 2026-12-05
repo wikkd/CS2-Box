@@ -746,6 +746,24 @@ window.CSBDATA = {
       }
     },
     {
+      "key": "fabric-26.1.2",
+      "label": {
+        "en": "26.1.2 (Fabric)",
+        "zh": "26.1.2 (Fabric)"
+      },
+      "short": {
+        "en": "26.1.2 (Fabric)",
+        "zh": "26.1.2 (Fabric)"
+      },
+      "taczVariants": false,
+      "components": true,
+      "itemModel": true,
+      "note": {
+        "en": "Data Components; no id#variant price keys.",
+        "zh": "Data Components；价格表不使用 id#变体 子键。"
+      }
+    },
+    {
       "key": "forge-1.18.2",
       "label": {
         "en": "Forge 1.18.2",

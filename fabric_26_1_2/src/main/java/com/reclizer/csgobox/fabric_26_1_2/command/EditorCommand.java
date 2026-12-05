@@ -43,7 +43,7 @@ public final class EditorCommand {
         // URL — over the cap the registry lists alone are dropped first. The
         // fragment is never sent to any server, so configs stay client-side.
         String packed = EditorPack.buildUrl(
-                FabricLoader.getInstance().getConfigDir().resolve("csbox"), EDITOR_URL, "26.1.2",
+                FabricLoader.getInstance().getConfigDir().resolve("csbox"), EDITOR_URL, "fabric-26.1.2",
                 BuiltInRegistries.ITEM.keySet().stream().map(Identifier::toString).toList(),
                 BuiltInRegistries.ENTITY_TYPE.keySet().stream().map(Identifier::toString).toList());
         final boolean embedded = packed != null;
