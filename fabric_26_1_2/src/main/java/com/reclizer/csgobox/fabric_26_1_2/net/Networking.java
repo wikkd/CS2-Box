@@ -7,6 +7,7 @@ import com.reclizer.csgobox.fabric_26_1_2.packet.PacketCsgoProgress;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketRequestBoxItems;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxItems;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncTextBlocks;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalBuy;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalBuyResult;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalClose;
@@ -47,6 +48,7 @@ public final class Networking {
         PayloadTypeRegistry.clientboundPlay().register(PacketTerminalBuyResult.TYPE, PacketTerminalBuyResult.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketTerminalState.TYPE, PacketTerminalState.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketSyncBoxDefinitions.TYPE, PacketSyncBoxDefinitions.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PacketSyncTextBlocks.TYPE, PacketSyncTextBlocks.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketSyncConfigFiles.TYPE, PacketSyncConfigFiles.STREAM_CODEC);
 
         // ---- server-side receivers ----

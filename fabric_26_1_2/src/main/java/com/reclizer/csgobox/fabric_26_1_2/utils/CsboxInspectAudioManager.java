@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Client-side JSON declaration pass of the inspect-audio API (2026-11-22
  * 检视音频接口 v1). The zero-code channel between the code SPI
  * ({@code com.reclizer.csgobox.api.audio.CsboxInspectAudioAPI}) and the
- * built-in RecordItem path inside {@link DiscInspect}: third-party jars and
+ * built-in RecordItem path inside {@link InspectAudio}: third-party jars and
  * resource packs ship {@code assets/&lt;modid&gt;/csgobox_inspect_audio/*.json}
  * declaring item→sound, scanned from the client resource manager across
  * every namespace.

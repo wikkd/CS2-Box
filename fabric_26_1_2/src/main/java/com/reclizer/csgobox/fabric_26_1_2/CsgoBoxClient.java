@@ -10,6 +10,7 @@ import com.reclizer.csgobox.fabric_26_1_2.packet.PacketBoxBulkResult;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketBoxOpenResult;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxItems;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncTextBlocks;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalBuyResult;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalState;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncConfigFiles;
@@ -82,6 +83,8 @@ public final class CsgoBoxClient implements ClientModInitializer {
                 (payload, ctx) -> PacketTerminalState.handle(payload, new FabricPayloadContext(ctx)));
         ClientPlayNetworking.registerGlobalReceiver(PacketSyncBoxDefinitions.TYPE,
                 (payload, ctx) -> PacketSyncBoxDefinitions.handle(payload, new FabricPayloadContext(ctx)));
+        ClientPlayNetworking.registerGlobalReceiver(PacketSyncTextBlocks.TYPE,
+                (payload, ctx) -> PacketSyncTextBlocks.handle(payload, new FabricPayloadContext(ctx)));
         ClientPlayNetworking.registerGlobalReceiver(PacketSyncConfigFiles.TYPE,
                 (payload, ctx) -> PacketSyncConfigFiles.handle(payload, new FabricPayloadContext(ctx)));
     }

@@ -3,10 +3,13 @@ package com.reclizer.csgobox.fabric_26_1_2.gui;
 import com.reclizer.csgobox.fabric_26_1_2.sounds.ModSounds;
 import com.reclizer.csgobox.fabric_26_1_2.utils.ButtonPalette;
 import com.reclizer.csgobox.utils.ColorTools;
+import com.reclizer.csgobox.box.text.TextBlocksRegistry;
+import com.reclizer.csgobox.box.text.TextLine;
+import com.reclizer.csgobox.box.text.TextStyle;
 import com.reclizer.csgobox.utils.Easing;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.fabric_26_1_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.fabric_26_1_2.utils.DiscInspect;
+import com.reclizer.csgobox.fabric_26_1_2.utils.InspectAudio;
 import com.reclizer.csgobox.fabric_26_1_2.utils.RenderFontTool;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
@@ -70,6 +73,22 @@ public class CsLookItemScreen extends Screen {
      *  above the bottom divider. */
     private List<FormattedCharSequence> loreRows;
     private static final int MAX_LORE_ROWS = 6;
+    /** One rendered line of the lower text block: content plus draw style. */
+    private record TextRow(FormattedCharSequence seq, int argb, float scale) {
+    }
+    /** Compiled lower text block: examine-text lines resolved from
+     *  {@code config/csbox/text/} (blue mechanic / orange value / white
+     *  flavour, CS2-style) with the item's own lore appended as white
+     *  lines. Null until first built; cleared on browse switches. */
+    private List<TextRow> textRows;
+    /** Total drawn height of {@link #textRows} in px (scroll extent). */
+    private int textRowsHeight;
+    /** Smoothed scroll offset for the lower text block (target follows wheel). */
+    private float textScroll;
+    private float textScrollTgt;
+    /** How far past either scroll end the wheel may drag the target before
+     *  the rubber-band spring in {@link #renderTextBlock} pulls it back. */
+    private static final float TEXT_OVERSCROLL = 26F;
     /** Source box id for grid-inspect entries (null elsewhere); feeds the
      *  more panel's drop-chance line. */
     private final Identifier boxId;
@@ -188,7 +207,6 @@ public class CsLookItemScreen extends Screen {
      *  drops) walk in place while on; toggled by the inspect toolbar button
      *  (index 0, the single inspect entry), armed only when the current item
      *  renders as a living entity. */
-    private boolean mobAnimMode = false;
 
     /** CS2 agent-style inspect: show the viewer's own character (skin +
      *  worn armor + offhand) holding the inspected item. Armed by the
@@ -420,7 +438,7 @@ public class CsLookItemScreen extends Screen {
                     this.itemDrag.rotation(), scale);
         }
 
-        renderLore(guiGraphics);
+        renderTextBlock(guiGraphics);
 
         int btnX = backButtonX();
         int btnY = backButtonY();
@@ -457,9 +475,7 @@ public class CsLookItemScreen extends Screen {
                 this.hoveredButton = i;
             }
             // Inspect (index 0) owns the default mode and keeps the white
-            // square unless person mode takes it; its green edge lights only
-            // while the mob-animation inspect mode is active.
-            boolean specialInspect = this.mobAnimMode || DiscInspect.isPlaying();
+            // square unless person mode takes it.
             boolean active = (i == 0 && !this.personMode) || (i == 1 && this.personMode)
                     || (i == 2 && shipment && this.showInfoPanel)
                     || (i == icons.length - 1 && this.showEnchantPanel);
@@ -469,10 +485,6 @@ public class CsLookItemScreen extends Screen {
             }
             if (active) {
                 AnimRenderOps.fill(guiGraphics, x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
-                if (i == 0 && specialInspect) {
-                    AnimRenderOps.fill(guiGraphics, x + 2, by + size - 2, x + size - 2, by + size,
-                            (alpha << 24) | 0x54FF54);
-                }
             }
             int iconSize = Math.max(12, Math.min(64, size * 3 / 4));
             int maxEdge = Math.max(contents[i][0], contents[i][1]);
@@ -706,12 +718,16 @@ public class CsLookItemScreen extends Screen {
         this.openItem = this.browseItems.get(newIndex);
         this.grade = this.browseGrades.get(newIndex);
         this.loreRows = null;
+        this.textRows = null;
+        this.textScroll = 0;
+        this.textScrollTgt = 0;
         this.enchantRows = null;
         this.oddsText = null;
         this.showInfoPanel = false;
         this.showEnchantPanel = false;
         this.personMode = false;
-        DiscInspect.stop();
+        InspectAudio.stop();
+        InspectAudio.play(this.openItem);
         if (this.player != null) {
             this.player.playSound(ModSounds.CS_DITA.get(), 0.4F, 1.7F);
         }
@@ -734,7 +750,9 @@ public class CsLookItemScreen extends Screen {
         int alpha = (int) (0xFF * enterE()) & 0xFF;
         int left = this.width * 25 / 100;
         int right = this.width * 75 / 100;
-        int y = this.height * 14 / 100;
+        // keep the grade strip clear of the subtitle on short windows
+        int y = Math.max(this.height * 14 / 100,
+                (int) (this.height * 10.5F / 100F + this.font.lineHeight * 0.8F) + 4);
         // CS2 inspect rarity underline: one strip in the item's own
         // grade colour (neutral grey when there is no grade).
         int color = this.grade >= 1 ? gradeColor(this.grade) & 0xFFFFFF : 0xD3D3D3;
@@ -797,23 +815,154 @@ public class CsLookItemScreen extends Screen {
      *  card covers it the same way it covers the model). Rows keep their
      *  tooltip styling — drawn via the styled drawString like the enchant
      *  card, no flattening. */
-    private void renderLore(GuiGraphicsExtractor guiGraphics) {
-        if (openItem.isEmpty()) return;
-        if (this.loreRows == null) {
-            this.loreRows = collectLoreRows();
+    /** Builds the lower text block: examine-text lines resolved from the
+     *  text config namespace first, the item's own lore appended as white
+     *  lines (CS2 stacks the flavour text last). Long lines word-wrap at
+     *  the region width via the vanilla splitter. */
+    private void collectTextRows() {
+        List<TextRow> rows = new ArrayList<>();
+        String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(openItem.getItem()).toString();
+        java.util.Set<String> tags = new java.util.HashSet<>();
+        openItem.getItem().builtInRegistryHolder().tags()
+                .forEach(tk -> tags.add(tk.location().toString()));
+        String boxKey = this.boxId == null ? null : this.boxId.toString();
+        for (TextLine line : TextBlocksRegistry.resolve(itemId, tags, boxKey, this.grade)) {
+            net.minecraft.network.chat.TextColor color =
+                    net.minecraft.network.chat.TextColor.fromRgb(line.style().argb());
+            net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY
+                    .withColor(color)
+                    .withBold(line.style().bold())
+                    .withItalic(line.style().italic());
+            net.minecraft.network.chat.MutableComponent comp =
+                    Component.literal(line.text()).withStyle(style);
+            for (FormattedCharSequence part : this.font.split(comp, (int) (textRegionWidth() / line.style().scale()))) {
+                rows.add(new TextRow(part, line.style().argb(), line.style().scale()));
+            }
         }
-        if (this.loreRows.isEmpty()) return;
+        // lore: appended unwrapped, as the old centred block drew them
+        for (FormattedCharSequence seq : collectLoreRows()) {
+            rows.add(new TextRow(seq, 0xFFE8E8E8, 0.8F));
+        }
+        int total = 0;
+        for (TextRow row : rows) {
+            total += rowHeight(row);
+        }
+        this.textRows = rows;
+        this.textRowsHeight = total;
+    }
+
+    private static int rowHeight(TextRow row) {
+        return Math.max(9, Math.round(12 * row.scale()));
+    }
+
+    private void ensureTextRows() {
+        if (this.textRows == null) {
+            collectTextRows();
+        }
+    }
+
+    /** True once the text block has rows (drives the model-square clamp). */
+    private boolean hasTextBlock() {
+        ensureTextRows();
+        return !this.textRows.isEmpty();
+    }
+
+    private int textRegionWidth() {
+        return this.width * 50 / 100;
+    }
+
+    /** Top of the free band the text block may use: right below the model
+     *  square (which {@link #showcaseSquareSize} clamps while rows exist). */
+    private int textRegionTop() {
+        return showcasePixelY() + showcaseSquareSize() + 8;
+    }
+
+    private int textDividerY() {
+        return this.height - 18 - toolbarButtonSize();
+    }
+
+    private int textMaxScroll() {
+        ensureTextRows();
+        return Math.max(0, this.textRowsHeight - (textDividerY() - 8 - textRegionTop()));
+    }
+
+    private boolean inTextRegion(double mouseX, double mouseY) {
+        int x0 = this.width * 25 / 100;
+        int top = textRegionTop();
+        return mouseX >= x0 && mouseX < x0 + textRegionWidth()
+                && mouseY >= top && mouseY < textDividerY() - 8;
+    }
+
+    /** Cap for the model square while the text block is showing: its bottom
+     *  must leave the 74%H line free (fixed-top squares clamp directly;
+     *  band-centred squares grow half their size past centre). */
+    private int textMaxSquareSize() {
+        // Absolute-pixel geometry (works at any logical height): the square's
+        // bottom must leave a 24px text band above the divider. Percentage
+        // caps lose to previewTextureSize's 144px floor in low-res windows,
+        // where the square otherwise eats the whole band.
+        int limit = textDividerY() - 32;
+        if (this.personMode) {
+            return Math.max(64, 2 * (limit - Math.round(this.height * 52F / 100F)));
+        }
+        return Math.max(64, 2 * limit - Math.round(this.height * 110F / 100F));
+    }
+
+    /** Applies the text-block clamp to a computed model square. */
+    private int clampTextSquare(int size) {
+        return hasTextBlock() ? Math.min(size, textMaxSquareSize()) : size;
+    }
+
+    /** CS2 examine text block: left-aligned under the model — resolved
+     *  examine-text lines first (blue mechanic / orange value / white
+     *  flavour), the item's own lore appended as white lines. Scrolls when
+     *  the rows exceed the band between the model and the divider; drawn
+     *  before the panels so an open wear/enchant card covers it. */
+    private void renderTextBlock(GuiGraphicsExtractor recv) {
+        if (openItem.isEmpty()) return;
+        ensureTextRows();
+        if (this.textRows.isEmpty()) return;
         int alpha = (int) (0xFF * enterE()) & 0xFF;
-        float scale = 0.8F;
-        int rowH = 12;
-        int dividerY = this.height - 18 - toolbarButtonSize();
-        int y = dividerY - 8 - this.loreRows.size() * rowH;
-        for (FormattedCharSequence row : this.loreRows) {
-            float rowW = this.font.width(row) * scale;
-            RenderFontTool.drawString(guiGraphics, this.font, row,
-                    (this.width - rowW) / 2.0F, y, 0, 0, scale,
-                    (alpha << 24) | 0xB0B0B0);
-            y += rowH;
+        int x0 = this.width * 25 / 100;
+        int regionTop = textRegionTop();
+        int regionBottom = textDividerY() - 8;
+        int regionH = Math.max(12, regionBottom - regionTop);
+        int maxScroll = Math.max(0, this.textRowsHeight - regionH);
+        // Rubber band: the wheel may push the target past either end; the
+        // target itself springs back each frame while the drawn offset
+        // chases it, so the content tugs at the edge and settles inside.
+        if (this.textScrollTgt < 0F) {
+            this.textScrollTgt += -this.textScrollTgt * 0.14F;
+        } else if (this.textScrollTgt > maxScroll) {
+            this.textScrollTgt += (maxScroll - this.textScrollTgt) * 0.14F;
+        }
+        this.textScroll += (this.textScrollTgt - this.textScroll) * 0.42F;
+        if (Math.abs(this.textScrollTgt - this.textScroll) < 0.5F) {
+            this.textScroll = this.textScrollTgt;
+        }
+        AnimRenderOps.scissor(recv, x0, regionTop, textRegionWidth(), regionH);
+        // Sub-pixel glide: rows ride the unrounded offset so motion stays
+        // continuous instead of stepping whole pixels (drawString keeps the
+        // pose fraction).
+        float y = regionTop + 4 - this.textScroll;
+        for (TextRow row : this.textRows) {
+            int rh = rowHeight(row);
+            if (y + rh > regionTop && y < regionBottom) {
+                RenderFontTool.drawString(recv, this.font, row.seq(), x0, y, 0, 0,
+                        row.scale(), (alpha << 24) | (row.argb() & 0xFFFFFF));
+            }
+            y += rh;
+        }
+        AnimRenderOps.scissorDisable(recv);
+        // CS2-style hairline scrollbar when the rows overflow the band
+        if (maxScroll > 0) {
+            int trackH = regionH - 2;
+            int thumbH = Math.max(12, (int) (trackH * (float) regionH / this.textRowsHeight));
+            float frac = Math.max(0F, Math.min(1F, this.textScroll / maxScroll));
+            int thumbY = regionTop + 1 + (int) ((trackH - thumbH) * frac);
+            int barX = x0 + textRegionWidth() - 3;
+            AnimRenderOps.fill(recv, barX, regionTop + 1, barX + 2, regionTop + 1 + trackH, 0x40FFFFFF);
+            AnimRenderOps.fill(recv, barX, thumbY, barX + 2, thumbY + thumbH, 0x90FFFFFF);
         }
     }
 
@@ -891,7 +1040,12 @@ public class CsLookItemScreen extends Screen {
         Style style = Style.EMPTY.withBold(true);
         int titleAlpha = (int) (0xFF * enterE()) & 0xFF;
         int titleMaxWidth = Math.round(this.width * 54F / 100F);
-        float titleScale = 1.6F;
+        // Short-window guard: the gap to the subtitle is proportional
+        // (5.5%H) but the 1.6F title font is not - shrink the scale on
+        // low logical heights so the subtitle stays clear (full 1.6F
+        // on taller pages).
+        float titleScale = Math.min(1.6F,
+                (this.height * 5.5F / 100F - 3F) / this.font.lineHeight);
         float titleX = centeredTextX(openItem.getItem().getName(openItem).getString(), titleScale, titleMaxWidth);
         RenderFontTool.drawStringClamped(guiGraphics, this.font, openItem.getItem().getName(openItem),
                 titleX, this.height * 5F / 100F, 0, 0, titleScale,
@@ -942,12 +1096,12 @@ public class CsLookItemScreen extends Screen {
         RenderFontTool.drawString(guiGraphics, this.font, text, textX, textY, 0, 0, scale, color);
     }
 
-    /** Creature showcase (mobAnimMode): frame the model big and centred,
-     *  CS2 agent-inspect style; otherwise the normal item square. */
+    /** Preview frame: big and centred for person mode (CS2 agent-inspect
+     *  style); otherwise the normal item square. */
     private int showcaseSquareSize() {
-        return this.mobAnimMode || this.personMode
+        return clampTextSquare(this.personMode
                 ? Math.min(this.height * 73 / 100, this.width * 50 / 100)
-                : previewTextureSize();
+                : previewTextureSize());
     }
 
     private int showcasePixelX() {
@@ -955,7 +1109,7 @@ public class CsLookItemScreen extends Screen {
     }
 
     private int showcasePixelY() {
-        return this.mobAnimMode || this.personMode
+        return this.personMode
                 ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
                 : previewPixelY();
     }
@@ -1012,29 +1166,18 @@ public class CsLookItemScreen extends Screen {
             return true;
         }
         int infoSize = toolbarButtonSize();
-        // Inspect button (index 0) is the single inspect entry: it toggles the
-        // mob-animation inspect mode for living-entity drops (dead placeholder
-        // for other items, which keep our own 3D drag preview).
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (event.button() == 0 && ButtonPalette.isInside(event.x(), event.y(), inspectX, inspectY, infoSize, infoSize)) {
+            // Item tab (CS2): the first button is rigidly bound to the plain
+            // item 3D drag preview — it never enters a special mode itself;
+            // clicking it only leaves the other modes.
             this.personMode = false;
-            // Records (and inspect-audio SPI/declaration items) have no
-            // special inspect mode of their own: the inspect button doubles
-            // as the music switch (play/stop), checked before every other
-            // branch below.
-            if (DiscInspect.isAudioItem(this.openItem)) {
-                DiscInspect.toggle(this.openItem);
-                return true;
-            }
-            if (AnimRenderOps.hasPreviewMobInstance()) {
-                this.mobAnimMode = !this.mobAnimMode;
-            }
             return true;
         }
         // Person button (slot 1): CS2 agent-style inspect of the viewer's own
         // character holding the item. Creature-backed items are excluded —
-        // they keep the mob-animation showcase on the inspect button.
+        // the item tab's 3D preview already renders their entity model.
         int personX = toolbarButtonX(1);
         int personY = toolbarButtonY() + toolbarEnterRise(1);
         if (event.button() == 0 && !AnimRenderOps.hasPreviewMobInstance()
@@ -1253,10 +1396,48 @@ public class CsLookItemScreen extends Screen {
         return deg;
     }
 
+    /** CS2 inspect hotkeys: F = inspect (first-person when armed, else
+     *  the item tab's plain 3D preview), Left/Right = browse walk. */
+    private boolean handleInspectHotkey(int key) {
+        if (key == 70) { // F: back to the item tab's plain 3D preview
+            this.personMode = false;
+            return true;
+        }
+        if (isBrowsing() && key == 263) { // Left: previous item
+            switchTo((this.browseIndex - 1 + this.browseItems.size()) % this.browseItems.size());
+            return true;
+        }
+        if (isBrowsing() && key == 262) { // Right: next item
+            switchTo((this.browseIndex + 1) % this.browseItems.size());
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // CS2 examine text block: the wheel belongs to the description
+        // region whenever the cursor is over it (scrolls when it overflows,
+        // is consumed otherwise); elsewhere the wheel is not consumed.
+        if (scrollY != 0 && inTextRegion(mouseX, mouseY)) {
+            int max = textMaxScroll();
+            if (max > 0) {
+                this.textScrollTgt = Math.max(-TEXT_OVERSCROLL,
+                        Math.min((float) max + TEXT_OVERSCROLL,
+                                this.textScrollTgt - (float) (scrollY * 30)));
+            }
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == 256) {
             this.onClose();
+            return true;
+        }
+        if (this.handleInspectHotkey(event.key())) {
             return true;
         }
         return super.keyPressed(event);
@@ -1282,7 +1463,7 @@ public class CsLookItemScreen extends Screen {
         if (this.minecraft != null) {
             this.minecraft.options.hideGui = false;
         }
-        DiscInspect.stop();
+        InspectAudio.stop();
         if (this.sceneryRig != null) {
             // Hand the render camera back to the player and drop the rig.
             if (this.minecraft != null && this.minecraft.getCameraEntity() == this.sceneryRig) {
@@ -1294,8 +1475,6 @@ public class CsLookItemScreen extends Screen {
             this.sceneryAnimTick = -1;
             this.sceneryAutoStarted = false;
         }
-        AnimRenderOps.resetPreviewMobAnimation();
-        this.mobAnimMode = false;
         this.personMode = false;
         if (this.sceneryPlayerHidden) {
             if (this.player != null) {
@@ -1311,16 +1490,18 @@ public class CsLookItemScreen extends Screen {
         super.tick();
         // Idle showcase spin: once untouched for a beat, keep the model
         // slowly turning (CS2 examine idle); any drag hands control back.
-        if (!this.itemDrag.isDragging() && !this.mobAnimMode && !DiscInspect.isPlaying()) {
+        if (!this.itemDrag.isDragging()) {
             if (++this.idleSpinTicks >= 50) {
                 this.itemDrag.spinYaw(0.0085F);
             }
         } else {
             this.idleSpinTicks = 0;
         }
-        // CS2 examine entry: one soft UI whoosh as the page settles.
+        // CS2 examine entry: one soft UI whoosh as the page settles, plus
+        // the item's own inspect audio (SPI / JSON / record) when it has one.
         if (this.screenTicks == 1 && this.player != null) {
             this.player.playSound(ModSounds.TERMINAL_OPEN_UI.get(), 0.6F, 1.0F);
+            InspectAudio.play(this.openItem);
         }
         this.screenTicks++;
         float glowTarget = this.hoveredButton >= 0 ? 1F : 0F;
@@ -1337,7 +1518,6 @@ public class CsLookItemScreen extends Screen {
         }
         if (this.minecraft == null || this.minecraft.player == null) return;
         this.advanceSceneryGlide();
-        AnimRenderOps.tickPreviewMobAnimations(this.mobAnimMode);
         if (!this.minecraft.player.isAlive() || this.minecraft.player.isRemoved()) {
             this.onClose();
         }
