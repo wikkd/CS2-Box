@@ -504,10 +504,24 @@ window.CSBI18N = (function () {
         '</ul>',
       'toast.promptCopied': '提示词已复制，粘贴给 AI 助手即可',
       'prompt.title': 'AI 配置提示词',
-      'prompt.hint': '复制下面整段提示词，发给任意 AI 助手（ChatGPT / Claude / 本地模型都行），它就能按 CS2-Box 的格式帮你写箱子。把 AI 回答里的两个 JSON 分别用「导入」粘进来即可继续编辑。',
+      'prompt.hint': '复制下面整段提示词，发给任意 AI 助手（ChatGPT / Claude / 本地模型都行）：它会先探测你的游戏环境与版本，再按 CS2-Box 的格式写箱子（有文件访问能力的助手会直接读 mods 文件夹和现有价格表）。把 AI 回答里的两个 JSON 分别用「导入」粘进来即可继续编辑。',
       'prompt.copy': '复制提示词',
       'prompt.close': '关闭',
-      'prompt.text': '你是 Minecraft 模组「CS2-Box（CS 宝箱）」的配置助手。请按我的需求产出可直接使用的配置，最终回答给出两个 JSON 代码块：①箱子文件 ②统一价格表。\n' +
+      'prompt.text': '你是 Minecraft 模组「CS2-Box（CS 宝箱）」的配置助手。写箱子前先探测我的游戏环境（见下），再按我的需求产出可直接使用的配置。最终回答按顺序给出：①一句环境摘要（版本线与加载器、关键内容模组、价格表沿用情况）②箱子 JSON 代码块 ③统一价格表 JSON 代码块。\n' +
+        '\n' +
+        '## 第一步：探测环境（不报环境就不要凭空写）\n' +
+        '- 有文件/命令行访问能力（IDE / CLI 助手等）：\n' +
+        '  1. 定位游戏实例（.minecraft 或整合包根目录），从 mods/ 的 jar 文件名与 mods.toml / fabric.mod.json 判断加载器与 MC 版本\n' +
+        '  2. 列出已装内容模组（TACZ、PointBlank、Epic Fight、拔刀剑、暮色/森罗等）——箱内物品和 requires 前置只能来自实际已装的模组，不许写不存在的 id\n' +
+        '  3. 读 config/csbox/_prices.json（若存在）：已有 id 的价格原样沿用，只为新增 id 补价，键风格保持一致\n' +
+        '  4. 看一眼 config/csbox/ 现有箱子，box_id 避免重名\n' +
+        '- 没有文件访问能力：先问我三件事——MC 版本与加载器、装了哪些内容模组、要不要沿用现有价格表；我答完再动笔\n' +
+        '- 探测结果不确定时按最保守写法：纯 id 物品 + 纯 id 价格（全版本通吃）\n' +
+        '\n' +
+        '## 版本能力速查（按探测结果选写法）\n' +
+        '- 26.x（26.1.2 / 26.2，任意加载器）：物品修饰用 components 数据组件；icon 可用 "ns:path" 物品模型 id；不支持 TACZ #变体 价格键\n' +
+        '- 1.21.1（NeoForge / Fabric）：components 与 TACZ #变体 都可用；icon 只能整数 CustomModelData\n' +
+        '- Forge 1.20.1 / 1.18.2：物品修饰用 legacy NBT "tag"；TACZ #变体 可用；icon 只能整数 CustomModelData\n' +
         '\n' +
         '## 文件位置\n' +
         '- 箱子：config/csbox/<box_id>.json。box_id 即文件名（去掉 .json），只允许小写字母、数字和 _ . / -。\n' +
@@ -540,10 +554,11 @@ window.CSBI18N = (function () {
         '- 铁律：箱内每个物品 id 都必须在价格表里有价，缺一个整箱拒载（加载时报错）。\n' +
         '\n' +
         '## 产出要求\n' +
-        '1. 需求不明先问我：箱子主题、档位数、各档价值梯度、掉落生物还是终端机、要不要钥匙。\n' +
-        '2. 概率与价值要合理：低档 weight 大价格低，高档 weight 小价格高。\n' +
-        '3. 输出前自查：所有物品 id 真实存在且带命名空间；每个 id 都进了价格表；JSON 语法合法；box_id 字符合法。\n' +
-        '4. 两个 JSON 之后附一句部署说明：文件放进 config/csbox/ 后游戏内 /csbox reload 生效（可用 /csbox validate 预检）。\n' +
+        '1. 先给环境摘要再给 JSON：版本线与加载器、关键内容模组、沿用/新增价格条数；信息不全先问我\n' +
+        '2. 需求不明先问：箱子主题、档位数、各档价值梯度、掉落生物还是终端机、要不要钥匙\n' +
+        '3. 概率与价值要合理：低档 weight 大价格低，高档 weight 小价格高\n' +
+        '4. 输出前自查：物品 id 在「该 MC 版本 + 已装模组」里真实存在且带命名空间；每个 id 都进了价格表；JSON 语法合法；box_id 字符合法\n' +
+        '5. 两个 JSON 之后附一句部署说明：文件放进 config/csbox/ 后游戏内 /csbox reload 生效（可用 /csbox validate 预检）\n' +
         '\n' +
         '我的需求：（在这里写你的箱子想法，例如「末日废土风格的武器终端机，四档，单件价 100-50000」）',
 
@@ -1055,10 +1070,24 @@ window.CSBI18N = (function () {
         '</ul>',
       'toast.promptCopied': 'Prompt copied — paste it to your AI assistant',
       'prompt.title': 'AI config prompt',
-      'prompt.hint': 'Copy the whole prompt below and send it to any AI assistant (ChatGPT / Claude / a local model — anything works); it will draft crates in CS2-Box format for you. Paste each of the two JSON blocks from the reply back here via Import to keep editing.',
+      'prompt.hint': 'Copy the whole prompt below and send it to any AI assistant (ChatGPT / Claude / a local model — anything works): it will probe your game environment and version first, then draft crates in CS2-Box format (assistants with file access will read your mods folder and existing price table directly). Paste each of the two JSON blocks from the reply back here via Import to keep editing.',
       'prompt.copy': 'Copy prompt',
       'prompt.close': 'Close',
-      'prompt.text': 'You are the config assistant for the Minecraft mod "CS2-Box". Produce ready-to-use configs for my request; the final answer must contain two JSON code blocks: (1) the box file, (2) the unified price table.\n' +
+      'prompt.text': 'You are the config assistant for the Minecraft mod "CS2-Box". Probe my game environment FIRST (see below), then produce ready-to-use configs for my request. The final answer must contain, in order: (1) a one-line environment summary (version line + loader, key content mods, price-table reuse), (2) the box JSON code block, (3) the unified price-table JSON code block.\n' +
+        '\n' +
+        '## Step 1: probe the environment (never write blind)\n' +
+        '- With file/shell access (IDE / CLI agents):\n' +
+        '  1. Locate the game instance (.minecraft or the modpack root); read the mods/ jar names plus mods.toml / fabric.mod.json to determine the loader and MC version.\n' +
+        '  2. List the installed content mods (TACZ, PointBlank, Epic Fight, SlashBlade, Twilight Forest, ...) — every item id and every requires entry MUST come from mods actually installed; never invent ids.\n' +
+        '  3. Read config/csbox/_prices.json if it exists: keep existing prices untouched, only add prices for new ids, matching the existing key style.\n' +
+        '  4. Check the existing boxes in config/csbox/ and avoid box_id collisions.\n' +
+        '- Without file access: ask me three questions first — MC version + loader, which content mods are installed, whether to reuse the existing price table; wait for my answers before writing.\n' +
+        '- If probing is inconclusive, fall back to the safest form: plain-id items + plain-id prices (works on every version).\n' +
+        '\n' +
+        '## Version capability cheat sheet (pick the syntax per probe result)\n' +
+        '- 26.x (26.1.2 / 26.2, any loader): use "components" data components; icon may be an "ns:path" item-model id; TACZ #variant price keys are NOT supported.\n' +
+        '- 1.21.1 (NeoForge / Fabric): components AND TACZ #variant keys both work; icon only accepts an integer CustomModelData.\n' +
+        '- Forge 1.20.1 / 1.18.2: use legacy NBT "tag" for item extras; TACZ #variant keys work; icon only an integer CustomModelData.\n' +
         '\n' +
         '## File locations\n' +
         '- Box: config/csbox/<box_id>.json. The box_id is the file name (minus .json); only lowercase letters, digits and _ . / - are allowed.\n' +
@@ -1091,10 +1120,11 @@ window.CSBI18N = (function () {
         '- Iron rule: EVERY item id used by a box must have a price here — one missing id rejects the whole box at load time.\n' +
         '\n' +
         '## Output requirements\n' +
-        '1. If my request is unclear, ask first: theme, tier count, value curve per tier, mob drops vs terminal, key or not.\n' +
-        '2. Keep odds and value sensible: low tiers get big weights and cheap items, high tiers small weights and pricey items.\n' +
-        '3. Self-check before answering: every item id exists and is namespaced; every id is priced; the JSON is syntactically valid; the box_id characters are legal.\n' +
-        '4. After the two JSON blocks add one deployment line: drop the files into config/csbox/ and run /csbox reload in-game (/csbox validate pre-checks them).\n' +
+        '1. Environment summary first, JSON after: version line + loader, key content mods, reused/new price-entry counts; ask when information is missing.\n' +
+        '2. If my request is unclear, ask first: theme, tier count, value curve per tier, mob drops vs terminal, key or not.\n' +
+        '3. Keep odds and value sensible: low tiers get big weights and cheap items, high tiers small weights and pricey items.\n' +
+        '4. Self-check before answering: every item id exists in THAT MC version + the installed mods and is namespaced; every id is priced; the JSON is syntactically valid; the box_id characters are legal.\n' +
+        '5. After the two JSON blocks add one deployment line: drop the files into config/csbox/ and run /csbox reload in-game (/csbox validate pre-checks them).\n' +
         '\n' +
         'My request: (describe your crate here, e.g. "a post-apocalyptic weapon terminal, four tiers, item prices 100-50000")',
 
