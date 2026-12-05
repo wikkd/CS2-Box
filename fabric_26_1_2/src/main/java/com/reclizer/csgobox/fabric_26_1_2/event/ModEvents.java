@@ -3,6 +3,10 @@ package com.reclizer.csgobox.fabric_26_1_2.event;
 import com.reclizer.csgobox.mcshared.util.WorldClock;
 import com.reclizer.csgobox.logic.OpenBlockGuard;
 import com.reclizer.csgobox.fabric_26_1_2.CsgoBox;
+import com.reclizer.csgobox.box.RemoteConfigStore;
+import com.reclizer.csgobox.box.ServerIdentity;
+import com.reclizer.csgobox.fabric_26_1_2.box.BoxJsonLoader;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncConfigFiles;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxDefinition;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxRegistry;
 import com.reclizer.csgobox.fabric_26_1_2.item.ItemCsgoBox;
@@ -113,11 +117,32 @@ public final class ModEvents {
         // Bring the joining client's box registry (and JEI category) in sync.
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(sp,
                 com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxDefinitions.ofAll());
+        sendConfigFiles(sp);
         if (CsgoBox.CONFIG.enableAchievements()) {
             com.reclizer.csgobox.fabric_26_1_2.advancement.ModLoadedTrigger.INSTANCE.trigger(sp);
         }
     }
 
+    /**
+     * Hands the joining player this server's box and price config files, so
+     * their client keeps a copy tagged with this server's scope
+     * ({@code RemoteConfigStore}). Dedicated servers only: on an integrated
+     * server the client's files are the server's files.
+     */
+    private static void sendConfigFiles(net.minecraft.server.level.ServerPlayer sp) {
+        var server = CsgoBox.currentServer();
+        String key = ServerIdentity.canonicalKey();
+        if (server == null || server.isSingleplayer() || key == null || key.isBlank()
+                || key.length() > RemoteConfigStore.MAX_NAME_LENGTH) {
+            return;
+        }
+        RemoteConfigStore.Stats stats = RemoteConfigStore.stream(BoxJsonLoader.boxesDir(),
+                BoxJsonLoader.currentBoxIds(), key,
+                (stream, serverKey, kind, name, index, count, text) -> net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(sp,
+                        new PacketSyncConfigFiles(stream, serverKey, kind, name, index, count, text)));
+        CsgoBox.LOGGER.info("[csbox-sync] offered {} config file(s) to a joining player ({} chars{})",
+                stats.files(), stats.chars(), stats.truncated() ? ", cut at the budget" : "");
+    }
     /** Drop the player's open-terminal binding on logout (sessions stay). */
     public static void playerLoggedOut(ServerPlayer sp) {
         com.reclizer.csgobox.fabric_26_1_2.terminal.TerminalSessionManager.clearOpen(sp.getStringUUID());

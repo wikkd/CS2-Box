@@ -34,8 +34,9 @@ public final class BoxJsonLoader {
 
     private static final Path BOXES_DIR = FMLPaths.CONFIGDIR.get().resolve("csbox");
 
+    private static final RegistryOps REGISTRY_OPS = new RegistryOps();
     private static final BoxJsonCore<ItemStack, BoxDefinition> CORE =
-            new BoxJsonCore<>(new Era(), new RegistryOps(), logger());
+            new BoxJsonCore<>(new Era(), REGISTRY_OPS, logger());
 
     private BoxJsonLoader() {
     }
@@ -170,6 +171,17 @@ public final class BoxJsonLoader {
 
     private static LoadError toError(BoxJsonCore.LoadDiagnostic d) {
         return new LoadError(d.file(), d.boxId(), d.reason(), d.line(), d.column(), d.warning());
+    }
+
+    /** The {@code config/csbox} directory — where a server hands its config files from. */
+    public static Path boxesDir() {
+        return BOXES_DIR;
+    }
+
+    /** File stems of the registered boxes: the config files a server hands
+     *  out to joining players. */
+    public static Set<String> currentBoxIds() {
+        return REGISTRY_OPS.currentBoxIds();
     }
 
     public static void loadAll() {

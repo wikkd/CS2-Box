@@ -99,6 +99,11 @@ public final class Networking {
                 .codec(PacketSyncTextBlocks.STREAM_CODEC)
                 .consumer(PacketSyncTextBlocks::handle)
                 .add();
+        INSTANCE.messageBuilder(PacketSyncConfigFiles.class, NetworkProtocol.PLAY)
+                .direction(PacketFlow.CLIENTBOUND)
+                .codec(PacketSyncConfigFiles.STREAM_CODEC)
+                .consumer(PacketSyncConfigFiles::handle)
+                .add();
 
         INSTANCE.build();
     }

@@ -14,6 +14,7 @@ import com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncTextBlocks;
 import com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncBoxItems;
 import com.reclizer.csgobox.fabric_1_21_1.packet.PacketTerminalBuyResult;
 import com.reclizer.csgobox.fabric_1_21_1.packet.PacketTerminalState;
+import com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncConfigFiles;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -65,6 +66,8 @@ public final class CsgoBoxClient implements ClientModInitializer {
                 (payload, ctx) -> PacketSyncBoxDefinitions.handle(payload, new FabricPayloadContext(ctx)));
         ClientPlayNetworking.registerGlobalReceiver(PacketSyncTextBlocks.TYPE,
                 (payload, ctx) -> PacketSyncTextBlocks.handle(payload, new FabricPayloadContext(ctx)));
+        ClientPlayNetworking.registerGlobalReceiver(PacketSyncConfigFiles.TYPE,
+                (payload, ctx) -> PacketSyncConfigFiles.handle(payload, new FabricPayloadContext(ctx)));
     }
 
     private static void registerClientEvents() {

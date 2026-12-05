@@ -3,8 +3,10 @@ package com.reclizer.csgobox.forge_26_1_2;
 import com.mojang.logging.LogUtils;
 import com.reclizer.csgobox.box.BoxDefaults;
 import com.reclizer.csgobox.box.BoxFileWatcher;
+import com.reclizer.csgobox.box.ServerIdentity;
 import com.reclizer.csgobox.forge_26_1_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.forge_26_1_2.box.BoxRegistry;
+import com.reclizer.csgobox.forge_26_1_2.box.WorldIdentity;
 import com.reclizer.csgobox.forge_26_1_2.config.ClothConfigHook;
 import com.reclizer.csgobox.forge_26_1_2.config.CsboxConfig;
 import com.reclizer.csgobox.forge_26_1_2.item.ItemCsgoBox;
@@ -175,6 +177,19 @@ public class CsgoBox {
         LOGGER.info("CS2 Box initialized successfully");
     }
 
+    /** Runs {@code task} with the config file watcher's reload suppressed —
+     *  for JSON writes the mod itself makes behind the watcher's back (the
+     *  configs a server hands out on login). Without a watcher the task just
+     *  runs. See {@link BoxFileWatcher#runSuppressed}. */
+    public static void runWithWatcherSuppressed(Runnable task) {
+        BoxFileWatcher watcher = boxWatcher;
+        if (watcher == null) {
+            task.run();
+        } else {
+            watcher.runSuppressed(task);
+        }
+    }
+
     private void startBoxWatcher() {
         if (boxWatcher != null) {
             return;
@@ -267,16 +282,21 @@ public class CsgoBox {
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
+        // Scope rules and scoped prices match against this save / server.
+        ServerIdentity.bind(WorldIdentity.of(event.getServer()));
         BoxJsonLoader.clearCache();
         if (CONFIG.loadDefaultBoxes()) {
             BoxJsonLoader.loadAll();
         }
         com.reclizer.csgobox.forge_26_1_2.terminal.TerminalSessionManager.bindServer(event.getServer());
         LOGGER.info("CS2 Box server started with {} box definitions", BoxRegistry.size());
+        LOGGER.info("CS2 Box save/server identity keys: {} (configs offered to players are tagged '{}')",
+                ServerIdentity.keys(), ServerIdentity.canonicalKey());
     }
 
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent event) {
+        ServerIdentity.unbind();
         com.reclizer.csgobox.forge_26_1_2.terminal.TerminalSessionManager.saveNow();
         com.reclizer.csgobox.forge_26_1_2.terminal.TerminalSessionManager.unbindServer();
         BoxJsonLoader.clearCache();

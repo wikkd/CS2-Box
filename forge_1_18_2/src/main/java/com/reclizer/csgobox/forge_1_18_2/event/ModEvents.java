@@ -4,6 +4,10 @@ import com.reclizer.csgobox.mcshared.util.WorldClock;
 import java.security.SecureRandom;
 import com.reclizer.csgobox.logic.OpenBlockGuard;
 import com.reclizer.csgobox.forge_1_18_2.CsgoBox;
+import com.reclizer.csgobox.box.RemoteConfigStore;
+import com.reclizer.csgobox.box.ServerIdentity;
+import com.reclizer.csgobox.forge_1_18_2.box.BoxJsonLoader;
+import com.reclizer.csgobox.forge_1_18_2.packet.PacketSyncConfigFiles;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxRegistry;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemCsgoBox;
@@ -139,12 +143,33 @@ public final class ModEvents {
             // Bring the joining client's box registry (and JEI category) in sync.
             Networking.sendToPlayer(PacketSyncBoxDefinitions.ofAll(), sp);
             Networking.sendToPlayer(PacketSyncTextBlocks.ofAll(), sp);
+            sendConfigFiles(sp);
             if (CsgoBox.CONFIG.enableAchievements()) {
                 com.reclizer.csgobox.forge_1_18_2.advancement.ModLoadedTrigger.INSTANCE.trigger(sp);
             }
         }
     }
 
+    /**
+     * Hands the joining player this server's box and price config files, so
+     * their client keeps a copy tagged with this server's scope
+     * ({@code RemoteConfigStore}). Dedicated servers only: on an integrated
+     * server the client's files are the server's files.
+     */
+    private static void sendConfigFiles(net.minecraft.server.level.ServerPlayer sp) {
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        String key = ServerIdentity.canonicalKey();
+        if (server == null || server.isSingleplayer() || key == null || key.isBlank()
+                || key.length() > RemoteConfigStore.MAX_NAME_LENGTH) {
+            return;
+        }
+        RemoteConfigStore.Stats stats = RemoteConfigStore.stream(BoxJsonLoader.boxesDir(),
+                BoxJsonLoader.currentBoxIds(), key,
+                (stream, serverKey, kind, name, index, count, text) -> Networking.sendToPlayer(
+                        new PacketSyncConfigFiles(stream, serverKey, kind, name, index, count, text), sp));
+        CsgoBox.LOGGER.info("[csbox-sync] offered {} config file(s) to a joining player ({} chars{})",
+                stats.files(), stats.chars(), stats.truncated() ? ", cut at the budget" : "");
+    }
     @SubscribeEvent
     public static void playerLoggedOut(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {

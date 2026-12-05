@@ -3,6 +3,7 @@ package com.reclizer.csgobox.fabric_26_1_2;
 import com.mojang.logging.LogUtils;
 import com.reclizer.csgobox.box.BoxDefaults;
 import com.reclizer.csgobox.box.BoxFileWatcher;
+import com.reclizer.csgobox.box.ServerIdentity;
 import com.reclizer.csgobox.fabric_26_1_2.advancement.ModLoadedTrigger;
 import com.reclizer.csgobox.fabric_26_1_2.advancement.OpenedBoxTrigger;
 import com.reclizer.csgobox.fabric_26_1_2.advancement.TerminalBrokeTrigger;
@@ -10,6 +11,7 @@ import com.reclizer.csgobox.fabric_26_1_2.advancement.TerminalDealTrigger;
 import com.reclizer.csgobox.fabric_26_1_2.block.ModBlocks;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxRegistry;
+import com.reclizer.csgobox.fabric_26_1_2.box.WorldIdentity;
 import com.reclizer.csgobox.fabric_26_1_2.command.CsboxCommand;
 import com.reclizer.csgobox.fabric_26_1_2.command.EditorCommand;
 import com.reclizer.csgobox.fabric_26_1_2.config.CsboxConfig;
@@ -21,6 +23,7 @@ import com.reclizer.csgobox.fabric_26_1_2.net.Networking;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.fabric_26_1_2.sounds.ModSounds;
 import com.reclizer.csgobox.fabric_26_1_2.villager.ModVillagers;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -147,11 +150,18 @@ public class CsgoBox implements ModInitializer {
         // config on first run (the datapack trades read it lazily through the
         // loot number provider), then load box definitions after our own
         // items are registered so the creative tab is populated.
-        // onServerStarting re-runs loadAll() per world (idempotent), and
-        // CsgoBoxClient loads once more after every mod's main init has
-        // finished (other mods' items present).
+        // onServerStarting re-runs loadAll() per world (idempotent). On the
+        // dedicated server the init-time load parses fine; on the CLIENT,
+        // 26.x binds item data components only after fabric's startClient
+        // hook (both entrypoints fire inside Minecraft.<init>), so an
+        // ItemStack built here throws "Components not bound yet" and the
+        // whole pass would just spray NPEs — the client's real first load is
+        // CsgoBoxClient's CLIENT_STARTED rescan, with tags and other mods'
+        // items already bound.
         BoxDefaults.writeVillagerPricesIfMissing(FabricLoader.getInstance().getConfigDir().resolve("csbox"));
-        BoxJsonLoader.loadAll();
+        if (FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
+            BoxJsonLoader.loadAll();
+        }
         if (CONFIG.enableHotReload()) {
             startBoxWatcher();
         }
@@ -177,15 +187,20 @@ public class CsgoBox implements ModInitializer {
     }
 
     private static void onServerStarting(MinecraftServer server) {
+        // Scope rules and scoped prices match against this save / server.
+        ServerIdentity.bind(WorldIdentity.of(server));
         BoxJsonLoader.clearCache();
         if (CONFIG.loadDefaultBoxes()) {
             BoxJsonLoader.loadAll();
         }
         com.reclizer.csgobox.fabric_26_1_2.terminal.TerminalSessionManager.bindServer(server);
         LOGGER.info("CS2 Box server started with {} box definitions", BoxRegistry.size());
+        LOGGER.info("CS2 Box save/server identity keys: {} (configs offered to players are tagged '{}')",
+                ServerIdentity.keys(), ServerIdentity.canonicalKey());
     }
 
     private static void onServerStopping() {
+        ServerIdentity.unbind();
         com.reclizer.csgobox.fabric_26_1_2.terminal.TerminalSessionManager.saveNow();
         com.reclizer.csgobox.fabric_26_1_2.terminal.TerminalSessionManager.unbindServer();
         BoxJsonLoader.clearCache();
@@ -196,6 +211,19 @@ public class CsgoBox implements ModInitializer {
         if (boxWatcher != null) {
             boxWatcher.stop();
             boxWatcher = null;
+        }
+    }
+
+    /** Runs {@code task} with the config file watcher's reload suppressed —
+     *  for JSON writes the mod itself makes behind the watcher's back (the
+     *  configs a server hands out on login). Without a watcher the task just
+     *  runs. See {@link BoxFileWatcher#runSuppressed}. */
+    public static void runWithWatcherSuppressed(Runnable task) {
+        BoxFileWatcher watcher = boxWatcher;
+        if (watcher == null) {
+            task.run();
+        } else {
+            watcher.runSuppressed(task);
         }
     }
 

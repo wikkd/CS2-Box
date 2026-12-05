@@ -72,6 +72,9 @@ public final class Networking {
         INSTANCE.registerMessage(id++, PacketTerminalState.class,
                 PacketTerminalState::encode, PacketTerminalState::new, PacketTerminalState::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        INSTANCE.registerMessage(id++, PacketSyncConfigFiles.class,
+                PacketSyncConfigFiles::encode, PacketSyncConfigFiles::new, PacketSyncConfigFiles::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToPlayer(Object msg, ServerPlayer player) {

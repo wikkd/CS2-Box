@@ -3,8 +3,10 @@ package com.reclizer.csgobox.v26_2;
 import com.mojang.logging.LogUtils;
 import com.reclizer.csgobox.box.BoxDefaults;
 import com.reclizer.csgobox.box.BoxFileWatcher;
+import com.reclizer.csgobox.box.ServerIdentity;
 import com.reclizer.csgobox.v26_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.v26_2.box.BoxRegistry;
+import com.reclizer.csgobox.v26_2.box.WorldIdentity;
 import com.reclizer.csgobox.v26_2.config.ClothConfigHook;
 import com.reclizer.csgobox.v26_2.config.CsboxConfig;
 import com.reclizer.csgobox.v26_2.item.ItemCsgoBox;
@@ -31,6 +33,7 @@ import com.reclizer.csgobox.v26_2.packet.PacketTerminalState;
 import com.reclizer.csgobox.v26_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.v26_2.packet.PacketSyncTextBlocks;
 import com.reclizer.csgobox.v26_2.packet.PacketSyncTextBlocks;
+import com.reclizer.csgobox.v26_2.packet.PacketSyncConfigFiles;
 import com.reclizer.csgobox.v26_2.sounds.ModSounds;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.stats.Stat;
@@ -195,6 +198,7 @@ public class CsgoBox {
         registrar.playToServer(PacketTerminalClose.TYPE, PacketTerminalClose.STREAM_CODEC, PacketTerminalClose::handleServer);
         registrar.playToClient(PacketSyncBoxDefinitions.TYPE, PacketSyncBoxDefinitions.STREAM_CODEC, PacketSyncBoxDefinitions::handle);
         registrar.playToClient(PacketSyncTextBlocks.TYPE, PacketSyncTextBlocks.STREAM_CODEC, PacketSyncTextBlocks::handle);
+        registrar.playToClient(PacketSyncConfigFiles.TYPE, PacketSyncConfigFiles.STREAM_CODEC, PacketSyncConfigFiles::handle);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
@@ -213,6 +217,19 @@ public class CsgoBox {
             com.reclizer.csgobox.v26_2.top.CsgoBoxTopPlugin.registerIfLoaded();
         }
         LOGGER.info("CS2 Box initialized successfully");
+    }
+
+    /** Runs {@code task} with the config file watcher's reload suppressed —
+     *  for JSON writes the mod itself makes behind the watcher's back (the
+     *  configs a server hands out on login). Without a watcher the task just
+     *  runs. See {@link BoxFileWatcher#runSuppressed}. */
+    public static void runWithWatcherSuppressed(Runnable task) {
+        BoxFileWatcher watcher = boxWatcher;
+        if (watcher == null) {
+            task.run();
+        } else {
+            watcher.runSuppressed(task);
+        }
     }
 
     private void startBoxWatcher() {
@@ -309,16 +326,21 @@ public class CsgoBox {
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
+        // Scope rules and scoped prices match against this save / server.
+        ServerIdentity.bind(WorldIdentity.of(event.getServer()));
         BoxJsonLoader.clearCache();
         if (CONFIG.loadDefaultBoxes()) {
             BoxJsonLoader.loadAll();
         }
         com.reclizer.csgobox.v26_2.terminal.TerminalSessionManager.bindServer(event.getServer());
         LOGGER.info("CS2 Box server started with {} box definitions", BoxRegistry.size());
+        LOGGER.info("CS2 Box save/server identity keys: {} (configs offered to players are tagged '{}')",
+                ServerIdentity.keys(), ServerIdentity.canonicalKey());
     }
 
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent event) {
+        ServerIdentity.unbind();
         com.reclizer.csgobox.v26_2.terminal.TerminalSessionManager.saveNow();
         com.reclizer.csgobox.v26_2.terminal.TerminalSessionManager.unbindServer();
         BoxJsonLoader.clearCache();

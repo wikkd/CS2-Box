@@ -13,6 +13,7 @@ import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalClose;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalOpen;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalReject;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalState;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncConfigFiles;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
@@ -46,6 +47,7 @@ public final class Networking {
         PayloadTypeRegistry.clientboundPlay().register(PacketTerminalBuyResult.TYPE, PacketTerminalBuyResult.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketTerminalState.TYPE, PacketTerminalState.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketSyncBoxDefinitions.TYPE, PacketSyncBoxDefinitions.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PacketSyncConfigFiles.TYPE, PacketSyncConfigFiles.STREAM_CODEC);
 
         // ---- server-side receivers ----
         ServerPlayNetworking.registerGlobalReceiver(PacketCsgoProgress.TYPE,

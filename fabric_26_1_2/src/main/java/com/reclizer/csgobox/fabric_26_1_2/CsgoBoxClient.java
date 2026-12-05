@@ -12,8 +12,9 @@ import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxItems;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalBuyResult;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalState;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncConfigFiles;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.screens.MenuScreens;
 
@@ -28,17 +29,20 @@ public final class CsgoBoxClient implements ClientModInitializer {
     public void onInitializeClient() {
         CsgoBox.LOGGER.info("CS2 Box client setup complete");
         registerPictureInPictureRenderers();
-        // Load once more now that EVERY mod's main init has run (Fabric runs
-        // all client entrypoints after all main entrypoints): other mods'
-        // items are registered by now, so id validation sees them.
-        BoxJsonLoader.loadAll();
-        // '#tag' entries cannot expand yet — item tags are only bound during
-        // the client's first resource load, well after every entrypoint.
-        // CLIENT_STARTED fires once that load (and the tag bind) is done;
-        // rescanning there lets tag entries finally expand. Error-carrying
-        // parses are never cache-reused (BoxJsonLoader), so this rescan
-        // re-parses instead of serving the early tag-less result.
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> BoxJsonLoader.loadAll());
+        // The client's only box load. The eager loads in the main and client
+        // entrypoints are gone on 26.x: item data components bind only after
+        // fabric's startClient hook (both entrypoints run inside
+        // Minecraft.<init>), so an ItemStack built there throws "Components
+        // not bound yet". CLIENT_STARTED itself still races the bind on
+        // 26.1.2 (2026-12-05 boot: one machine lost every item of the pass
+        // to the unbound NPE, an earlier boot parsed clean), so the load
+        // waits for the bind instead: poll from the first client tick with
+        // a canary ItemStack — "Components not bound yet" re-probes next
+        // tick and the first clean probe fires exactly one loadAll. By tick
+        // time the first resource load is also done: '#tag' entries can
+        // expand and other mods' items resolve. Error-carrying parses are
+        // never cache-reused (BoxJsonLoader), so this parse is always fresh.
+        ClientTickEvents.END_CLIENT_TICK.register(client -> pollClientBoxLoad());
 
         // Map the recycler {@code MenuType} to its screen.
         MenuScreens.register(ModMenus.ARMORY_RECYCLER.get(), ArmoryRecyclerScreen::new);
@@ -78,10 +82,40 @@ public final class CsgoBoxClient implements ClientModInitializer {
                 (payload, ctx) -> PacketTerminalState.handle(payload, new FabricPayloadContext(ctx)));
         ClientPlayNetworking.registerGlobalReceiver(PacketSyncBoxDefinitions.TYPE,
                 (payload, ctx) -> PacketSyncBoxDefinitions.handle(payload, new FabricPayloadContext(ctx)));
+        ClientPlayNetworking.registerGlobalReceiver(PacketSyncConfigFiles.TYPE,
+                (payload, ctx) -> PacketSyncConfigFiles.handle(payload, new FabricPayloadContext(ctx)));
     }
 
     private static void registerClientEvents() {
         ClickEvent.register();
         ScreenBlurBoost.register();
+    }
+
+    /** -1 = not started probing; 0..200 = ticks since the first probe;
+     *  -2 = done (loaded or gave up). */
+    private static int boxLoadPoll = -1;
+
+    /** Per-tick probe for the 26.x item-component bind (see the
+     *  registration comment above): a canary ItemStack throws "Components
+     *  not bound yet" until vanilla binds the item components, and the
+     *  first clean construction fires exactly one {@code loadAll()}. */
+    private static void pollClientBoxLoad() {
+        if (boxLoadPoll == -2) {
+            return;
+        }
+        try {
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE);
+        } catch (Throwable notBoundYet) {
+            if (boxLoadPoll < 0) {
+                boxLoadPoll = 0;
+            } else if (++boxLoadPoll > 200) {
+                boxLoadPoll = -2;
+                CsgoBox.LOGGER.warn("Item components never bound within 10s of ticking; skipping the client box load");
+            }
+            return;
+        }
+        boxLoadPoll = -2;
+        CsgoBox.LOGGER.info("Item components bound; loading boxes on the client");
+        BoxJsonLoader.loadAll();
     }
 }
