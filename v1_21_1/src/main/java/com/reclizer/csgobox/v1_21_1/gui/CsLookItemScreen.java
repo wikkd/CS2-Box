@@ -90,6 +90,9 @@ public class CsLookItemScreen extends Screen {
     /** Smoothed scroll offset for the lower text block (target follows wheel). */
     private float textScroll;
     private float textScrollTgt;
+    /** How far past either scroll end the wheel may drag the target before
+     *  the rubber-band spring in {@link #renderTextBlock} pulls it back. */
+    private static final float TEXT_OVERSCROLL = 26F;
     /** Source box id for grid-inspect entries (null elsewhere); feeds the
      *  more panel's drop-chance line. */
     private final ResourceLocation boxId;
@@ -1034,10 +1037,15 @@ public class CsLookItemScreen extends Screen {
      *  must leave the 74%H line free (fixed-top squares clamp directly;
      *  band-centred squares grow half their size past centre). */
     private int textMaxSquareSize() {
+        // Absolute-pixel geometry (works at any logical height): the square's
+        // bottom must leave a 24px text band above the divider. Percentage
+        // caps lose to previewTextureSize's 144px floor in low-res windows,
+        // where the square otherwise eats the whole band.
+        int limit = textDividerY() - 32;
         if (this.personMode) {
-            return Math.max(64, this.height * 44 / 100);
+            return Math.max(64, 2 * (limit - Math.round(this.height * 52F / 100F)));
         }
-        return Math.max(64, this.height * 44 / 100);
+        return Math.max(64, limit - this.height * 30 / 100);
     }
 
     /** Applies the text-block clamp to a computed model square. */
@@ -1060,15 +1068,23 @@ public class CsLookItemScreen extends Screen {
         int regionBottom = textDividerY() - 8;
         int regionH = Math.max(12, regionBottom - regionTop);
         int maxScroll = Math.max(0, this.textRowsHeight - regionH);
-        if (this.textScrollTgt > maxScroll) {
-            this.textScrollTgt = maxScroll;
+        // Rubber band: the wheel may push the target past either end; the
+        // target itself springs back each frame while the drawn offset
+        // chases it, so the content tugs at the edge and settles inside.
+        if (this.textScrollTgt < 0F) {
+            this.textScrollTgt += -this.textScrollTgt * 0.14F;
+        } else if (this.textScrollTgt > maxScroll) {
+            this.textScrollTgt += (maxScroll - this.textScrollTgt) * 0.14F;
         }
-        this.textScroll += (this.textScrollTgt - this.textScroll) * 0.35F;
+        this.textScroll += (this.textScrollTgt - this.textScroll) * 0.42F;
         if (Math.abs(this.textScrollTgt - this.textScroll) < 0.5F) {
             this.textScroll = this.textScrollTgt;
         }
         AnimRenderOps.scissor(recv, x0, regionTop, textRegionWidth(), regionH);
-        int y = regionTop + 4 - Math.round(this.textScroll);
+        // Sub-pixel glide: rows ride the unrounded offset so motion stays
+        // continuous instead of stepping whole pixels (drawString keeps the
+        // pose fraction).
+        float y = regionTop + 4 - this.textScroll;
         for (TextRow row : this.textRows) {
             int rh = rowHeight(row);
             if (y + rh > regionTop && y < regionBottom) {
@@ -1082,7 +1098,8 @@ public class CsLookItemScreen extends Screen {
         if (maxScroll > 0) {
             int trackH = regionH - 2;
             int thumbH = Math.max(12, (int) (trackH * (float) regionH / this.textRowsHeight));
-            int thumbY = regionTop + 1 + (int) ((trackH - thumbH) * (this.textScroll / maxScroll));
+            float frac = Math.max(0F, Math.min(1F, this.textScroll / maxScroll));
+            int thumbY = regionTop + 1 + (int) ((trackH - thumbH) * frac);
             int barX = x0 + textRegionWidth() - 3;
             AnimRenderOps.fill(recv, barX, regionTop + 1, barX + 2, regionTop + 1 + trackH, 0x40FFFFFF);
             AnimRenderOps.fill(recv, barX, thumbY, barX + 2, thumbY + thumbH, 0x90FFFFFF);
@@ -1255,11 +1272,16 @@ public class CsLookItemScreen extends Screen {
             return true;
         }
         // Item tab wheel zoom (CS2 examine scope); the drag state smooths it.
-        // CS2 examine text block: wheel scrolls the description region when
-        // the cursor is over it and it overflows; the model keeps zoom.
-        if (scrollY != 0 && textMaxScroll() > 0 && inTextRegion(mouseX, mouseY)) {
-            this.textScrollTgt = Math.max(0F, Math.min((float) textMaxScroll(),
-                    this.textScrollTgt - (float) (scrollY * 24)));
+        // CS2 examine text block: the wheel belongs to the description
+        // region whenever the cursor is over it (scrolls when it overflows,
+        // is consumed otherwise) - the model only zooms outside the region.
+        if (scrollY != 0 && inTextRegion(mouseX, mouseY)) {
+            int max = textMaxScroll();
+            if (max > 0) {
+                this.textScrollTgt = Math.max(-TEXT_OVERSCROLL,
+                        Math.min((float) max + TEXT_OVERSCROLL,
+                                this.textScrollTgt - (float) (scrollY * 30)));
+            }
             return true;
         }
         if (scrollY != 0 && !this.personMode) {
