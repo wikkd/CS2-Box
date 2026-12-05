@@ -1,8 +1,8 @@
 name: GameTest Integration
 
 # 集成测试门禁：在实际 MC 服务端内跑 GameTest 用例。
-# 覆盖 5 个平台（v1_21_1 / v26_1_2 / v26_2 / forge_1_18_2 / forge_1_20_1），
-# 与 docs/TESTING-PIPELINE.md §L3 的口径一致。
+# 覆盖 6 个平台（v1_21_1 / v26_1_2 / v26_2 / forge_1_18_2 / forge_1_20_1 /
+# fabric_26_1_2），与 docs/TESTING-PIPELINE.md §L3 的口径一致。
 #
 # 已知平台限制（2026-11-07 考古/实测，详见 docs/TESTING-PIPELINE.md §L3）：
 # - forge_26_1_2 / forge_26_2：MinecraftForge 26.x 保留了 @GameTest 注解与
@@ -13,7 +13,9 @@ name: GameTest Integration
 #   dev 专用服务器在上游 Loom officialMojangMappings 半重映射下崩于
 #   fabric-resource-loader-v0 的 server.LanguageMixin（与 runServer 同一
 #   已知问题，见 docs/PORTING-fabric.md），gametest run 同为 dev 服务器
-#   无法运行；上游修复后再加回矩阵。
+#   无法运行；上游修复后再加回矩阵。fabric_26_1_2 无此问题：MC 26.1+
+#   停止混淆、Loom 无重映射管线，LanguageMixin 崩溃源头不存在（2026-12-05
+#   本地 gameTestServer 实测 13 用例全过）。
 #
 # 用例源码守卫：扫描不到用例时跳过运行，避免空跑挂起；job 支持
 # @GameTestHolder/@GameTest 注解（NeoForge 21.1 / Forge legacy / Fabric）与
@@ -54,6 +56,10 @@ jobs:
             version_key: forge-1.20.1
             module: forge_1_20_1
             java: 17
+          - mc: fabric-26.1.2
+            version_key: fabric-26.1.2
+            module: fabric_26_1_2
+            java: 25
 
     steps:
       - uses: actions/checkout@v4

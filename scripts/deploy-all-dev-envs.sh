@@ -32,6 +32,10 @@
 #                  pack (no preview G1: chest boats are 1.19+).
 #   fabric_1_21_1  Already has IA/KC/TACZ; add vanilla test pack, modern_crate,
 #                  preview G1/IA/KC.
+#   fabric_26_1_2  The only 26.x line with loadable content mods: Point Blank
+#                  2.2.0 fabric + geckolib-fabric 5.5.3 (PB hard-requires
+#                  geckolib >= 5.5.2) + Jade/WTHIT/badpackets. Vanilla test
+#                  pack + modern_crate + preview G1 + pointblank-pack.
 #
 # Usage: ./scripts/deploy-all-dev-envs.sh [--dry-run]
 set -euo pipefail
@@ -280,6 +284,25 @@ copy_file compat-packs/preview-test-pack/preview_ia_vehicles.json "$R/config/csb
 copy_file compat-packs/preview-test-pack/preview_kc_food.json "$R/config/csbox"
 merge_prices preview-test-pack "$R/config/csbox"
 
+# --- fabric_26_1_2 ------------------------------------------------------
+echo
+echo "== fabric_26_1_2 (Fabric 26.1.2) =="
+R=fabric_26_1_2/run
+copy_mod "$STAGING/badpackets-fabric-0.12.2.jar" "$R/mods"
+copy_mod "$STAGING/jade-26.1.11+fabric.jar" "$R/mods"
+copy_mod "$STAGING/wthit-fabric-19.0.2.jar" "$R/mods"
+# PB content needs geckolib >= 5.5.2 on this line; loader boot fails without it.
+copy_mod "$STAGING/geckolib-fabric-26.1.2-5.5.3.jar" "$R/mods"
+copy_mod "$STAGING/pointblank-fabric-26.1.2-2.2.0.jar" "$R/mods"
+copy_pack test-pack "$R/config/csbox"
+merge_prices test-pack "$R/config/csbox"
+copy_file compat-packs/test-pack-fabric-1.21.1/modern_crate.json "$R/config/csbox"
+merge_prices test-pack-fabric-1.21.1 "$R/config/csbox"
+copy_file compat-packs/preview-test-pack/preview_g1_entities.json "$R/config/csbox"
+merge_prices preview-test-pack "$R/config/csbox"
+copy_pack pointblank-pack "$R/config/csbox"
+merge_prices pointblank-pack "$R/config/csbox"
+
 # --- summary ------------------------------------------------------------
 echo
 echo "== summary =="
@@ -288,7 +311,8 @@ for R in \
     v26_1_2/runs/client v26_1_2/runs/server \
     v26_2/runs/client v26_2/runs/server \
     forge_26_1_2/run forge_26_2/run \
-    forge_1_20_1/run forge_1_18_2/run fabric_1_21_1/run; do
+    forge_1_20_1/run forge_1_18_2/run fabric_1_21_1/run \
+    fabric_26_1_2/run; do
     [ -d "$R" ] || continue
     mods=$(find "$R/mods" -maxdepth 1 -type f -name '*.jar' 2>/dev/null | wc -l || true)
     boxes=$(find "$R/config/csbox" -maxdepth 1 -type f -name '*.json' 2>/dev/null | wc -l || true)

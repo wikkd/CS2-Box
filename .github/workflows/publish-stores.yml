@@ -163,6 +163,7 @@ jobs:
           echo "  neoforge 26.1.2: v26_1_2/build/libs/csgobox-26.1.2-${MOD_VERSION}.jar"
           echo "  neoforge 26.2:   v26_2/build/libs/csgobox-26.2-${MOD_VERSION}.jar"
           echo "  fabric   1.21.1: fabric_1_21_1/build/libs/csgobox-fabric-1.21.1-${MOD_VERSION}.jar"
+          echo "  fabric  26.1.2:  fabric_26_1_2/build/libs/csgobox-fabric-26.1.2-${MOD_VERSION}.jar"
           echo "  forge    1.18.2: forge_1_18_2/build/libs/csgobox-forge-1.18.2-${MOD_VERSION}-srg.jar"
           echo "  forge    1.20.1: forge_1_20_1/build/libs/csgobox-forge-1.20.1-${MOD_VERSION}-srg.jar"
           echo "  forge   26.1.2:  forge_26_1_2/build/libs/csgobox-forge-26.1.2-${MOD_VERSION}.jar"
@@ -226,6 +227,22 @@ jobs:
           game-versions: 1.21.1
           dependencies: |
             fabric-api@0.116.17+1.21.1(required)
+          changelog-file: build/release-notes.md
+
+      - name: Modrinth — Fabric 26.1.2
+        if: ${{ inputs.dry_run == false }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: fabric_26_1_2/build/libs/csgobox-fabric-26.1.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Fabric 26.1.2)
+          version: ${{ env.MOD_VERSION }}+26.1.2-fabric
+          version-type: ${{ inputs.version_type }}
+          loaders: fabric
+          game-versions: 26.1.2
+          dependencies: |
+            fabric-api@0.155.4+26.1.2(required)
           changelog-file: build/release-notes.md
 
       - name: Modrinth — Forge 1.18.2
@@ -343,6 +360,23 @@ jobs:
           loaders: fabric
           game-versions: 1.21.1
           java: 21
+          dependencies: |
+            fabric-api(required)
+          changelog-file: build/release-notes.md
+
+      - name: CurseForge — Fabric 26.1.2
+        if: ${{ inputs.dry_run == false && vars.CURSEFORGE_PROJECT_SLUG != '' }}
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          curseforge-id: ${{ vars.CURSEFORGE_PROJECT_SLUG }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: fabric_26_1_2/build/libs/csgobox-fabric-26.1.2-${{ env.MOD_VERSION }}.jar
+          name: CS2-Box ${{ env.MOD_VERSION }} (Fabric 26.1.2)
+          version: ${{ env.MOD_VERSION }}+26.1.2-fabric
+          version-type: ${{ inputs.version_type }}
+          loaders: fabric
+          game-versions: 26.1.2
+          java: 25
           dependencies: |
             fabric-api(required)
           changelog-file: build/release-notes.md

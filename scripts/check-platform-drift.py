@@ -5,11 +5,20 @@
 Checks that files mirrored across a platform family have NOT drifted *further*
 apart than the recorded baseline. Families (per AGENTS.md mirror discipline):
 
-  - v26_1_2  vs v26_2         (NeoForge 26.x, API-adapted)
-  - forge_26_1_2 vs forge_26_2 (Forge 26.x, API-adapted)
+  - v26_1_2  vs v26_2           (NeoForge 26.x, API-adapted)
+  - forge_26_1_2 vs forge_26_2  (Forge 26.x, API-adapted)
+  - v26_1_2  vs fabric_26_1_2   (Fabric 26.1.2 port of the NeoForge line;
+                                 mechanically adapted by port-fabric-2612.py,
+                                 so per-file diffs are large but stable —
+                                 baseline absorbs them, gate fires on growth)
 
-Cross-loader pairs are out of scope (NeoForge vs Forge APIs legitimately
-differ). GUI/render files legitimately carry hundreds of adapted lines — that
+Cross-loader pairs between the NeoForge and Forge lines are out of scope
+(loader APIs legitimately differ). fabric_1_21_1 stays out: its Loom remap
+era diverges too widely from v1_21_1 for a line-zip comparator to be
+meaningful. Files present in the base module but deliberately absent from
+the port (excluded by the port script) produce no entry and no signal —
+new-file coverage is the mirror script's job, not this gate's.
+GUI/render files legitimately carry hundreds of adapted lines — that
 is exactly why a single diff threshold does not work; instead we compare each
 file's current diff against its recorded baseline and only fail when a file
 drifted *beyond* its recorded value (or a previously identical file gained
@@ -35,6 +44,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 FAMILIES = [
     ("v26_1_2", "v26_2"),
     ("forge_26_1_2", "forge_26_2"),
+    ("v26_1_2", "fabric_26_1_2"),
 ]
 
 # Lines that legitimately differ between family members: the package statement
@@ -42,12 +52,12 @@ FAMILIES = [
 # must match byte-for-byte for "identical" files.
 PACKAGE_RE = re.compile(r"^\s*package\s+")
 SELF_IMPORT_RE = re.compile(
-    r"^\s*import\s+com\.reclizer\.csgobox\.(v26_1_2|v26_2|forge_26_1_2|forge_26_2)\.CsgoBox\s*;")
+    r"^\s*import\s+com\.reclizer\.csgobox\.(v26_1_2|v26_2|forge_26_1_2|forge_26_2|fabric_26_1_2)\.CsgoBox\s*;")
 # A family member may reference its own package by fully-qualified name (e.g.
 # `com.reclizer.csgobox.v26_1_2.box.BoxDefinition.MAX_KEYS` inside a packet
 # class). The sibling spells the same reference with ITS package token, which
 # is the intended shape, not divergence — fold the token before comparing.
-FAMILY_TOKEN_RE = re.compile(r"(v26_1_2|v26_2|forge_26_1_2|forge_26_2)")
+FAMILY_TOKEN_RE = re.compile(r"(v26_1_2|v26_2|forge_26_1_2|forge_26_2|fabric_26_1_2)")
 
 
 def norm(source: pathlib.Path) -> list[str]:

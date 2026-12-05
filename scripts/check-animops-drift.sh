@@ -11,7 +11,8 @@ cd "$ROOT"
 # Plain "platform era" pairs (macOS bash 3.2 has no associative arrays).
 PLATFORMS="v1_21_1 legacy
 v26_1_2 decoupled
-v26_2 decoupled"
+v26_2 decoupled
+fabric_26_1_2 decoupled"
 
 norm() {
   # Keep "public static" method signatures (multi-line safe), keep only the

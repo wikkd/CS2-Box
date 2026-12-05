@@ -48,7 +48,7 @@ python scripts/merge-prices.py compat-packs/<pack>/_prices.json config/csbox/_pr
 | `cobblemon-pack/` | Cobblemon（宝可梦） | 生产环境交付（前置 KFF，FG7 dev 无法加载——jar 为 `!` 休眠件） | 大师球/远古球系/进化石/携带物分档，含终端机 |
 | `create-aeronautics-pack/` | Create: Aeronautics | 仅 `v1_21_1` | 航空材料与螺旋桨（A 类零适配），含终端机 |
 | `create-pack/` | Create（蓝图预览） | `v1_21_1`（6.x）+ `forge_1_20_1`（6.0.8，2026-11-20 双端落地） | `create:schematic` 结构预览（>32768 方块/缺文件降级平面），含终端机 |
-| `pointblank-pack/` | Point Blank（点防御） | `forge_1_20_1` / `v1_21_1` / `fabric_1_21_1`（2.2.0 全线实测）；26.x 无构建不做 | 61 枪（数据驱动裸 id，零 NBT）+ 16 弹 + 配件/瞄具/皮肤/材料，含终端机；注意与 SBW 在 1.21.1 NeoForge 的 geckolib 版本冲突（见包 README） |
+| `pointblank-pack/` | Point Blank（点防御） | `forge_1_20_1` / `v1_21_1` / `fabric_1_21_1`（2.2.0 全线实测）；`fabric_26_1_2`（2.2.0 有精确 26.1.2 的 fabric 构建，2026-12-05 dev 实测，硬前置 geckolib-fabric ≥5.5.2）；26.x NeoForge/Forge 构建存在但尚未接线 | 61 枪（数据驱动裸 id，零 NBT）+ 16 弹 + 配件/瞄具/皮肤/材料，含终端机；注意与 SBW 在 1.21.1 NeoForge 的 geckolib 版本冲突（见包 README） |
 | `daffasarsenal-pack/` | Daffa's Arsenal | 依赖 TACZ 枪包本体的平台（`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1`） | 57 枪 + 6 弹 + 18 附件（TACZ `GunId`/`AmmoId`/`AttachmentId` 变体，命名空间 `daffas_arsenal`，mod id 同带下划线），含终端机 |
 | `test-pack-fabric-1.21.1/` | 无（原版 1.21 内容） | 仅 `fabric_1_21_1` | `components` 数据组件 / 1.21 新物品与新附魔 / 标签展开 |
 | `test-pack-forge-1.18.2/` | 无（原版 ≤1.18 内容） | 为 `forge_1_18_2` 编写验证 | `tag` NBT 直写（药水/自定义名）/ 标签展开 |
