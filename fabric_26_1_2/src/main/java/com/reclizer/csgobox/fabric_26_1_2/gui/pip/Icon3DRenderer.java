@@ -29,6 +29,9 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
  */
 public class Icon3DRenderer extends PictureInPictureRenderer<Icon3DRenderState> {
 
+    /** One-shot guard for the temporary [inspect-pip] probe line. */
+    private static final java.util.Set<String> PIP_LOGGED = new java.util.HashSet<>();
+
     public Icon3DRenderer(MultiBufferSource.BufferSource bufferSource) {
         super(bufferSource);
     }
@@ -58,6 +61,11 @@ public class Icon3DRenderer extends PictureInPictureRenderer<Icon3DRenderState> 
 
     @Override
     protected void renderToTexture(Icon3DRenderState renderState, PoseStack poseStack) {
+        // TEMPORARY inspect-route probe (strip with AnimRenderOps's set).
+        if (PIP_LOGGED.add("item")) {
+            com.reclizer.csgobox.fabric_26_1_2.CsgoBox.LOGGER.info(
+                    "[inspect-pip] item PIP render, span {}", renderState.modelSpan());
+        }
         poseStack.translate(
                 -renderState.modelCenterX(),
                 -renderState.modelCenterY(),

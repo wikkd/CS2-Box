@@ -417,7 +417,11 @@ public final class BoxItemCodec {
                 result.resultOrPartial(err -> errors.add("components." + key + ": " + err))
                         .ifPresent(v -> setComponent(builder, type, v));
             } catch (Exception e) {
-                errors.add("components." + key + ": " + e.getMessage());
+                // Registry lookups on bare JsonOps throw ClassCastException /
+                // NullPointerException with a null message — surface the
+                // class name instead of a bare "null".
+                errors.add("components." + key + ": "
+                        + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
             }
         }
         return new DecodeResult(builder.build(), errors);

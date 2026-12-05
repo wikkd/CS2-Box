@@ -44,6 +44,10 @@ import org.joml.Vector3f;
  */
 public class EntityIcon3DRenderer extends PictureInPictureRenderer<EntityIcon3DRenderState> {
 
+    /** One-shot guard for the temporary [inspect-pip] probe line. */
+    private static final java.util.Set<String> PIP_LOGGED = new java.util.HashSet<>();
+
+
     public EntityIcon3DRenderer(MultiBufferSource.BufferSource bufferSource) {
         super(bufferSource);
     }
@@ -68,6 +72,11 @@ public class EntityIcon3DRenderer extends PictureInPictureRenderer<EntityIcon3DR
 
     @Override
     protected void renderToTexture(EntityIcon3DRenderState renderState, PoseStack poseStack) {
+        // TEMPORARY inspect-route probe (strip with AnimRenderOps's set).
+        if (PIP_LOGGED.add(renderState.entityRenderState().getClass().getSimpleName())) {
+            com.reclizer.csgobox.fabric_26_1_2.CsgoBox.LOGGER.info(
+                    "[inspect-pip] entity PIP render for {}", renderState.entityRenderState().getClass().getSimpleName());
+        }
         // Vanilla's vertical flip, applied to points LAST (code-first =
         // outermost rotation): see the class doc for why this is rotateZ(PI)
         // and not a scale — vanilla heads its inventory-preview drag

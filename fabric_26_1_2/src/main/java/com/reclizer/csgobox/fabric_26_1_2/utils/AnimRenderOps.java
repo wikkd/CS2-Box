@@ -290,6 +290,7 @@ public final class AnimRenderOps {
         if (mc == null) {
             return;
         }
+        String routeId = BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
 
         // Vanilla-class preview conventions (26.x carries no mod-specific
         // strategies — the mod-version matrix admits no built mods here; the
@@ -306,6 +307,7 @@ public final class AnimRenderOps {
                 eggType = null;
             }
             if (eggType != null) {
+                logInspectRouteOnce(routeId + "|egg", routeId + " -> spawn-egg " + BuiltInRegistries.ENTITY_TYPE.getKey(eggType));
                 renderEntityPreviewForType(guiGraphics, item, player, cx, cy, rotation, scale,
                         eggType, entityDataOf(item));
                 return;
@@ -313,11 +315,13 @@ public final class AnimRenderOps {
         }
         Equippable equippable = item.get(DataComponents.EQUIPPABLE);
         if (equippable != null && HUMANOID_ARMOR_SLOTS.contains(equippable.slot())) {
+            logInspectRouteOnce(routeId + "|armor", routeId + " -> armor " + equippable.slot());
             renderArmorPlayerPreview(guiGraphics, item, player, cx, cy, rotation, scale, equippable.slot());
             return;
         }
         EntityType<?> summon = summonContainerEntityType(item);
         if (summon != null) {
+            logInspectRouteOnce(routeId + "|summon", routeId + " -> summon-container " + BuiltInRegistries.ENTITY_TYPE.getKey(summon));
             renderEntityPreviewForType(guiGraphics, item, player, cx, cy, rotation, scale, summon, null);
             return;
         }
@@ -375,10 +379,14 @@ public final class AnimRenderOps {
         // animal entities (raw chicken/chicken) and the item is the truth.
         EntityType<?> convention = conventionEntityType(item);
         boolean flatSprite = isFlatSpriteItem(mc, item, player);
+        logInspectRouteOnce(routeId + "|conv", routeId + " convention=" + (convention != null ? BuiltInRegistries.ENTITY_TYPE.getKey(convention) : null)
+                + " flatSprite=" + flatSprite);
         if (convention != null && flatSprite) {
             renderEntityPreviewForType(guiGraphics, item, player, cx, cy, rotation, scale, convention, null);
             return;
         }
+        logInspectRouteOnce(routeId + "|item3d", routeId + " -> item3D span=" + modelSpan
+                + " center=(" + modelCenterX + "," + modelCenterY + "," + modelCenterZ + ")");
 
         // (cx, cy) is the TOP-LEFT of the preview square (all 26.x callers
         // pass top-left; the PIP renderer centres the model inside it).
@@ -470,6 +478,19 @@ public final class AnimRenderOps {
      *  same-id entity convention was dead here. Aligned with the other three
      *  26.x platforms.</p> */
     private static final Map<ModelKey, Boolean> FLAT_ITEM_MODELS = new HashMap<>();
+
+    /** One-shot inspect-route diagnostics (2026-12-05, TEMPORARY — strip
+     *  once the fabric inspect fixes land): the fabric port's render path
+     *  was never runtime-verified (gametest boots a server only), so each
+     *  distinct route/geometry verdict logs once per item id — one boot of
+     *  the four problem items pins the whole chain. */
+    private static final Set<String> INSPECT_ROUTE_LOGGED = new HashSet<>();
+
+    private static void logInspectRouteOnce(String key, String msg) {
+        if (INSPECT_ROUTE_LOGGED.add(key)) {
+            CsgoBox.LOGGER.info("[inspect-route] {}", msg);
+        }
+    }
 
     private static boolean isFlatSpriteItem(Minecraft mc, ItemStack item, LivingEntity player) {
         ensureModelCacheClearer();
@@ -618,6 +639,8 @@ public final class AnimRenderOps {
         Entity entity = entityPreviewInstance(type, player.level());
         markPreviewMob(entity);
         if (entity == null) {
+            logInspectRouteOnce("entity|" + BuiltInRegistries.ENTITY_TYPE.getKey(type) + "|no-instance",
+                    "entity " + BuiltInRegistries.ENTITY_TYPE.getKey(type) + " -> 2D (instance creation failed)");
             renderItem2D(player, gg, stack, cx, cy, scale);
             return;
         }
@@ -730,6 +753,8 @@ public final class AnimRenderOps {
             state = null;
         }
         if (state == null) {
+            logInspectRouteOnce("entity|" + BuiltInRegistries.ENTITY_TYPE.getKey(type) + "|no-state",
+                    "entity " + BuiltInRegistries.ENTITY_TYPE.getKey(type) + " -> 2D (render state extraction failed)");
             renderItem2D(player, gg, stack, cx, cy, scale);
             return;
         }
@@ -756,6 +781,9 @@ public final class AnimRenderOps {
             return;
         }
         int textureSize = Math.max(1, Math.round(16.0F * scale));
+        logInspectRouteOnce("entity|" + BuiltInRegistries.ENTITY_TYPE.getKey(type) + "|geo",
+                "entity " + BuiltInRegistries.ENTITY_TYPE.getKey(type) + " bounds=" + bounds
+                        + " span=" + span + " centerY=" + previewCenterY + " tex=" + textureSize);
         // The PIP render target is built from x0..y1 and hard-clips the 3D
         // render at its edges, while scale() fits the model to the visible
         // square (textureSize). A diagonal drag projects up to the bbox
