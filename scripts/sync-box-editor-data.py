@@ -107,6 +107,18 @@ VERSIONS = [
         },
     },
     {
+        "key": "fabric-26.1.2",
+        "label": {"en": "26.1.2 (Fabric)", "zh": "26.1.2 (Fabric)"},
+        "short": {"en": "26.1.2 (Fabric)", "zh": "26.1.2 (Fabric)"},
+        "taczVariants": False,  # no TACZ build for fabric 26.1.2
+        "components": True,
+        "itemModel": True,  # MC 26.1 renders ns:path item-model icons directly
+        "note": {
+            "en": "Data Components; no id#variant price keys.",
+            "zh": "Data Components；价格表不使用 id#变体 子键。",
+        },
+    },
+    {
         "key": "forge-1.18.2",
         "label": {"en": "Forge 1.18.2", "zh": "Forge 1.18.2"},
         "short": {"en": "Forge 1.18.2", "zh": "Forge 1.18.2"},
