@@ -107,6 +107,26 @@ probe('negotiation rounds above the cap', (s) => { s.meta.negRounds = 9; }, 'met
 probe('negotiation timeout below 0',      (s) => { s.meta.negTimeout = -1; }, 'meta.negotiation');
 probe('negotiation bias outside range',   (s) => { s.meta.negBias = 12; }, 'meta.negotiation');
 
+/* ---- v2.1.1 scope (save / server range) ---- */
+probe('scope mode without any key',        (s) => { s.meta.scopeMode = 'only'; s.meta.scopeKeysText = ''; }, 'meta.scope');
+probe('scope above the 64-key cap',        (s) => { s.meta.scopeMode = 'only'; s.meta.scopeKeysText = Array.from({ length: 65 }, (_, i) => 'k' + i).join(','); }, 'meta.scope');
+probe('scope key longer than 128 chars',   (s) => { s.meta.scopeMode = 'except'; s.meta.scopeKeysText = 'x'.repeat(129); }, 'meta.scope');
+test('validator keeps a malformed imported scope verbatim until edited', () => {
+  // both lists at once: the game rejects the box, so the editor must not
+  // quietly widen it — buildBox re-emits the source value as-is
+  const src = { ...JSON.parse(JSON.stringify(BASE_DOC)), scope: { only: ['a'], except: ['b'] } };
+  const res = NS.boxToState(src, 'probe');
+  assert.ok(issueAt(NS.validate(res.state, '1.21.1'), 'meta.scope', 'error'));
+  assert.deepEqual(NS.buildBox(res.state).scope, { only: ['a'], except: ['b'] });
+  // editing either field re-enters the rule from the two fields
+  res.state.meta.scopeKeysText = 'a, c';
+  delete res.state.meta.scopeRaw; // app.js applyField() drops it on edit
+  assert.deepEqual(NS.buildBox(res.state).scope, { only: ['a', 'c'] });
+  const st = NS.boxToState({ ...JSON.parse(JSON.stringify(BASE_DOC)), scope: 'everywhere' }, 'probe').state;
+  assert.ok(issueAt(NS.validate(st, '1.21.1'), 'meta.scope', 'error'), 'non-object scope flagged');
+  assert.equal(NS.buildBox(st).scope, 'everywhere');
+});
+
 /* ---- v2.x custom tier array ("grades") ---- */
 function withTiers(mutateTiers) {
   return (s) => {
@@ -131,6 +151,21 @@ probe('reversed price range',             (s) => { s.priceRows['minecraft:diamon
 probe('price above Java int bound',       (s) => { s.priceRows['minecraft:diamond'] = { price: '99999999999' }; }, 'prices.minecraft:diamond');
 probe('price variant without TACZ',       (s) => { s.taczEnabled = false; s.priceRows['minecraft:diamond'] = { price: '10' }; s.priceRows['minecraft:diamond#x'] = { price: '10' }; }, 'prices.minecraft:diamond#x');
 
+/* price-table values: the v2.1.1 advanced JSON editor (badPriceAdvanced probes) */
+function advanced(text) {
+  // pool keys are synthesized by collectPriceRows; the row exists once edited
+  return (s) => {
+    const row = s.priceRows['minecraft:diamond']
+      || (s.priceRows['minecraft:diamond'] = { price: '', pinned: false });
+    NS.setPriceAdvanced(row, text);
+  };
+}
+probe('advanced price that is not JSON',   advanced('{oops'), 'prices.minecraft:diamond');
+probe('advanced price with two defaults',  advanced('[60, 80, {"price": 120, "scope": {"only": ["skyblock-1"]}}]'), 'prices.minecraft:diamond');
+probe('advanced price with a bad scope',   advanced('{"price": 120, "scope": {"only": []}}'), 'prices.minecraft:diamond');
+probe('advanced price object with unknown field', advanced('{"price": 120, "cost": 1}'), 'prices.minecraft:diamond');
+probe('advanced tier list with a negative price', advanced('[60, {"price": -1}]'), 'prices.minecraft:diamond');
+
 test('invalid price value on a non-pool row still flagged', () => {
   const st = freshState();
   st.priceRows['minecraft:stone'] = { price: 'oops' };
@@ -151,6 +186,8 @@ const COVERED = new Set([
   'available_until', 'open_cost', 'sound', 'upgrade', 'negotiation',
   // v2.1.1 drop-source expansion (RP-04)
   'fishing_rate',
+  // v2.1.1 save / server range
+  'scope',
 ]);
 
 const SKIPPED = new Map([
@@ -187,11 +224,20 @@ test('coverage map references only real schema properties', () => {
 
 /* ---- 3: baked data must match the prices schema shape ---- */
 
-test('prices schema allows integers ≥ 0 or [min, max] pairs', () => {
+test('prices schema allows integers ≥ 0 or [min, max] pairs, plus the v2.1.1 forms', () => {
   const oneOf = pricesSchema.additionalProperties.oneOf;
-  assert.ok(Array.isArray(oneOf) && oneOf.length === 2);
-  assert.equal(oneOf[0].type, 'integer');
-  assert.deepEqual(oneOf[1].minItems, 2);
+  assert.ok(Array.isArray(oneOf) && oneOf.length === 4);
+  // the first two are the $refs of the original pair; the runtime shapes they
+  // point at must stay what they were
+  const def = (ref) => pricesSchema.$defs[ref.replace('#/$defs/', '')];
+  assert.equal(def(oneOf[0].$ref).type, 'integer');
+  assert.equal(def(oneOf[1].$ref).minItems, 2);
+  assert.deepEqual(Object.keys(def(oneOf[2].$ref).properties).sort(), ['price', 'scope']);
+  // a tier list is told apart from the plain range by holding an object
+  assert.equal(def(oneOf[3].$ref).contains.type, 'object');
+  // both schemas describe one shared "scope" shape (box: inline, prices: $defs)
+  assert.deepEqual(Object.keys(boxSchema.properties.scope.properties).sort(), ['except', 'only']);
+  assert.deepEqual(Object.keys(def('scope').properties).sort(), ['except', 'only']);
 });
 
 function assertPriceShape(prices, label) {

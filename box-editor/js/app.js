@@ -1396,8 +1396,18 @@
         for (const k of Object.keys(parsed)) {
           const v = parsed[k];
           const p = NS.parsePriceInput(v);
-          if (/^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$/.test(k) && p) ok.push({ key: k, price: p.min === p.max ? String(p.min) : p.min + '-' + p.max });
-          else bad++;
+          if (/^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$/.test(k) && p) {
+            ok.push({ key: k, price: p.min === p.max ? String(p.min) : p.min + '-' + p.max });
+            continue;
+          }
+          // v2.1.1 {price, scope} object / tier list: kept whole, the cell
+          // shows the tier an unscoped lookup resolves to
+          const adv = NS.parsePriceValue(v);
+          if (/^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$/.test(k) && adv.ok && adv.simple === null) {
+            ok.push({ key: k, price: adv.def.min === adv.def.max ? String(adv.def.min) : adv.def.min + '-' + adv.def.max, raw: v });
+            continue;
+          }
+          bad++;
         }
         return { ok, bad };
       }
@@ -1458,7 +1468,11 @@
       const res = parsePastePrices(text);
       if (res.ok.length) {
         pushHistory();
-        for (const r of res.ok) state.priceRows[r.key] = { price: String(r.price), pinned: true };
+        for (const r of res.ok) {
+          state.priceRows[r.key] = r.raw === undefined
+            ? { price: String(r.price), pinned: true }
+            : { price: String(r.price), pinned: true, raw: JSON.parse(JSON.stringify(r.raw)) };
+        }
         rebuildPrices();
         schedulePreview();
         toast(t('toast.pastedPrices', { n: res.ok.length }));
@@ -2148,6 +2162,10 @@
         onPriceInput(el);
         return;
       }
+      if (el.dataset.role === 'price-advanced-input') {
+        onPriceAdvancedInput(el);
+        return;
+      }
       if (el.dataset.role === 'name-color') {
         onNameColor(el.value);
         return;
@@ -2221,6 +2239,8 @@
         }
       }
       if (f === 'meta.type') renderForm();
+      // the keys input is disabled while "everywhere" is selected
+      if (f === 'meta.scopeMode') rebuildMeta();
       schedulePreview();
     });
 
@@ -2389,8 +2409,18 @@
           pushHistory();
           const key = btn.dataset.key;
           delete state.priceRows[key];
+          priceAdvOpen.delete(key);
           rebuildPrices();
           schedulePreview();
+          break;
+        }
+        case 'price-advanced': {
+          const key = btn.dataset.key;
+          if (priceAdvOpen.has(key)) priceAdvOpen.delete(key);
+          else priceAdvOpen.add(key);
+          rebuildPrices();
+          const opened = document.querySelector('#card-prices textarea[data-role="price-advanced-input"][data-key="' + CSS.escape(key) + '"]');
+          if (opened) opened.focus();
           break;
         }
         case 'load-example': {
@@ -2598,6 +2628,9 @@
         state.meta.random[Number(parts[2])] = value;
       } else {
         state.meta[parts[1]] = value;
+        // editing either scope field re-enters the rule: the malformed source
+        // value kept in scopeRaw is dropped and buildBox writes the fields
+        if (parts[1] === 'scopeMode' || parts[1] === 'scopeKeysText') delete state.meta.scopeRaw;
       }
       return;
     }
@@ -2626,7 +2659,26 @@
     scheduleHistory(); // debounced like other text inputs (600 ms quiet burst)
     const key = el.dataset.key;
     if (!state.priceRows[key]) state.priceRows[key] = { price: '', pinned: true };
-    state.priceRows[key].price = el.value;
+    const row = state.priceRows[key];
+    row.price = el.value;
+    // typing a plain price replaces an advanced {price, scope} / tier-list value
+    delete row.raw;
+    delete row.advancedText;
+    delete row.advancedError;
+    updatePriceRowCells(key);
+    schedulePreview();
+  }
+
+  /** v2.1.1 per-row advanced price JSON ({price, scope} object / tier list).
+   *  Keys whose editor row is open; view state only, never persisted. */
+  const priceAdvOpen = new Set();
+
+  function onPriceAdvancedInput(el) {
+    scheduleHistory();
+    const key = el.dataset.key;
+    if (!state.priceRows[key]) state.priceRows[key] = { price: '', pinned: true };
+    const res = NS.setPriceAdvanced(state.priceRows[key], el.value);
+    el.classList.toggle('danger-input', !res.ok);
     updatePriceRowCells(key);
     schedulePreview();
   }
@@ -2770,6 +2822,18 @@
       '</div>' +
       '<div class="row">' +
       '<label data-help="meta.requiresHelp">' + esc(t('meta.requires')) + '<input data-f="meta.requiresText" value="' + esc(m.requiresText) + '" placeholder="tacz" class="grow"></label>' +
+      '</div>' +
+      // v2.1.1 scope: where the box applies. The keys input stays editable only
+      // while a restriction is selected ("everywhere" exports no scope field).
+      '<div class="row">' +
+      '<label data-help="meta.scopeHelp">' + esc(t('meta.scope')) +
+      select('meta.scopeMode', [
+        ['', t('meta.scope.global')],
+        ['only', t('meta.scope.only')],
+        ['except', t('meta.scope.except')],
+      ], m.scopeMode) +
+      '</label>' +
+      '<label class="grow" data-help="meta.scopeKeysHelp"><input data-f="meta.scopeKeysText" value="' + esc(m.scopeKeysText) + '" placeholder="' + esc(t('meta.scopeKeysPh')) + '" class="grow"' + (m.scopeMode ? '' : ' disabled') + '></label>' +
       '</div>' +
       '<datalist id="csbox-key-list">' +
       (DATA.keySuggestions || []).map((k) =>
@@ -3212,20 +3276,48 @@
           ? String(Math.ceil(parsed.min * 0.9))
           : String(Math.ceil(parsed.min * 0.9)) + '–' + String(Math.ceil(parsed.max * 0.9));
       }
-      let status = priced ? t('prices.state.priced') : (r.key.includes('#') && !taczVisible() ? t('prices.variantUnsupported') : t('prices.state.default'));
+      const removable = r.row.pinned && !r.grades.size;
       const isCustom = Array.isArray(state.tiers) && state.tiers.length > 0;
+      // v2.1.1 advanced value: a {price, scope} object or a tier list (raw), or
+      // JSON text that is not a valid value yet (advancedText) — flagged
+      const advanced = r.row.advancedText != null;
+      const tiered = !advanced && r.row.raw != null;
+      let status = t('prices.state.priced');
+      let statusCls = 'ok';
+      if (advanced) { status = t('prices.state.advancedBad'); statusCls = 'warn'; }
+      else if (tiered) { status = t('prices.state.tiered'); }
+      else if (!priced) {
+        status = r.key.includes('#') && !taczVisible() ? t('prices.variantUnsupported') : t('prices.state.default');
+        statusCls = r.key.includes('#') && !taczVisible() ? 'warn' : 'muted';
+      }
       const gradeTag = r.grades.size
         ? [...r.grades].sort((a, b) => a - b).map((g) =>
             isCustom ? esc(((state.tiers[g - 1] || {}).id || ('g' + g))) : 'g' + g).join(',')
         : '<span class="extra-tag">' + esc(t('prices.state.extra')) + '</span>';
-      const removable = r.row.pinned && !r.grades.size;
+      const advOpen = priceAdvOpen.has(r.key);
+      // The advanced box starts from what the row holds: the pending text, the
+      // raw value, or the plain cell value as JSON.
+      let advText;
+      if (r.row.advancedText != null) advText = r.row.advancedText;
+      else if (r.row.raw != null) advText = JSON.stringify(r.row.raw, null, 2);
+      else advText = parsed ? (parsed.min === parsed.max ? String(parsed.min) : JSON.stringify([parsed.min, parsed.max])) : '';
       return '<tr data-price-key="' + esc(r.key) + '">' +
         '<td class="key-cell"><code>' + esc(r.key) + '</code><span class="tiny muted">' + gradeTag + '</span></td>' +
-        '<td><input data-help="prices.priceHelp" data-role="price-input" data-key="' + esc(r.key) + '" value="' + esc(price === '' ? '' : price) + '" type="text" inputmode="numeric" class="price-input" placeholder="—"></td>' +
+        '<td><input data-help="prices.priceHelp" data-role="price-input" data-key="' + esc(r.key) + '" value="' + esc(price === '' ? '' : price) + '" type="text" inputmode="numeric" class="price-input' + (tiered ? ' tiered-input' : '') + '" placeholder="—"></td>' +
         '<td class="recycle-cell">' + esc(recycle) + '</td>' +
-        '<td class="status-cell status-' + (priced ? 'ok' : (r.key.includes('#') && !taczVisible() ? 'warn' : 'muted')) + '">' + esc(status) + '</td>' +
-        '<td>' + (removable ? '<button class="btn small danger" data-action="del-price-key" data-key="' + esc(r.key) + '" aria-label="' + esc(t('prices.remove')) + '">' + esc(t('prices.remove')) + '</button>' : '') + '</td>' +
-        '</tr>';
+        '<td class="status-cell status-' + statusCls + '">' + esc(status) + '</td>' +
+        '<td class="price-actions">' +
+          '<button class="btn small' + (advOpen || advanced || tiered ? ' accent' : '') + '" data-action="price-advanced" data-key="' + esc(r.key) + '" data-help="prices.advancedHelp" aria-expanded="' + (advOpen ? 'true' : 'false') + '">' + esc(t('prices.advancedBtn')) + '</button>' +
+          (removable ? '<button class="btn small danger" data-action="del-price-key" data-key="' + esc(r.key) + '" aria-label="' + esc(t('prices.remove')) + '">' + esc(t('prices.remove')) + '</button>' : '') +
+        '</td>' +
+        '</tr>' +
+        (advOpen
+          ? '<tr class="price-adv-row"><td colspan="5">' +
+              '<label class="grow">' + esc(t('prices.advanced')) +
+              '<textarea data-role="price-advanced-input" data-key="' + esc(r.key) + '" rows="3" spellcheck="false" class="' + (advanced ? 'danger-input' : '') + '">' + esc(advText) + '</textarea>' +
+              '<span class="help tiny">' + esc(t('prices.advancedHelp')) + '</span></label>' +
+            '</td></tr>'
+          : '');
     }).join('');
     // EV / value panel: per-grade chance and expected value per open, priced
     // at the midpoint (ranges) — mirrors the recycle column's 90% rule.
@@ -3277,7 +3369,8 @@
   function updatePriceRowCells(key) {
     const row = document.querySelector('#card-prices tr[data-price-key="' + CSS.escape(key) + '"]');
     if (!row) return;
-    const price = state.priceRows[key] && state.priceRows[key].price;
+    const data = state.priceRows[key] || {};
+    const price = data.price;
     const parsed = NS.parsePriceInput(price);
     const priced = !!parsed;
     const rc = row.querySelector('.recycle-cell');
@@ -3290,12 +3383,16 @@
     if (sc) {
       let status;
       let cls;
-      if (priced) { status = t('prices.state.priced'); cls = 'ok'; }
+      if (data.advancedText != null) { status = t('prices.state.advancedBad'); cls = 'warn'; }
+      else if (data.raw != null) { status = t('prices.state.tiered'); cls = 'ok'; }
+      else if (priced) { status = t('prices.state.priced'); cls = 'ok'; }
       else if (key.includes('#') && !taczVisible()) { status = t('prices.variantUnsupported'); cls = 'warn'; }
       else { status = t('prices.state.default'); cls = 'muted'; }
       sc.textContent = status;
       sc.className = 'status-cell status-' + cls;
     }
+    const cell = row.querySelector('.price-input');
+    if (cell) cell.classList.toggle('tiered-input', data.raw != null && data.advancedText == null);
   }
 
   /* ------------------------------ collapsible sections ------------------------------ */
@@ -3665,6 +3762,10 @@
       const g = DATA.gradeNames[gi] || {};
       out.grade = g[I18N.lang] || g.zh || out.grade;
     }
+    // the advanced-price error arrives as a key suffix (v.priceAdv.<reason>)
+    if (typeof out.reason === 'string' && out.reason.indexOf('v.priceAdv.') === 0) {
+      out.reason = t(out.reason);
+    }
     return out;
   }
 
@@ -3998,9 +4099,13 @@
     }
     if (obj.name !== undefined || obj.type !== undefined) return 'box';
     const keys = Object.keys(obj);
+    // Shape only, deliberately loose: an invalid entry is skipped by
+    // mergePrices, but must not make the whole table unrecognizable. The
+    // v2.1.1 {price, scope} object and tier list count as price values too.
     const priceValueOk = (v) =>
         typeof v === 'number' ||
-        (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number'));
+        (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number')) ||
+        NS.isAdvancedPriceValue(v);
     if (keys.every((k) => /^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$/.test(k)) &&
         keys.every((k) => priceValueOk(obj[k]))) {
       return 'prices';

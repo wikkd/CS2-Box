@@ -363,6 +363,17 @@ textarea { resize: vertical; font-family: var(--mono); font-size: 12px; line-hei
 .extra-tag { font-size: 10.5px; color: var(--info); }
 .add-key-row { display: flex; gap: 8px; margin-top: 10px; }
 
+/* v2.1.1 advanced price editor: the per-row {price, scope} object / tier list.
+   The row sits under its price row and holds one JSON textarea. */
+.price-actions { white-space: nowrap; text-align: right; }
+.price-actions .btn { box-shadow: none; }
+.price-adv-row td { padding-top: 0; }
+.price-adv-row label { display: block; font-size: 12px; }
+.price-adv-row textarea { width: 100%; margin-top: 4px; }
+.price-adv-row .help { display: block; margin-top: 4px; }
+/* the cell shows the default tier of a tiered / scoped value, not the whole entry */
+.price-input.tiered-input { border-style: dashed; }
+
 /* ---------- preview ---------- */
 .preview-toolbar {
   display: flex;

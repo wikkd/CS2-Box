@@ -77,6 +77,33 @@ window.CSBDATA = {
           },
           "description": "v2.0.1: list of mod ids that must be loaded; the box is skipped with an error when any is missing."
         },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "only": {
+              "$ref": "#/$defs/scopeKeys",
+              "description": "v2.1.1: whitelist — the box only applies on the saves / servers whose identity key is listed."
+            },
+            "except": {
+              "$ref": "#/$defs/scopeKeys",
+              "description": "v2.1.1: blacklist — the box applies everywhere except on the listed saves / servers."
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "only"
+              ]
+            },
+            {
+              "required": [
+                "except"
+              ]
+            }
+          ],
+          "description": "v2.1.1: where this box applies; absent = every save and server. A key is compared for exact equality (case-sensitive, trimmed) against the current identity keys: the id in config/csbox/_server.json, the world folder name, plus the display name on a single-player save — /csbox scope lists them. Exactly one of only / except, and the list must not be empty; a malformed scope rejects the box rather than widening it."
+        },
         "icon": {
           "oneOf": [
             {
@@ -295,6 +322,17 @@ window.CSBDATA = {
         }
       },
       "$defs": {
+        "scopeKeys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "description": "Save / server identity keys (at most 64, at most 128 characters each)."
+        },
         "grade": {
           "type": "array",
           "items": {
@@ -455,7 +493,7 @@ window.CSBDATA = {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "$id": "https://csgobox.reclizer.com/schemas/prices.schema.json",
       "title": "CS2-Box Price Table",
-      "description": "Central terminal price table (config/csbox/_prices.json). Keys are item registry ids ('minecraft:diamond_sword') or id#variant sub-keys for NBT-distinguished items ('tacz:modern_kinetic_gun#tacz:deagle_golden'); values are a fixed non-negative integer ('200') or an inclusive random range '[min, max]' ('[1500, 3000]', same style as the count interval) in Armory Points — ranges are sampled once per terminal offer / recycle. Items without an entry have NO price: terminals never offer them, the recycler pays 0, and boxes containing unpriced id entries refuse to load (loot_table entries are the only exception and are never offered). The underscore prefix keeps the file out of the box scan.",
+      "description": "Central terminal price table (config/csbox/_prices.json). Keys are item registry ids ('minecraft:diamond_sword') or id#variant sub-keys for NBT-distinguished items ('tacz:modern_kinetic_gun#tacz:deagle_golden'); values are a fixed non-negative integer ('200') or an inclusive random range '[min, max]' ('[1500, 3000]', same style as the count interval) in Armory Points — ranges are sampled once per terminal offer / recycle. Items without an entry have NO price: terminals never offer them, the recycler pays 0, and boxes containing unpriced id entries refuse to load (loot_table entries are the only exception and are never offered). v2.1.1 adds two optional forms built from the same two: a {\"price\": ..., \"scope\": {...}} object, and a tier list mixing prices with such objects — per key the first tier whose scope matches the current save / server wins, else the one tier without a scope (the default; at most one, reported at runtime). The underscore prefix keeps the file out of the box scan.",
       "type": "object",
       "propertyNames": {
         "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$"
@@ -463,21 +501,120 @@ window.CSBDATA = {
       "additionalProperties": {
         "oneOf": [
           {
-            "type": "integer",
-            "minimum": 0,
+            "$ref": "#/$defs/price",
             "description": "Fixed terminal purchase price in Armory Points for the item id (or id#variant)."
           },
           {
-            "type": "array",
-            "minItems": 2,
-            "maxItems": 2,
-            "items": {
-              "type": "integer",
-              "minimum": 0
-            },
+            "$ref": "#/$defs/range",
             "description": "Random price range [min, max] (inclusive) in Armory Points; sampled once per terminal offer (and per recycle). min must not exceed max (reported at runtime)."
+          },
+          {
+            "$ref": "#/$defs/scopedPrice",
+            "description": "v2.1.1: one price with an optional scope."
+          },
+          {
+            "$ref": "#/$defs/tierList",
+            "description": "v2.1.1: several tiers for the same key, e.g. [60, {\"price\": 120, \"scope\": {\"only\": [\"skyblock-1\"]}}] — 120 on skyblock-1, 60 everywhere else."
           }
         ]
+      },
+      "$defs": {
+        "price": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "only": {
+              "$ref": "#/$defs/scopeKeys",
+              "description": "Whitelist — the tier applies on the saves / servers whose identity key is listed."
+            },
+            "except": {
+              "$ref": "#/$defs/scopeKeys",
+              "description": "Blacklist — the tier applies everywhere except on the listed saves / servers."
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "only"
+              ]
+            },
+            {
+              "required": [
+                "except"
+              ]
+            }
+          ],
+          "description": "Same shape as a box's scope; the identity keys come from /csbox scope."
+        },
+        "scopeKeys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "scopedPrice": {
+          "type": "object",
+          "properties": {
+            "price": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/price"
+                },
+                {
+                  "$ref": "#/$defs/range"
+                }
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/scope"
+            }
+          },
+          "required": [
+            "price"
+          ],
+          "additionalProperties": false
+        },
+        "tier": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/price"
+            },
+            {
+              "$ref": "#/$defs/range"
+            },
+            {
+              "$ref": "#/$defs/scopedPrice"
+            }
+          ]
+        },
+        "tierList": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/tier"
+          },
+          "contains": {
+            "type": "object"
+          },
+          "description": "At least one element must be a {price, scope} object — an array without one is read as the plain [min, max] range."
+        }
       }
     }
   },

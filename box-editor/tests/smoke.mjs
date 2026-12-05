@@ -162,6 +162,40 @@ try {
   check('configured icon still prompts a hint in basic mode',
     (await page.locator('#card-meta .icon-hidden-hint').count()) === 1);
 
+  // v2.1.1 scope: "everywhere" keeps the keys input disabled and exports no
+  // scope field; picking a mode and typing keys puts "scope" into the preview.
+  const scopeSel = page.locator('[data-f="meta.scopeMode"]');
+  const scopeKeys = page.locator('[data-f="meta.scopeKeysText"]');
+  check('scope mode select offers everywhere / only / except',
+    (await scopeSel.locator('option').count()) === 3);
+  check('scope keys input disabled while everywhere', await scopeKeys.isDisabled());
+  await scopeSel.selectOption('only');
+  await page.waitForTimeout(150);
+  check('scope keys input enabled once a mode is picked', !(await scopeKeys.isDisabled()));
+  await scopeKeys.fill('skyblock-1, smp-a');
+  await page.waitForTimeout(250);
+  const scopedPreview = JSON.parse(await page.locator('#json-preview').innerText());
+  check('scope only list reaches the preview',
+    JSON.stringify(scopedPreview.scope) === JSON.stringify({ only: ['skyblock-1', 'smp-a'] }),
+    JSON.stringify(scopedPreview.scope));
+  await scopeSel.selectOption('except');
+  await page.waitForTimeout(250);
+  const exceptPreview = JSON.parse(await page.locator('#json-preview').innerText());
+  check('switching the mode keeps the keys',
+    JSON.stringify(exceptPreview.scope) === JSON.stringify({ except: ['skyblock-1', 'smp-a'] }),
+    JSON.stringify(exceptPreview.scope));
+  await scopeKeys.fill('');
+  await scopeSel.selectOption('');
+  await page.waitForTimeout(250);
+  const unscopedPreview = JSON.parse(await page.locator('#json-preview').innerText());
+  check('scope field gone after switching back to everywhere', unscopedPreview.scope === undefined);
+  await scopeSel.selectOption('only');
+  await page.waitForTimeout(600); // validation is debounced behind the preview rebuild
+  const scopeIssue = (await page.locator('#issues-root').textContent()) || '';
+  check('a scope mode without keys is reported', /生效范围|scope/i.test(scopeIssue), (scopeIssue || '').slice(0, 60));
+  await scopeSel.selectOption('');
+  await page.waitForTimeout(250);
+
   // TACZ card and per-item enchant fields are gated behind Advanced too
   check('TACZ card hidden in basic mode', (await page.locator('#card-tacz').count()) === 0);
   check('enchant selector hidden in basic mode',
@@ -599,6 +633,49 @@ try {
     JSON.stringify(rangeObj['minecraft:test_range']) === '[1500,3000]' &&
     (await page.locator('tr[data-price-key="minecraft:test_range"] input.price-input').inputValue()) === '1500-3000',
     'serialized=' + JSON.stringify(rangeObj['minecraft:test_range']));
+
+  /* ---- v2.1.1 advanced prices: {price, scope} object and tier list ---- */
+  const tierList = [60, { price: 120, scope: { only: ['skyblock-1'] } }];
+  const scopedObj = { price: 5, scope: { only: ['skyblock-1'] } };
+  await page.click('[data-action="paste-prices"]');
+  await page.fill('#paste-textarea', JSON.stringify({
+    'minecraft:test_tiered': tierList, 'minecraft:test_scoped': scopedObj,
+  }));
+  await page.click('#paste-do');
+  await page.waitForTimeout(350);
+  const tieredRow = page.locator('tr[data-price-key="minecraft:test_tiered"]');
+  const tieredCell = await tieredRow.locator('input.price-input').inputValue();
+  check('tiered price import: the cell shows the default tier', tieredCell === '60', 'cell=' + tieredCell);
+  check('tiered row is marked', /多档|Tiered/.test((await tieredRow.locator('.status-cell').textContent()) || ''));
+  const advPreview = JSON.parse((await page.locator('#json-preview').textContent()) || '{}');
+  check('tiered / scoped prices serialize verbatim',
+    JSON.stringify(advPreview['minecraft:test_tiered']) === JSON.stringify(tierList) &&
+    JSON.stringify(advPreview['minecraft:test_scoped']) === JSON.stringify(scopedObj),
+    JSON.stringify(advPreview['minecraft:test_tiered']));
+  check('every price row offers the advanced editor button',
+    (await tieredRow.locator('[data-action="price-advanced"]').count()) === 1);
+  await tieredRow.locator('[data-action="price-advanced"]').click();
+  const advBox = page.locator('textarea[data-role="price-advanced-input"][data-key="minecraft:test_tiered"]');
+  check('advanced editor opens with the current value as JSON', (await advBox.count()) === 1 &&
+    JSON.stringify(JSON.parse(await advBox.inputValue())) === JSON.stringify(tierList));
+  await advBox.fill('{"price": ');
+  await page.waitForTimeout(600);
+  check('invalid advanced JSON marks the row',
+    /有误|Invalid/.test((await tieredRow.locator('.status-cell').textContent()) || ''));
+  const advIssue = (await page.locator('#issues-root').textContent()) || '';
+  check('invalid advanced JSON is reported in the issues panel', /test_tiered/.test(advIssue) && /JSON/.test(advIssue));
+  const dropped = JSON.parse((await page.locator('#json-preview').textContent()) || '{}');
+  check('invalid advanced price is left out of _prices.json', dropped['minecraft:test_tiered'] === undefined);
+  await advBox.fill('[60, {"price": 120, "scope": {"only": ["skyblock-2"]}}]');
+  await page.waitForTimeout(350);
+  const fixed = JSON.parse((await page.locator('#json-preview').textContent()) || '{}');
+  check('advanced editor writes a valid tier list',
+    JSON.stringify(fixed['minecraft:test_tiered']) === JSON.stringify([60, { price: 120, scope: { only: ['skyblock-2'] } }]));
+  await tieredRow.locator('input.price-input').fill('75');
+  await page.waitForTimeout(350);
+  const plain = JSON.parse((await page.locator('#json-preview').textContent()) || '{}');
+  check('typing a plain price replaces the advanced value', plain['minecraft:test_tiered'] === 75,
+    'serialized=' + JSON.stringify(plain['minecraft:test_tiered']));
 
   /* ---- multi-crate JSON import (terminals + plain crates at once) ---- */
   // Run on a fresh draft: the example draft ships with its own price table and

@@ -72,6 +72,33 @@
       },
       "description": "v2.0.1: list of mod ids that must be loaded; the box is skipped with an error when any is missing."
     },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "only": {
+          "$ref": "#/$defs/scopeKeys",
+          "description": "v2.1.1: whitelist — the box only applies on the saves / servers whose identity key is listed."
+        },
+        "except": {
+          "$ref": "#/$defs/scopeKeys",
+          "description": "v2.1.1: blacklist — the box applies everywhere except on the listed saves / servers."
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "only"
+          ]
+        },
+        {
+          "required": [
+            "except"
+          ]
+        }
+      ],
+      "description": "v2.1.1: where this box applies; absent = every save and server. A key is compared for exact equality (case-sensitive, trimmed) against the current identity keys: the id in config/csbox/_server.json, the world folder name, plus the display name on a single-player save — /csbox scope lists them. Exactly one of only / except, and the list must not be empty; a malformed scope rejects the box rather than widening it."
+    },
     "icon": {
       "oneOf": [
         {
@@ -290,6 +317,17 @@
     }
   },
   "$defs": {
+    "scopeKeys": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "description": "Save / server identity keys (at most 64, at most 128 characters each)."
+    },
     "grade": {
       "type": "array",
       "items": {

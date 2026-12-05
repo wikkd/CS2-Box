@@ -984,3 +984,142 @@ test('payloadState keeps custom tier count (no legacy 5-slot padding)', () => {
   assert.equal(restored.grades.length, 1);
   assert.deepEqual(NS.buildBox(restored).grades, doc.grades);
 });
+
+/* ---- v2.1.1 scope (save / server range) + advanced prices ---- */
+
+test('scope round-trips: only / except, trimmed and deduplicated', () => {
+  for (const scope of [{ only: ['skyblock-1', 'smp-a'] }, { except: ['test-server'] }]) {
+    const doc = { type: 'csbox', name: 'T', scope };
+    const st = NS.boxToState(JSON.parse(JSON.stringify(doc)), 'rt').state;
+    assert.deepEqual(NS.buildBox(st).scope, scope);
+  }
+  // ScopeRule trims and deduplicates in file order
+  const st = NS.boxToState({ type: 'csbox', name: 'T', scope: { only: [' a ', 'a', 'b'] } }, 'rt').state;
+  assert.deepEqual(NS.buildBox(st).scope, { only: ['a', 'b'] });
+});
+
+test('no scope in the source exports no scope field', () => {
+  for (const doc of [{ type: 'csbox', name: 'T' }, { type: 'csbox', name: 'T', scope: null }]) {
+    const st = NS.boxToState(doc, 'rt').state;
+    assert.equal('scope' in NS.buildBox(st), false);
+    assert.equal(NS.validate(st, '1.21.1').some((i) => i.path === 'meta.scope' && i.level === 'error'), false);
+  }
+});
+
+test('parseScope mirrors ScopeRule.parse: mutual exclusion and limits', () => {
+  assert.deepEqual(NS.parseScope({ only: ['a'] }), { ok: true, mode: 'only', keys: ['a'] });
+  assert.deepEqual(NS.parseScope({ except: ['a'] }), { ok: true, mode: 'except', keys: ['a'] });
+  assert.equal(NS.parseScope({ only: ['a'], except: ['b'] }).error, 'both');
+  assert.equal(NS.parseScope({}).error, 'neither');
+  assert.equal(NS.parseScope({ only: [] }).error, 'empty');
+  assert.equal(NS.parseScope({ only: [''] }).error, 'blank');
+  assert.equal(NS.parseScope({ only: ['x'.repeat(129)] }).error, 'tooLong');
+  assert.equal(NS.parseScope({ only: 'a' }).error, 'notList');
+  assert.equal(NS.parseScope({ only: [1] }).error, 'notString');
+  assert.equal(NS.parseScope({ only: ['a'], bogus: 1 }).error, 'unknownField');
+  assert.equal(NS.parseScope({ except: Array.from({ length: 65 }, (_, i) => 'k' + i) }).error, 'tooMany');
+  assert.equal(NS.parseScope([1]).error, 'notObject');
+  assert.equal(NS.parseScope('a').error, 'notObject');
+});
+
+test('parsePriceValue mirrors PriceTable.parseValue', () => {
+  assert.deepEqual(NS.parsePriceValue(100), { ok: true, simple: { min: 100, max: 100 } });
+  assert.deepEqual(NS.parsePriceValue([200, 400]), { ok: true, simple: { min: 200, max: 400 } });
+  const scope = { mode: 'only', keys: ['skyblock-1'] };
+  assert.deepEqual(NS.parsePriceValue({ price: 120, scope: { only: ['skyblock-1'] } }), {
+    ok: true, simple: null, def: { min: 120, max: 120 },
+    tiers: [{ range: { min: 120, max: 120 }, scope }],
+  });
+  // the tier without a scope is the default, wherever it sits
+  const tiers = [60, { price: 120, scope: { only: ['skyblock-1'] } }];
+  assert.deepEqual(NS.parsePriceValue(tiers).def, { min: 60, max: 60 });
+  assert.deepEqual(NS.parsePriceValue([{ price: 5 }, { price: 9, scope: { only: ['s'] } }]).def, { min: 5, max: 5 });
+  assert.deepEqual(NS.parsePriceValue([{ price: [10, 20], scope: { except: ['x'] } }, 7]).def, { min: 7, max: 7 });
+  // only scoped tiers: the first stands in for the unscoped lookup
+  assert.deepEqual(NS.parsePriceValue([{ price: [10, 20], scope: { except: ['x'] } }]).def, { min: 10, max: 20 });
+  assert.equal(NS.parsePriceValue({ price: 120, scope: null }).ok, true); // JSON null = no scope
+  // rejected exactly where the game rejects
+  assert.equal(NS.parsePriceValue('1500').error, 'badPrice');     // a JSON string is not a number
+  assert.equal(NS.parsePriceValue([300, 100]).error, 'badPrice');  // min > max
+  assert.equal(NS.parsePriceValue([[10, 20], [30, 40]]).error, 'badPrice'); // no object -> plain range path
+  assert.equal(NS.parsePriceValue([]).error, 'badPrice');
+  assert.equal(NS.parsePriceValue(true).error, 'badPrice');
+  assert.equal(NS.parsePriceValue(2147483648).error, 'badPrice'); // above the Java int bound
+  assert.equal(NS.parsePriceValue([60, 80, { price: 120, scope: { only: ['s'] } }]).error, 'tooManyDefaults');
+  assert.equal(NS.parsePriceValue({ price: 120, cost: 1 }).error, 'unknownField');
+  assert.equal(NS.parsePriceValue({ scope: { only: ['s'] } }).error, 'noPrice');
+  assert.equal(NS.parsePriceValue({ price: 120, scope: { only: [] } }).error, 'scope');
+  assert.equal(NS.parsePriceValue({ price: 120, scope: { only: ['a'], except: ['b'] } }).error, 'scope');
+  assert.equal(NS.parsePriceValue([60, null]).error, 'badPrice');
+});
+
+test('scoped / tiered prices survive an import → export cycle verbatim', () => {
+  const table = {
+    'minecraft:diamond': 100,
+    'minecraft:arrow': [200, 400],
+    'minecraft:gold_ingot': [60, { price: 120, scope: { only: ['skyblock-1'] } }],
+    'minecraft:emerald': { price: 5, scope: { only: ['skyblock-1'] } },
+  };
+  const st = NS.emptyState();
+  assert.equal(NS.mergePrices(st, JSON.parse(JSON.stringify(table))), 4);
+  assert.deepEqual(NS.buildPrices(st), table);
+  // the cell shows the tier an unscoped lookup resolves to
+  assert.equal(st.priceRows['minecraft:gold_ingot'].price, '60');
+  assert.equal(st.priceRows['minecraft:emerald'].price, '5');
+  assert.equal(NS.validate(st, '1.21.1').filter((i) => i.path.startsWith('prices.')).length, 0);
+  // existing prices still win over an imported advanced value
+  const st2 = NS.emptyState();
+  st2.priceRows['minecraft:gold_ingot'] = { price: '70', pinned: true };
+  assert.equal(NS.mergePrices(st2, { 'minecraft:gold_ingot': table['minecraft:gold_ingot'] }), 0);
+  assert.equal(st2.priceRows['minecraft:gold_ingot'].raw, undefined);
+  // an unpriced auto row (pool key) takes the advanced value
+  const st3 = NS.boxToState({ type: 'csbox', name: 'T', grade1: [{ id: 'minecraft:gold_ingot' }] }, 'adv').state;
+  st3.priceRows['minecraft:gold_ingot'] = { price: '', pinned: false };
+  assert.equal(NS.mergePrices(st3, { 'minecraft:gold_ingot': table['minecraft:gold_ingot'] }), 1);
+  assert.deepEqual(NS.buildPrices(st3)['minecraft:gold_ingot'], table['minecraft:gold_ingot']);
+  // invalid advanced values are skipped like any other invalid value
+  const st4 = NS.emptyState();
+  assert.equal(NS.mergePrices(st4, { 'minecraft:diamond': { price: -1 } }), 0);
+  assert.deepEqual(st4.priceRows, {});
+});
+
+test('editing the advanced price box: plain, advanced, and pending-invalid text', () => {
+  const st = NS.emptyState();
+  const row = { price: '', pinned: true };
+  st.priceRows['minecraft:diamond'] = row;
+  // a plain value lands in the price cell
+  assert.deepEqual(NS.setPriceAdvanced(row, '1500'), { ok: true, advanced: false });
+  assert.deepEqual(row, { price: '1500', pinned: true });
+  assert.deepEqual(NS.setPriceAdvanced(row, '[1500, 3000]'), { ok: true, advanced: false });
+  assert.equal(row.price, '1500-3000');
+  // an advanced value is kept whole; the cell shows its default tier
+  const tiers = [60, { price: 120, scope: { only: ['skyblock-1'] } }];
+  assert.deepEqual(NS.setPriceAdvanced(row, JSON.stringify(tiers)), { ok: true, advanced: true });
+  assert.deepEqual(row.raw, tiers);
+  assert.equal(row.price, '60');
+  assert.deepEqual(NS.buildPrices(st)['minecraft:diamond'], tiers);
+  // not a valid value yet: kept as text, flagged, left out of the export
+  assert.equal(NS.setPriceAdvanced(row, '{"price": ').ok, false);
+  assert.equal(row.advancedText, '{"price": ');
+  const issue = NS.validate(st, '1.21.1').find((i) => i.path === 'prices.minecraft:diamond');
+  assert.equal(issue.level, 'error');
+  assert.equal(issue.key, 'v.badPriceAdvanced');
+  assert.equal(issue.vars.reason, 'v.priceAdv.badJson');
+  assert.equal('minecraft:diamond' in NS.buildPrices(st), false);
+  assert.equal(NS.setPriceAdvanced(row, '[{"price": 5}, 6]').error, 'tooManyDefaults');
+  assert.equal(row.advancedError, 'tooManyDefaults');
+  // blank puts the row back on the plain cell value that was showing
+  assert.deepEqual(NS.setPriceAdvanced(row, ''), { ok: true, advanced: false });
+  assert.equal(row.raw, undefined);
+  assert.equal(row.advancedText, undefined);
+  assert.deepEqual(NS.buildPrices(st), { 'minecraft:diamond': 60 });
+});
+
+test('a pool item priced only through an advanced value counts as priced', () => {
+  const st = NS.boxToState({ type: 'csbox', name: 'T', grade1: [{ id: 'minecraft:diamond' }] }, 'adv').state;
+  // pool keys are synthesized by collectPriceRows; a row exists once edited
+  st.priceRows['minecraft:diamond'] = { price: '', pinned: false };
+  assert.ok(NS.validate(st, '1.21.1').some((i) => i.path === 'prices.minecraft:diamond' && i.level === 'error'), 'unpriced first');
+  NS.setPriceAdvanced(st.priceRows['minecraft:diamond'], '[{"price": 120, "scope": {"only": ["skyblock-1"]}}]');
+  assert.deepEqual(NS.validate(st, '1.21.1').filter((i) => i.path === 'prices.minecraft:diamond'), []);
+});

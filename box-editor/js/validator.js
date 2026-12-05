@@ -189,6 +189,23 @@ window.CSBoxEdit = window.CSBoxEdit || {};
 
     if (!intOk(meta.openCost, 0)) add(issues, 'error', 'meta.open_cost', 'v.badOpenCost');
 
+    /* ------- v2.1.1 scope (save / server range) ------- */
+    if (meta.scopeRaw != null) {
+      // Kept verbatim from the source and re-emitted as-is (buildBox): the
+      // game rejects the box until the author re-enters the mode and keys.
+      add(issues, 'error', 'meta.scope', 'v.scopeMalformed');
+    } else {
+      const scopeKeys = NS.splitKeyList(meta.scopeKeysText);
+      if (meta.scopeMode === 'only' || meta.scopeMode === 'except') {
+        if (!scopeKeys.length) add(issues, 'error', 'meta.scope', 'v.scopeEmpty');
+        else if (scopeKeys.length > 64) add(issues, 'error', 'meta.scope', 'v.scopeTooMany', { n: scopeKeys.length });
+        else if (scopeKeys.some((k) => k.length > 128)) add(issues, 'error', 'meta.scope', 'v.scopeTooLong');
+      } else if (scopeKeys.length) {
+        // "everywhere" selected with keys typed — buildBox drops the list
+        add(issues, 'warn', 'meta.scope', 'v.scopeNoMode');
+      }
+    }
+
     const soundId = (meta.sound || '').trim();
     if (soundId && !ID_RE.test(soundId)) add(issues, 'warn', 'meta.sound', 'v.badSoundId');
 
@@ -390,9 +407,17 @@ window.CSBoxEdit = window.CSBoxEdit || {};
         if (unknownInRegistry('items', base)) add(issues, 'warn', path, 'v.unknownPriceKey', { id: base });
       }
       const price = r.row.price;
-      // Pool auto-keys (id entries) MUST be priced: the game refuses to load
-      // a box containing an unpriced id item (no grade-default fallback).
-      if (r.grades.size > 0 && !NS.parsePriceInput(price)) {
+      if (r.row.advancedText != null) {
+        // v2.1.1 advanced price JSON being edited: not a valid value yet
+        // (buildPrices leaves the key out until it is)
+        add(issues, 'error', path, 'v.badPriceAdvanced', { reason: 'v.priceAdv.' + r.row.advancedError });
+      } else if (r.row.raw != null) {
+        const adv = NS.parsePriceValue(r.row.raw);
+        if (!adv.ok) add(issues, 'error', path, 'v.badPriceAdvanced', { reason: 'v.priceAdv.' + adv.error });
+      } else if (
+        // Pool auto-keys (id entries) MUST be priced: the game refuses to load
+        // a box containing an unpriced id item (no grade-default fallback).
+        r.grades.size > 0 && !NS.parsePriceInput(price)) {
         add(issues, 'error', path, 'v.unpricedItem');
       } else if (price !== '' && price !== null && price !== undefined) {
         // Fixed non-negative int or a "min-max" range (parsed by model).

@@ -55,6 +55,151 @@ window.CSBoxEdit = window.CSBoxEdit || {};
     return { min: n, max: n };
   }
 
+  /* --------------- v2.1.1 scope: where a box / price takes effect --------------- */
+
+  /** Identity keys one scope may list, and the longest accepted key — ScopeRule. */
+  const SCOPE_LIST_MAX = 64;
+  const SCOPE_KEY_MAX = 128;
+
+  /** One of the editor's comma-separated list inputs (requires, keys, scope
+   *  keys): trimmed, blanks dropped. */
+  function splitKeyList(text) {
+    return String(text == null ? '' : text).split(',').map((s) => s.trim()).filter(Boolean);
+  }
+
+  /** One "scope" value → {ok:true, mode, keys} or {ok:false, error}, mirroring
+   *  the runtime ScopeRule.parse: exactly one of only / except, 1..64 non-blank
+   *  keys of at most 128 characters, trimmed and deduplicated in file order. */
+  function parseScope(scope) {
+    const fail = (error) => ({ ok: false, error });
+    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) return fail('notObject');
+    const has = (name) => Object.prototype.hasOwnProperty.call(scope, name);
+    if (Object.keys(scope).some((k) => k !== 'only' && k !== 'except')) return fail('unknownField');
+    if (has('only') === has('except')) return fail(has('only') ? 'both' : 'neither');
+    const mode = has('only') ? 'only' : 'except';
+    const list = scope[mode];
+    if (!Array.isArray(list)) return fail('notList');
+    if (!list.length) return fail('empty');
+    if (list.length > SCOPE_LIST_MAX) return fail('tooMany');
+    const keys = [];
+    for (const entry of list) {
+      if (typeof entry !== 'string') return fail('notString');
+      const key = entry.trim();
+      if (!key) return fail('blank');
+      if (key.length > SCOPE_KEY_MAX) return fail('tooLong');
+      if (!keys.includes(key)) keys.push(key);
+    }
+    return { ok: true, mode, keys };
+  }
+
+  /** A JSON price: a non-negative integer, or an exact [min, max] pair of
+   *  them. Unlike parsePriceInput this takes no "1500-3000" cell strings —
+   *  the game reads numbers. Returns {min, max} or null. */
+  function parseJsonPrice(value) {
+    const fixed = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_INT;
+    if (typeof value === 'number') return fixed(value) ? { min: value, max: value } : null;
+    if (Array.isArray(value) && value.length === 2 && fixed(value[0]) && fixed(value[1])
+        && value[0] <= value[1]) {
+      return { min: value[0], max: value[1] };
+    }
+    return null;
+  }
+
+  /** A price-table value the plain price cell cannot hold: a {price, scope}
+   *  object, or a tier list (an array with at least one such object — every
+   *  other array is the plain [min, max] range, as in PriceTable.parseValue). */
+  function isAdvancedPriceValue(value) {
+    if (!value || typeof value !== 'object') return false;
+    if (Array.isArray(value)) {
+      return value.some((el) => el && typeof el === 'object' && !Array.isArray(el));
+    }
+    return true;
+  }
+
+  /** One _prices.json value, checked the way PriceTable parses it. Returns
+   *    {ok:true, simple:{min,max}}                    integer or [min, max]
+   *    {ok:true, simple:null, tiers, def:{min,max}}   object form or tier list
+   *    {ok:false, error}                              rejected by the game
+   *  where a tier is {range:{min,max}, scope:null|{mode,keys}} and `def` is
+   *  the tier an unscoped lookup resolves to: the one without a scope, else
+   *  the first. */
+  function parsePriceValue(value) {
+    if (!isAdvancedPriceValue(value)) {
+      const simple = parseJsonPrice(value);
+      return simple ? { ok: true, simple } : { ok: false, error: 'badPrice' };
+    }
+    const tiers = [];
+    let defaults = 0;
+    for (const el of (Array.isArray(value) ? value : [value])) {
+      let range;
+      let scope = null;
+      if (el && typeof el === 'object' && !Array.isArray(el)) {
+        if (Object.keys(el).some((k) => k !== 'price' && k !== 'scope')) {
+          return { ok: false, error: 'unknownField' };
+        }
+        if (!Object.prototype.hasOwnProperty.call(el, 'price')) {
+          return { ok: false, error: 'noPrice' };
+        }
+        if (el.scope != null) { // JSON null = no scope (ScopeRule.parse)
+          const s = parseScope(el.scope);
+          if (!s.ok) return { ok: false, error: 'scope' };
+          scope = { mode: s.mode, keys: s.keys };
+        }
+        range = parseJsonPrice(el.price);
+      } else {
+        range = parseJsonPrice(el);
+      }
+      if (!range) return { ok: false, error: 'badPrice' };
+      if (!scope) defaults++;
+      tiers.push({ range, scope });
+    }
+    if (!tiers.length) return { ok: false, error: 'badPrice' };
+    if (defaults > 1) return { ok: false, error: 'tooManyDefaults' };
+    const def = (tiers.find((t) => !t.scope) || tiers[0]).range;
+    return { ok: true, simple: null, tiers, def };
+  }
+
+  /** The price-cell text of a range (the "min-max" form mergePrices writes). */
+  function priceCellText(range) {
+    return range.min === range.max ? String(range.min) : range.min + '-' + range.max;
+  }
+
+  /** Stores one edited "advanced" price JSON — the per-row editor for the
+   *  {price, scope} object and the tier list. A plain value lands in the
+   *  price cell; an advanced one is kept verbatim in `raw` with the cell
+   *  showing its default tier; text that is not a valid value yet stays in
+   *  `advancedText` for validate() to flag. Returns {ok, advanced, error}. */
+  function setPriceAdvanced(row, text) {
+    delete row.advancedText;
+    delete row.advancedError;
+    const trimmed = String(text == null ? '' : text).trim();
+    if (!trimmed) {
+      delete row.raw; // blank = back to the plain price cell
+      return { ok: true, advanced: false };
+    }
+    const reject = (error) => {
+      row.advancedText = text;
+      row.advancedError = error; // validate() reports it through the row
+      return { ok: false, error };
+    };
+    let value;
+    try {
+      value = JSON.parse(trimmed);
+    } catch (e) {
+      return reject('badJson');
+    }
+    const parsed = parsePriceValue(value);
+    if (!parsed.ok) return reject(parsed.error);
+    if (parsed.simple) {
+      delete row.raw;
+      row.price = priceCellText(parsed.simple);
+      return { ok: true, advanced: false };
+    }
+    row.raw = value;
+    row.price = priceCellText(parsed.def);
+    return { ok: true, advanced: true };
+  }
+
   function emptyMeta() {
     return {
       name: '',
@@ -64,6 +209,8 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       icon: '',
       enabled: true,
       requiresText: '',
+      scopeMode: '', // v2.1.1 scope: '' everywhere | only | except
+      scopeKeysText: '', // scope keys, comma separated (max 64, 128 chars each)
       entity: [{ id: '', rate: '' }],
       random: ['', '', '', '', ''],
       discount: '',
@@ -540,6 +687,19 @@ window.CSBoxEdit = window.CSBoxEdit || {};
     const reqs = (meta.requiresText || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (reqs.length) obj.requires = reqs;
 
+    // v2.1.1 scope: absent = every save / server. A malformed scope from the
+    // source is written back verbatim until the author edits the two fields —
+    // the game rejects such a box, so the editor must not quietly widen it.
+    if (meta.scopeRaw != null && !parseScope(meta.scopeRaw).ok) {
+      obj.scope = JSON.parse(JSON.stringify(meta.scopeRaw));
+    } else {
+      const scopeKeys = splitKeyList(meta.scopeKeysText);
+      if ((meta.scopeMode === 'only' || meta.scopeMode === 'except') && scopeKeys.length) {
+        obj.scope = {};
+        obj.scope[meta.scopeMode] = scopeKeys;
+      }
+    }
+
     const icon = String(meta.icon || '').trim();
     if (icon !== '') obj.icon = /^-?\d+$/.test(icon) ? parseInt(icon, 10) : icon;
 
@@ -655,15 +815,22 @@ window.CSBoxEdit = window.CSBoxEdit || {};
   }
 
   /** Serializes the price table. Only priced, valid entries: fixed integers
-   *  stay integers, ranges are written as [min, max] arrays. */
+   *  stay integers, ranges are written as [min, max] arrays. A v2.1.1
+   *  {price, scope} object or tier list is written back exactly as read;
+   *  one still being edited (advancedText set) is left out — validate() flags it. */
   function buildPrices(state) {
     const out = {};
     const keys = Object.keys(state.priceRows).sort();
     for (const key of keys) {
       const row = state.priceRows[key];
+      if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$/.test(key)) continue;
+      if (row.advancedText != null) continue;
+      if (row.raw != null) {
+        if (parsePriceValue(row.raw).ok) out[key] = JSON.parse(JSON.stringify(row.raw));
+        continue;
+      }
       const parsed = parsePriceInput(row.price);
       if (!parsed) continue;
-      if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$/.test(key)) continue;
       out[key] = parsed.min === parsed.max ? parsed.min : [parsed.min, parsed.max];
     }
     return out;
@@ -809,6 +976,23 @@ window.CSBoxEdit = window.CSBoxEdit || {};
     m.icon = obj.icon === undefined ? '' : String(obj.icon);
     m.enabled = obj.enabled !== false;
     m.requiresText = Array.isArray(obj.requires) ? obj.requires.join(', ') : '';
+    // v2.1.1 scope. A well-formed rule maps onto the two fields; a malformed
+    // one (or a non-object) is kept verbatim in scopeRaw — buildBox re-emits
+    // it as-is and validate() reports it until either field is edited.
+    if (obj.scope != null) {
+      const scope = parseScope(obj.scope);
+      if (scope.ok) {
+        m.scopeMode = scope.mode;
+        m.scopeKeysText = scope.keys.join(', ');
+      } else {
+        const only = obj.scope && !Array.isArray(obj.scope) && Array.isArray(obj.scope.only);
+        const except = obj.scope && !Array.isArray(obj.scope) && Array.isArray(obj.scope.except);
+        m.scopeMode = only || !except ? 'only' : 'except';
+        const list = only ? obj.scope.only : (except ? obj.scope.except : []);
+        m.scopeKeysText = list.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()).join(', ');
+        m.scopeRaw = JSON.parse(JSON.stringify(obj.scope));
+      }
+    }
     m.entity = Array.isArray(obj.entity) && obj.entity.length ? entityToRows(obj.entity) : [{ id: '', rate: '' }];
     m.random = Array.isArray(obj.random) && obj.random.length === 5 ? obj.random.map((v) => String(v)) : ['', '', '', '', ''];
     m.discount = numOrEmpty(obj.discount);
@@ -939,20 +1123,28 @@ window.CSBoxEdit = window.CSBoxEdit || {};
   }
 
   /** Merge an imported _prices.json into priceRows (existing prices win).
-   *  Fixed entries land as ints, ranges as "min-max" strings. */
+   *  Fixed entries land as ints, ranges as "min-max" strings. A v2.1.1
+   *  {price, scope} object or tier list is kept whole in `raw`; the cell
+   *  shows the tier an unscoped lookup resolves to. */
   function mergePrices(state, pricesObj) {
     let n = 0;
     for (const key of Object.keys(pricesObj)) {
-      const parsed = parsePriceInput(pricesObj[key]);
-      if (!parsed) continue;
+      const parsed = parsePriceValue(pricesObj[key]);
+      if (!parsed.ok) continue;
       if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+(#.+)?$/.test(key)) continue;
-      const display = parsed.min === parsed.max ? String(parsed.min) : parsed.min + '-' + parsed.max;
-      if (!state.priceRows[key]) {
+      const display = priceCellText(parsed.simple || parsed.def);
+      const row = state.priceRows[key];
+      if (!row) {
         state.priceRows[key] = { price: display, pinned: true };
         n++;
-      } else if (state.priceRows[key].price === '' || state.priceRows[key].price === null || state.priceRows[key].price === undefined) {
-        state.priceRows[key].price = display;
+      } else if (row.price === '' || row.price === null || row.price === undefined) {
+        row.price = display;
         n++;
+      } else {
+        continue; // existing wins
+      }
+      if (!parsed.simple) {
+        state.priceRows[key].raw = JSON.parse(JSON.stringify(pricesObj[key]));
       }
     }
     return n;
@@ -1396,6 +1588,11 @@ window.CSBoxEdit = window.CSBoxEdit || {};
   NS.tierWeightOf = tierWeightOf;
   NS.priceKeyOf = priceKeyOf;
   NS.parsePriceInput = parsePriceInput;
+  NS.parsePriceValue = parsePriceValue;
+  NS.isAdvancedPriceValue = isAdvancedPriceValue;
+  NS.setPriceAdvanced = setPriceAdvanced;
+  NS.splitKeyList = splitKeyList;
+  NS.parseScope = parseScope;
   NS.extractVariant = extractVariant;
   NS.variantFromEntry = variantFromEntry;
   NS.canConvertItemForm = canConvertItemForm;
