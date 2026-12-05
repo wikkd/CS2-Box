@@ -1,6 +1,8 @@
 # 关键文件档案（自 AGENTS.md「关键文件」节迁出 · 2026-11-29）
 
 > 各关键文件的行为契约、历史教训与硬知识。**内容随代码演进必须同步更新本页**；条目中的行号为写作时快照。
+>
+> 口径注（2026-12-05）：fabric_26_1_2 入驻后全仓为**九平台**；条目中按撰写时点写的「八平台」系历史口径——描述当前行为的「八平台」读作「九平台」，历史事件叙述保留原数字不动。
 
 
 - `CsgoBox.java` — 平台入口；`CONFIG` 为 `public static final`（static 块初始化，勿改顺序）；`registerDynamicBoxItems` 注册 `config/csbox/*.json` 动态 item（用 `RegisterEvent` deferred supplier，**不要**用 `FMLCommonSetupEvent.enqueueWork`——registry 已 freeze）

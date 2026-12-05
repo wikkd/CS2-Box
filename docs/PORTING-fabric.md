@@ -1,8 +1,9 @@
-# Fabric 1.21.1 移植说明（fabric_1_21_1）
+# Fabric 移植说明（fabric_1_21_1 / fabric_26_1_2）
 
 2026-10-23 首建，2026-10-24 编译与冒烟测试全绿。以 `v1_21_1`（NeoForge 21.1.248）为
 移植基准，Fabric Loader + Fabric API + **Mojang 官方映射**（与 NeoForge 基线同名
 API，最大化源码可移植性）。产物：`csgobox-fabric-1.21.1-<版本>.jar`。
+fabric_26_1_2（MC 26.1+ 非混淆时代）见文末专节。
 
 ## 模块结构
 
@@ -275,3 +276,130 @@ L4；`fabric-language-kotlin` 留在 run/mods（无害，其余模组不依赖�
 应用 Kotlin Gradle 插件并把 SBW 改为 `modRuntimeOnly` 声明依赖（Loom 构建
 期重映射连 `@Metadata` 一起改），或搭一次性 scratch 工程产出
 named+metadata 重映射 jar 再投放 run/mods。
+
+---
+
+# fabric_26_1_2（MC 26.1+ 非混淆时代）
+
+2026-12-05 首建并合入主线（27a1f66c，151 文件）。以 `v26_1_2` 为移植基准，
+`scripts/port-fabric-2612.py` 机械转换。产物：
+`csgobox-fabric-26.1.2-<版本>.jar`（`jar` 任务直出即发布物——新 Loom 无 remapJar）。
+注册名 `fabric-26.1.2`，包名 `com.reclizer.csgobox.fabric_26_1_2`。
+
+## 时代定案（非混淆 = 全新形态）
+
+- **Mojang 自 26.1 起停止混淆 jar**：Fabric 直接以 mojmap 运行，intermediary
+  退役（meta 里占位 0.0.0）、Yarn 不再支持。v26_1_2 基线本就官方名 → 零重映射。
+- **Loom 插件 id `net.fabricmc.fabric-loom`**（同 artifact 双 id）：无 `mappings`
+  行、无 modImplementation（plain `implementation`/`compileOnly`/`runtimeOnly`）。
+  版本 pin **1.15.5**——wrapper 9.5.1 不可动，1.16+ 要 Gradle ≥9.7/1.18+ 要 ≥9.8。
+- **AW 头 = `accessWidener v1 official`**（`v2 named` 是重映射时代格式，26.x 不识别）。
+- **Java 25 无 `--enable-preview`**：preview 是 NeoForge 线自身需求（NeoForge API
+  用 preview 类文件）；fabric-api 不带，我们的 jar 不能要求玩家 JVM 开 preview。
+- `fabric.mod.json` 的 minecraft 区间 `"~26.1.2"`（loader tilde=[26.1.2,26.2)）。
+- **gradlew 管道吞退出码**：`./gradlew … | tail` 的 `$?` 是 tail 的——重定向进文件
+  再 grep `BUILD` 状态。
+
+## AW 放开清单（vanilla 26.x 收私有/收签名的点）
+
+`GuiGraphicsExtractor.guiRenderState` 字段（PIP 提交走
+`guiRenderState.addPicturesInPictureState(...)`，NeoForge 的
+`submitPictureInPictureRenderState` 是补丁方法）；`MenuScreens.register`；
+`BlockEntityType` 构造器（收 `Set<Block>` 非 varargs）+ 内部接口
+`BlockEntitySupplier`；`PoiTypes.registerBlockStates`（POI 手动补状态表，
+Fabric 专属缺口）；`Level.isClientSide` 字段（改方法调用 `isClientSide()`）。
+
+## API 形态差异（相对 v26_1_2 NeoForge）
+
+- `Item.Properties` 必须 `setId(ResourceKey)`（NeoForge DeferredRegister 隐式补，
+  fabric 手动 `propertiesWithId`）——缺了 `itemIdOrThrow` NPE。
+- `CreativeModeTab.builder(Row, int)` 两参（无参形态是 NeoForge 补丁）；
+  `withTabsBefore` 是 NeoForge 补丁方法，fabric 侧删除，页签顺序=注册顺序。
+- `PayloadTypeRegistry.playC2S/playS2C` → `serverboundPlay()/clientboundPlay()`。
+- `UseItemCallback` 返回 `InteractionResult` 接口（`InteractionResultHolder` 退役；
+  PASS/SUCCESS 静态实例）。
+- `FabricLoader.isModLoaded`（不是 isLoaded——1211 时代的替换名是错的）。
+- `LivingEntityRenderer.render` 消失（submit 无实体引用）→ 全景隐藏 mixin 挂
+  `EntityRenderDispatcher.shouldRender(E,Frustum,DDD)`（cir.setReturnValue(false)）。
+- REI 26.x EntryStacks 重载引用 architectury FluidStack → `compileOnly
+  dev.architectury:architectury-fabric:20.0.6`；JEI 29.x API 全在主 artifact，
+  entrypoint 键 `jei_mod_plugin`（我们的 @JeiPlugin 注解路径仍有效）。
+
+## MixinExtras 与 loader pin
+
+- loader pin **0.20.1**（dev + fabric.mod.json 地板）：MixinExtras 0.5.5 需要；
+  loader ≤0.19 内置的 0.5.4 对 Fabric Mixin 0.17.4 编译的 @Redirect 崩
+  `ArrayList→AnnotationNode`（0.5.5 release note 修复项）。
+- jar `include` 内嵌 **`io.github.llamalad7:mixinextras-fabric:0.5.5`**（Maven
+  Central 在列；旧组 `com.llamalad7.mixinextras` 才是 404）。
+
+## 26.x vanilla 配方时代副本
+
+26.x vanilla 配方材料语法 = **裸字符串/数组**（`{"item":X}` 对象形态是 NeoForge
+扩展，fabric 侧报 `No key fabric:type`）→ 7 份时代副本入模块资源
+（生成器 `local-tmp/gen_recipes_fabric2612.py`；trade_up.json 不拷走自家 codec），
+`duplicatesStrategy=EXCLUDE` 压 common 基线。**改 common 配方后 fabric_26_1_2
+副本必须重生成**（RECIPE-AND-TESTING.md 有同样的硬性提醒）。
+
+## GameTest（第四代注册形态）
+
+- fabric-api fat jar **不含** gametest API → 独立钉
+  `net.fabricmc.fabric-api:fabric-gametest-api-v1:4.0.19+867b87624c`
+  （**BOM 陷阱**：fabric-api-bom 的 .module 无依赖变体，`platform()` 不产生约束，
+  裸模块 id 会解析到 stale 2.0.4）。
+- vanilla `@GameTest` 注解已删（26.x NeoForge 走 TEST_FUNCTION 注册表的根因）；
+  fabric **自带** `net.fabricmc.fabric.api.gametest.v1.GameTest`，属性全改名：
+  `environment`/`structure`/`maxTicks`（无 batch/template/timeoutTicks；maxTicks
+  默认 20，要显式 400）。
+- **无 FabricGameTest 接口**：fabric-gametest entrypoint 被 TestAnnotationLocator
+  反射扫 @GameTest 方法（plain class + public 实例方法）。
+- 统一入口 `:fabric_26_1_2:gameTestServer`（runs.gametest 的别名）；CI
+  GameTest Integration 已接线（fabric_1_21_1 的 LanguageMixin 崩溃在无重映射
+  时代不存在，gametest 可真跑）。
+
+## 26.x fabric 客户端入口时机坑（本模块专属，两轮迭代定案）
+
+**main + client 两 entrypoint 都跑在 `Minecraft.<init>` 内部**（startClient hook），
+而物品数据组件绑定晚于此——任何 `new ItemStack(...)` 抛
+`NullPointerException: Components not bound yet`。结果：启动三遍 loadAll
+（主入口/客户端入口/CLIENT_STARTED 重扫）前两遍整场全炸。
+修法：①`CsgoBox.onInitialize` loadAll 加 `EnvType.SERVER` 门；②CLIENT_STARTED
+自身也竞态（间歇 "loaded 0, skipped N"）→ 终态 = `ClientTickEvents.END_CLIENT_TICK`
+金丝雀轮询（`new ItemStack(Items.STONE)` 试探，not-bound 下 tick 重探，10s 放弃，
+首个干净探测打一次 loadAll；日志 "Item components bound; loading boxes on the
+client" 一行 = 时机修好铁证）。残存预期行为：CLIENT_STARTED 时无服务器 →
+注册表驱动组件（enchantments）解析失败、菜单期警告一次（v26_1_2 同款单条警告）；
+进世界后 `onServerStarting` 重载满血。
+`BoxItemCodec.decodeComponents` 对裸 JsonOps 上 Holder 查找抛出的无消息
+NPE/ClassCastException 兜底成异常类名（fabric 侧可读化）。
+
+## 生态（2026-12-05 maven 元数据实查）
+
+JEI 29.54.0.123 / REI 26.1.819 / Jade 26.1.11+fabric / WTHIT fabric-19.0.2 /
+Cloth 26.1.154 / ModMenu 18.0.2（与 NeoForge 线同版本号族）；
+**EMI / TACZ / TOP / Create 无 26.1.2 fabric 构建** → 降级集与 v26_1_2 一致。
+Point Blank 2.2.0 有精确 26.1.2 的 fabric 构建（硬前置
+geckolib-fabric ≥5.5.2，缺则 loader 炸引导；双双经 cursemaven 通道落
+`run/mods` + staging）。
+
+## dev 环境与布防
+
+- `fabric_26_1_2/run/mods` 五罐：badpackets-fabric-0.12.2 / jade-26.1.11+fabric /
+  wthit-fabric-19.0.2 / geckolib-fabric-26.1.2-5.5.3 / pointblank-fabric-26.1.2-2.2.0。
+- `run/config/csbox` 全套测试箱（test-pack + modern_crate + preview_g1 +
+  pointblank-pack + gametest fixtures），九平台最全一份。
+- `scripts/deploy-all-dev-envs.sh` 已有 fabric_26_1_2 段（jar 从
+  `local-repo/dev-mods-staging` 取，幂等）。
+- IDEA run 配置随仓库共享（`.idea/runConfigurations/`）：
+  `MC Fabric 26.1.2 - Client/Server/GameTestServer` 三件。
+
+## 与 v26_1_2 的已知永差异（非滞后）
+
+- 26.x 预览策略链（`api/preview/**`）排除——同 v26_1_2；
+- `BlockOutlineSuppressHandler` 无 fabric 对应物（NeoForge
+  ExtractBlockOutlineRenderStateEvent 无等价事件），靠压暗兜底；
+- `ClothConfigHook` → `CsgoBoxModMenuHook`（ModMenu entrypoint）；
+- 检视路由（same-id 实体约定 / 平贴图判定 / PIP 提交）在 fabric 侧首次实装，
+  临时 `[inspect-route]/[inspect-pip]` 一次性探针日志在案（eb48e071），
+  预览修复落地后移除。
+- 漂移盘点：`scripts/check-platform-drift.py` 家族 `v26_1_2|fabric_26_1_2`。

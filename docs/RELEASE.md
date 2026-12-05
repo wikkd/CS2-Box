@@ -1,6 +1,6 @@
 # Release Process
 
-> 适用于 2.0.3+ 的八平台发布流程（NeoForge 3 + Forge 4 + Fabric 1，共享同一 `mod_version`；`fabric_1_21_1` / `forge_1_18_2` 已随 2.0.4 首发）。版本矩阵见 `gradle.properties` 的 `active_versions`。
+> 适用于 2.0.3+ 的九平台发布流程（NeoForge 3 + Forge 4 + Fabric 2，共享同一 `mod_version`；`fabric_1_21_1` / `forge_1_18_2` 已随 2.0.4 首发，`fabric_26_1_2` 随 2.1.x 首发待发布）。版本矩阵见 `gradle.properties` 的 `active_versions`。
 
 ## 1. 版本号同步（四处在升级时必须一致）
 
@@ -19,7 +19,7 @@ NeoGradle userdev 无法在同一次 Gradle 调用中并行加载多个 MC 版�
 
 ```bash
 # 8 个平台逐个打包（NeoGradle/ForgeGradle/Loom 每次只能构建一个版本）
-for v in 1.21.1 26.1.2 26.2 forge-26.1.2 forge-26.2 forge-1.20.1 forge-1.18.2 fabric-1.21.1; do
+for v in 1.21.1 26.1.2 26.2 forge-26.1.2 forge-26.2 forge-1.20.1 forge-1.18.2 fabric-1.21.1 fabric-26.1.2; do
   case $v in
     1.21.1)         ./gradlew :v1_21_1:jar -Pactive_versions=$v ;;
     26.1.2)         ./gradlew :v26_1_2:jar -Pactive_versions=$v ;;
@@ -29,6 +29,7 @@ for v in 1.21.1 26.1.2 26.2 forge-26.1.2 forge-26.2 forge-1.20.1 forge-1.18.2 fa
     forge-1.20.1)   ./gradlew :forge_1_20_1:renameJar -Pactive_versions=$v ;;  # renameJar 依赖 jar；产物为 -srg.jar（SRG 重映射，1.20.1 生产必需）
     forge-1.18.2)   ./gradlew :forge_1_18_2:renameJar -Pactive_versions=$v ;;  # 同 1.20.1：发布产物为 csgobox-forge-1.18.2-<v>-srg.jar
     fabric-1.21.1)  ./gradlew :fabric_1_21_1:build -Pactive_versions=$v ;;     # Loom；产物 csgobox-fabric-1.21.1-<v>.jar
+    fabric-26.1.2)  ./gradlew :fabric_26_1_2:build -Pactive_versions=$v ;;     # 新 Loom 无重映射管线；产物 csgobox-fabric-26.1.2-<v>.jar
   esac
 done
 ```
@@ -42,7 +43,7 @@ done
 > + L4 运行时 E2E；`forge_1_18_2` / `fabric_1_21_1` 已随 2.0.4 首发，运行时回归按各自
 > `docs/PORTING-forge-1182.md` / `docs/PORTING-fabric.md` 的限制说明做运行时回归。
 
-产物命名：NeoForge `<module>/build/libs/csgobox-<mc>-<mod_version>.jar`、Forge `<module>/build/libs/csgobox-forge-<mc>-<mod_version>.jar`、Fabric `fabric_1_21_1/build/libs/csgobox-fabric-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.0.4.jar` / `csgobox-forge-26.1.2-2.0.4.jar`）。**例外：`forge_1_20_1` / `forge_1_18_2` 的发布产物是 `build/libs/csgobox-forge-<mc>-<mod_version>-srg.jar`**（SRG 重映射版，`renameJar` 任务产出）；`jar` 直出产物只用于 dev/内部，进生产会因 SRG 命名域不匹配而崩溃（如 2.0.0-beta 的 `NoSuchMethodError: CriteriaTriggers.register`）。
+产物命名：NeoForge `<module>/build/libs/csgobox-<mc>-<mod_version>.jar`、Forge `<module>/build/libs/csgobox-forge-<mc>-<mod_version>.jar`、Fabric `fabric_*/build/libs/csgobox-fabric-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.0.4.jar` / `csgobox-forge-26.1.2-2.0.4.jar`）。**例外：`forge_1_20_1` / `forge_1_18_2` 的发布产物是 `build/libs/csgobox-forge-<mc>-<mod_version>-srg.jar`**（SRG 重映射版，`renameJar` 任务产出）；`jar` 直出产物只用于 dev/内部，进生产会因 SRG 命名域不匹配而崩溃（如 2.0.0-beta 的 `NoSuchMethodError: CriteriaTriggers.register`）。
 
 ## 3. 质量门（发布前必须全绿）
 
@@ -73,11 +74,11 @@ done
 
 ## 4. 发布产物
 
-- CI：`.github/workflows/build.yml` 的 matrix 覆盖全部 8 平台，自动编译 + 冒烟 + 产出 jar（artifacts）
+- CI：`.github/workflows/build.yml` 的 matrix 覆盖全部 9 平台，自动编译 + 冒烟 + 产出 jar（artifacts）
 - 手动：见上文构建矩阵脚本
 - 可选瘦身构建（仅代码层体积；每平台实测总收益 -15.4%~-16.4%，1.0.6 时代全量探索归档于 `docs/archive/SIZE-SLIM.md`）：
-  - `-Pslim` 开关（编译期剥离 LocalVariableTable，-8%，**八平台支持**）：`./gradlew :<module>:jar -Pactive_versions=<v> -Pslim`；保留 LineNumberTable/SourceFile，崩溃堆栈仍带行号
-  - `minifyJar`（ProGuard shrink-only，再省 ~-8%）：仅 v1_21_1 / v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2 五平台；`forge_1_18_2` / `forge_1_20_1` 发布产物走 `renameJar` SRG 重映射、`fabric_1_21_1` 走 Loom intermediary 重映射，ProGuard 与重映射链序未验证，**有意不设** minify 任务
+  - `-Pslim` 开关（编译期剥离 LocalVariableTable，-8%，**九平台支持**）：`./gradlew :<module>:jar -Pactive_versions=<v> -Pslim`；保留 LineNumberTable/SourceFile，崩溃堆栈仍带行号
+  - `minifyJar`（ProGuard shrink-only，再省 ~-8%）：仅 v1_21_1 / v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2 五平台；`forge_1_18_2` / `forge_1_20_1` 发布产物走 `renameJar` SRG 重映射、`fabric_1_21_1` 走 Loom intermediary 重映射，ProGuard 与重映射链序未验证，**有意不设** minify 任务；`fabric_26_1_2` 同样不设（新 Loom 无重映射管线，ProGuard 链序未验证）
   - 产物 `build/libs/csgobox-<mc>-<mod_version>-minified.jar`；发布 minified 前必须过类清单硬门禁：`python scripts/slim-audit-classes.py <orig>.jar <min>.jar --allow com/reclizer/csgobox/box/NetworkLimits.class --allow com/reclizer/csgobox/config/CsboxConfigDefaults.class`（非预期删除必须落成新 `-keep` 规则），`proguard-rules.pro` 需与新增反射面同步，并按 §3 质量门对 minified jar 跑 L4 清单
 
 ## 5. 发布后收尾

@@ -19,7 +19,7 @@
 |---|---|---|
 | common 单测（JUnit 5） | `./gradlew :common:test` | 纯逻辑：概率/档位/保底/约束/解析 |
 | 版本四同步 | `scripts/check-version.sh` | gradle.properties/CHANGELOG/README/mods.toml 漂移 |
-| AnimRenderOps 漂移 | `scripts/check-animops-drift.sh` | 渲染门面三平台签名不一致 |
+| AnimRenderOps 漂移 | `scripts/check-animops-drift.sh` | 渲染门面四平台签名不一致 |
 | 镜像漂移门禁 | `scripts/check-platform-drift.py --baseline …` | 26 系镜像家族越界改动 |
 | 架构约束 | `:common:checkCommonArchitecture` | CONSTRAINT-001（common 禁 import MC） |
 | compat-pack id 核查 | `scripts/check-ids.py` | 联动包 JSON 语法/结构/id 合法性 |
@@ -28,7 +28,7 @@
 
 ## L2 — 平台编译矩阵（`build.yml` → `build` job）
 
-八平台 `compileJava` + `PlatformSmokeTest` + `jar`（矩阵见 workflow）。
+九平台 `compileJava` + `PlatformSmokeTest` + `jar`（矩阵见 workflow）。
 本地全量验证用 `local-tmp/grade-build.sh` 的串行链（构建互斥探测规则见
 AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 
@@ -37,10 +37,10 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 在真实专用服务器内（flat world、无 GPU、headless）跑服务端权威链路，
 跑完 `System.exit(失败用例数)`，CI 拿退出码当门禁。
 
-**5 平台矩阵**（2026-11-07 扩展并实跑全绿，2026-11-27 扩到 11 用例）：同一套
+**6 平台矩阵**（2026-11-07 扩展并实跑全绿，2026-11-27 扩到 11 用例，2026-12-05 接入 fabric_26_1_2）：同一套
 11 用例（6 条开箱主链 + 终端机 3 小时超时销毁、坏箱子配置优雅报错、指令树全量、
 item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 wire 往返）
-在五个代表平台上跑——每个平台的开箱执行器、GRADE 印记、mock 玩家 API、模板时代
+在六个代表平台上跑——每个平台的开箱执行器、GRADE 印记、mock 玩家 API、模板时代
 都不一样，平台移植本身就是回归面（Inventory.add 消耗语义 bug 只在 packet 族四平台
 修、26.x OpenService 家族本来就不经同一代码）。26.x 平台上 vanilla 数据包自带 1 个
 `always_pass` 示例用例，所以总数显示 12——本模组贡献 11。
@@ -53,6 +53,7 @@ item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 
 | forge_1_18_2 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 2975 | `makeMockPlayer()`（无参） | ✅ 11/11 |
 | forge_1_20_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 3465 | `makeMockSurvivalPlayer()`（无参） | ✅ 11/11 |
 | fabric_1_21_1 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ⛔ 见下 |
+| fabric_26_1_2 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint（@GameTest 注解 v1，无 FabricGameTest 接口） | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ✅ 11/11+vanilla（本地 gameTestServer，2026-12-05） |
 
 **已知平台限制**：
 - `forge_26_1_2` / `forge_26_2` 暂无 GameTest 覆盖——MinecraftForge 26.x 保留了

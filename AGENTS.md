@@ -11,7 +11,7 @@
   4. 同一文件两次读取内容不一致（正被其他进程改写）。
 - **命中后**：立即停下编译动作，向用户报告探测到的信号与冲突风险，**等待用户发起下一轮对话**再继续。不要自动重试，也不要自行修复属于其他 agent 领域（`create/` 集成、`villager/` 等）的文件。
 - **确认可以编译时**：优先用 `--no-build-cache` / `--rerun-tasks` 或先删除编译输出再执行，避免把陈旧的 `UP-TO-DATE` / `FROM-CACHE` 快照误报为真实编译结果；报告结果时注明采用的重编译方式与平台清单。
-- 单次 Gradle 调用只能构建一个 MC 版本（`-Pactive_versions=<v>`）；八平台全量验证需串行执行。
+- 单次 Gradle 调用只能构建一个 MC 版本（`-Pactive_versions=<v>`）；九平台全量验证需串行执行。
 
 ### ⚠️ 编译资源占用铁律（2026-11-10 新增，与上述守则叠加执行）
 
@@ -31,7 +31,7 @@
 ./gradlew :common:test                                 # common 单元测试 (JUnit 5)
 ```
 
-- **Java**: 21（legacy 平台）/ 25 + `--enable-preview`（v26_1_2/v26_2）。toolchain 由各模块 build.gradle 指定。
+- **Java**: 21（legacy 平台）/ 25 + `--enable-preview`（v26_1_2/v26_2）/ 25 **无** preview（fabric_26_1_2：fabric-api 不带 preview 类，我们的 jar 不能要求玩家 JVM 开 preview）。toolchain 由各模块 build.gradle 指定。
 - **每次 Gradle 调用只能构建一个 MC 版本**（NeoGradle userdev IDEA 扩展冲突，历史限制）。用 `-Pactive_versions=<v>` 覆盖 `gradle.properties` 的默认值（当前默认 1.21.1，便于 IDEA 直接导入 v1_21_1 模块；CI 与各 run 配置均显式传 `-P`，不受默认影响）。
 - **NeoGradle 全平台统一 7.1.38**（含 v1_21_1/3/4/5——曾用 7.0.171，与 Gradle wrapper 9.5.1 配置阶段不兼容已升级）。wrapper 9.5.1 满足全部模块（forge_26_1_2 的 ForgeGradle 7 要求 ≥9.3）。
 - **forge_1_20_1 发布产物必须走 `:forge_1_20_1:renameJar`**（`net.minecraftforge.renamer` 插件，official→SRG 重映射）：1.20.1 生产运行时是 SRG 名，`jar` 直出产物会在第一个改名过的 Minecraft 成员调用处 `NoSuchMethodError`/`NoSuchFieldError`（2.0.0-beta 的 `CriteriaTriggers.register` 线上事故即此因）；发布物为 `build/libs/csgobox-forge-1.20.1-<mod_version>-srg.jar`，普通 `jar` 产物仅 dev 用。
@@ -40,7 +40,7 @@
 
 - **`common/` 不得 import 任何 `net.minecraft.*` / `net.neoforged.*`**（编译环境无 MC classpath，违反即编译失败）。共享资源（纹理/音效/lang/配方/成就）也放在 `common/src/main/resources/`。该约束由 `:common:checkCommonArchitecture` Gradle task 自动化执行（挂载在 `compileJava` 依赖上，任何编译/测试都会触发，含 forge_26_1_2 把 common 源码编进自身 classpath 的场景）。
 - 平台模块通过 `srcDir project(':common').file('src/main/resources')` 共享资源。
-- **`common/src/main/mcshared/`（2026-09-27 新增）— 跨时代共享的 MC 绑定源码根**：八平台经 `srcDir project(':common').file('src/main/mcshared')` 直编（`forge_1_18_2` 排除 `mcshared/wthit/**`：1.18.2 无 WTHIT 构建），存放各平台**逐字节一致**（包名归一化后哈希相同）、只依赖 1.18.2~26.2 全线稳定 MC API 与 loader 中立第三方 API（WTHIT/Cloth）的类。当前 27 类 + 1 package-info（共 28 文件，2026-11-29 随终端内核/命令树/终端 GUI 三轮入驻重数）：`mcshared/box/BulkOpenResult`、`mcshared/packet/PacketValidation`（原包私有，已改 public）、`mcshared/gui/terminal/TerminalOfferItems`、`mcshared/gui/config/SharedClothConfigScreen`（Cloth 配置屏唯一实现，2026-11-10 自八平台副本注入式下沉：平台薄壳传 `CsgoBox.CONFIG`（实现 common `CsboxConfigAccess`）+ 文案工厂（1.18.2 传 `TranslatableComponent::new`，其余 `Component::translatable`）+ 保存回调（spec `save()` / fabric `saveConfig()`））、`mcshared/terminal/TerminalRoundData`、`mcshared/terminal/TerminalSessionCore` + `TerminalSessionManagerCore`（+ `TerminalBoxView`/`TerminalGradeView` 两视图接口，2026-11-29 终端逻辑内核下沉：平台 `TerminalSession`/`TerminalSessionManager` 改薄 facade，`Hooks` 注入 ItemCsgoBox 胶水/StateStore/玩家名与销毁通知——详见 KEY-FILES.md 终端条目）、`mcshared/gui/terminal/TerminalGfx` + 五件套核心 `TerminalChatRegion`/`TerminalOfferRegion`/`TerminalBottomRow`/`TerminalConfirmDialog`/`TerminalActionBar`（2026-11-29 终端 GUI 内核下沉：1523 行 ×8 → 单份；平台 `TerminalGfxAdapter` 包自家 AnimRenderOps/RenderFontTool——契约=贴图 id String/renderItem2D 中心锚/renderItem3D 左上锚/clearDepth 与 modal z=101 lift 对（26.x/1.21.x no-op）/text getString/openInspect——详见 KEY-FILES.md 终端 GUI 条目）、`mcshared/command/CsboxCommandCore`（2026-11-29 命令树内核下沉：`/csbox` 全树 + help/info/reload/validate/give/upgrade/nbt-hand 共用；平台 `CsboxCommand` 只剩 Hooks 时代胶水（文本工厂/sendSuccess 形态/权限检查/参数类型/Registry/序列化）+ `nbt look` 整个执行体（时代序列化槽位不同）——详见 KEY-FILES.md 命令条目；`CommandBoxView`/`CommandGradeView` 两视图由 BoxDefinition/GradeGroup 实现，`ValidationReport` 包装平台 ValidateResult）、`mcshared/util/WorldClock`（世界钟：game ticks × 50 → ms 的唯一换算点，谈判倒计时/终端状态域专用——`getGameTime()` 的 tick 域调用（OpenBlockGuard/BoxConstraintTracker/批量屏）保持裸 tick，不得经此）、`mcshared/wthit/RecyclerBlockProvider`、`mcshared/api/preview/` 四类（轮55 预览适配接口公开面，见下文「预览适配接口」）、`mcshared/api/audio/` 两类（轮60 检视音频接口公开面，见下文「检视音频接口」）。该目录**合法 import MC**，`checkCommonArchitecture` 只扫 `src/main/java`/`src/test/java`、不覆盖它；`check-platform-drift.py` 两个家族中这些文件已随之消失。**下沉新文件前必须先验证各平台副本归一化哈希一致**；已知暂不可下沉：`wthit/CsgoBoxWthitPlugin`（引用平台方块类）。
+- **`common/src/main/mcshared/`（2026-09-27 新增）— 跨时代共享的 MC 绑定源码根**：九平台经 `srcDir project(':common').file('src/main/mcshared')` 直编（`forge_1_18_2` 排除 `mcshared/wthit/**`：1.18.2 无 WTHIT 构建），存放各平台**逐字节一致**（包名归一化后哈希相同）、只依赖 1.18.2~26.2 全线稳定 MC API 与 loader 中立第三方 API（WTHIT/Cloth）的类。当前 27 类 + 1 package-info（共 28 文件，2026-11-29 随终端内核/命令树/终端 GUI 三轮入驻重数）：`mcshared/box/BulkOpenResult`、`mcshared/packet/PacketValidation`（原包私有，已改 public）、`mcshared/gui/terminal/TerminalOfferItems`、`mcshared/gui/config/SharedClothConfigScreen`（Cloth 配置屏唯一实现，2026-11-10 自八平台副本注入式下沉：平台薄壳传 `CsgoBox.CONFIG`（实现 common `CsboxConfigAccess`）+ 文案工厂（1.18.2 传 `TranslatableComponent::new`，其余 `Component::translatable`）+ 保存回调（spec `save()` / fabric `saveConfig()`））、`mcshared/terminal/TerminalRoundData`、`mcshared/terminal/TerminalSessionCore` + `TerminalSessionManagerCore`（+ `TerminalBoxView`/`TerminalGradeView` 两视图接口，2026-11-29 终端逻辑内核下沉：平台 `TerminalSession`/`TerminalSessionManager` 改薄 facade，`Hooks` 注入 ItemCsgoBox 胶水/StateStore/玩家名与销毁通知——详见 KEY-FILES.md 终端条目）、`mcshared/gui/terminal/TerminalGfx` + 五件套核心 `TerminalChatRegion`/`TerminalOfferRegion`/`TerminalBottomRow`/`TerminalConfirmDialog`/`TerminalActionBar`（2026-11-29 终端 GUI 内核下沉：1523 行 ×8 → 单份；平台 `TerminalGfxAdapter` 包自家 AnimRenderOps/RenderFontTool——契约=贴图 id String/renderItem2D 中心锚/renderItem3D 左上锚/clearDepth 与 modal z=101 lift 对（26.x/1.21.x no-op）/text getString/openInspect——详见 KEY-FILES.md 终端 GUI 条目）、`mcshared/command/CsboxCommandCore`（2026-11-29 命令树内核下沉：`/csbox` 全树 + help/info/reload/validate/give/upgrade/nbt-hand 共用；平台 `CsboxCommand` 只剩 Hooks 时代胶水（文本工厂/sendSuccess 形态/权限检查/参数类型/Registry/序列化）+ `nbt look` 整个执行体（时代序列化槽位不同）——详见 KEY-FILES.md 命令条目；`CommandBoxView`/`CommandGradeView` 两视图由 BoxDefinition/GradeGroup 实现，`ValidationReport` 包装平台 ValidateResult）、`mcshared/util/WorldClock`（世界钟：game ticks × 50 → ms 的唯一换算点，谈判倒计时/终端状态域专用——`getGameTime()` 的 tick 域调用（OpenBlockGuard/BoxConstraintTracker/批量屏）保持裸 tick，不得经此）、`mcshared/wthit/RecyclerBlockProvider`、`mcshared/api/preview/` 四类（轮55 预览适配接口公开面，见下文「预览适配接口」）、`mcshared/api/audio/` 两类（轮60 检视音频接口公开面，见下文「检视音频接口」）。该目录**合法 import MC**，`checkCommonArchitecture` 只扫 `src/main/java`/`src/test/java`、不覆盖它；`check-platform-drift.py` 三个家族中这些文件已随之消失。**下沉新文件前必须先验证各平台副本归一化哈希一致**；已知暂不可下沉：`wthit/CsgoBoxWthitPlugin`（引用平台方块类）。
 - 依赖方向：`平台 → common`，`common` 不依赖任何平台。
 - **`premium_supply_box` / `ItemPremiumBox` 永久移除（2026-08-19）**：该「军火商高级箱」物品已从代码、资源、配置与全部文档中彻底删除，**禁止以任何形式再次引入**（含历史条目复活）。`forge_26_1_2` / `forge_26_2` 的 `PlatformSmokeTest` 含反向守卫（`premiumBoxItemIsPermanentlyRemoved`）断言该字段永不回归，新增字段/资源/交易时勿再使用该命名。
 
@@ -72,6 +72,27 @@ NeoForge），**整文件覆盖同样禁止**。同步纪律：
    （`-Pactive_versions=forge-26.1.2`）→ `scripts/test-forge-2612.sh` 门禁 → 必要时
    L4 运行时回归。漂移盘点用 `scripts/port-forge-2612.py --dry-run`。
 
+### fabric_26_1_2 同步（2026-12-05 入驻）
+
+`fabric_26_1_2` 与 `v26_1_2` 保持**特性同步**，但 loader 与管线均不同（Fabric +
+`net.fabricmc.fabric-loom` 1.15.5 无重映射 vs NeoGradle；MC 26.1+ 非混淆时代，
+细节见 `docs/PORTING-fabric.md` §26.1.2）。同步纪律：
+
+1. 基准仍是 `v26_1_2`（先改基准模块）；
+2. `scripts/port-fabric-2612.py` 做机械转换（包名平移 + `ModList`→`FabricLoader` /
+   `FMLPaths`→`getConfigDir` / `PacketDistributor`→PlayNetworking /
+   `NeoForge.EVENT_BUS.post`→`CsgoBus.post` 等），**只负责纯机械文件与新增文件**；
+   **重跑会覆盖手工件——手工件必须第一时间进 EXCLUDE**；
+3. 有适配差异的文件（入口 `CsgoBox`/`CsgoBoxClient`、`Networking`、`ModItems`、
+   packet、GUI/渲染层、AnimRenderOps、26.x PIP 六件）走**手工适配**，不得被脚本覆盖；
+4. fabric 侧专有件保留在模块内（AW `accessWidener v1 official`、mixin、
+   `fabric.mod.json` entrypoints、26.x vanilla 配方材料语法时代副本——**改 common
+   配方后 fabric_26_1_2 副本必须重生成**，见 RECIPE-AND-TESTING.md）；
+5. 每次同步后：`:fabric_26_1_2:compileJava`（`-Pactive_versions=fabric-26.1.2`）
+   → PlatformSmokeTest / `:fabric_26_1_2:gameTestServer` 门禁 → 必要时 dev 客户端
+   实测。漂移盘点用 `scripts/check-platform-drift.py`（家族 `v26_1_2|fabric_26_1_2`）
+   与 `scripts/port-fabric-2612.py --dry-run`。
+
 ## 版本号管理（升级时四处同步）
 
 `gradle.properties` 的 `mod_version=` + `neoforge.mods.toml`（模板变量 `${mod_version}` 自动注入）+ `CHANGELOG.md` + `README.md`。发布流程见 `docs/RELEASE.md`。一致性检查：`scripts/check-version.sh`（CI 的 `common-test` job 已接入）。
@@ -95,7 +116,7 @@ NeoForge），**整文件覆盖同样禁止**。同步纪律：
 | 文件 | 内容 | 何时读 |
 |---|---|---|
 | `docs/AGENT-KNOWLEDGE/KEY-FILES.md` | 关键文件行为契约、预览/检视管线硬知识、历史教训 | 改任何平台代码前 |
-| `docs/AGENT-KNOWLEDGE/PLATFORM-MODULES.md` | 八平台模块档案（依赖/dev 环境/已知坑） | 动平台模块、dev 环境前 |
+| `docs/AGENT-KNOWLEDGE/PLATFORM-MODULES.md` | 九平台模块档案（依赖/dev 环境/已知坑） | 动平台模块、dev 环境前 |
 | `docs/AGENT-KNOWLEDGE/PLATFORM-MATRIX.md` | 平台 Java 文件差异矩阵 + 新平台矩阵（含刷新纪律） | 跨平台镜像改动前 |
 | `docs/AGENT-KNOWLEDGE/RECIPE-AND-TESTING.md` | 配方时代副本规则 + 测试矩阵/GameTest 须知 | 改配方、跑测试前 |
 | `docs/README.md` | docs/ 全量索引（玩家/配置/开发/测试/兼容/RFC） | 找文档时 |
