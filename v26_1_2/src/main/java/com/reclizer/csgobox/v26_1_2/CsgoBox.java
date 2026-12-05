@@ -27,6 +27,8 @@ import com.reclizer.csgobox.v26_1_2.packet.PacketTerminalOpen;
 import com.reclizer.csgobox.v26_1_2.packet.PacketTerminalReject;
 import com.reclizer.csgobox.v26_1_2.packet.PacketTerminalState;
 import com.reclizer.csgobox.v26_1_2.packet.PacketSyncBoxDefinitions;
+import com.reclizer.csgobox.v26_1_2.packet.PacketSyncTextBlocks;
+import com.reclizer.csgobox.v26_1_2.packet.PacketSyncTextBlocks;
 import com.reclizer.csgobox.v26_1_2.sounds.ModSounds;
 import com.reclizer.csgobox.v26_1_2.block.ModBlocks;
 import com.reclizer.csgobox.v26_1_2.villager.ModVillagers;
@@ -196,6 +198,7 @@ public class CsgoBox {
         registrar.playToServer(PacketTerminalReject.TYPE, PacketTerminalReject.STREAM_CODEC, PacketTerminalReject::handleServer);
         registrar.playToServer(PacketTerminalClose.TYPE, PacketTerminalClose.STREAM_CODEC, PacketTerminalClose::handleServer);
         registrar.playToClient(PacketSyncBoxDefinitions.TYPE, PacketSyncBoxDefinitions.STREAM_CODEC, PacketSyncBoxDefinitions::handle);
+        registrar.playToClient(PacketSyncTextBlocks.TYPE, PacketSyncTextBlocks.STREAM_CODEC, PacketSyncTextBlocks::handle);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
@@ -228,6 +231,7 @@ public class CsgoBox {
                     var server = ServerLifecycleHooks.getCurrentServer();
                     if (server != null) {
                         server.execute(CsgoBox::broadcastBoxDefinitions);
+                        server.execute(CsgoBox::broadcastTextBlocks);
                     }
                 },
                 msg -> LOGGER.info("[BoxFileWatcher] {}", msg),
@@ -242,6 +246,20 @@ public class CsgoBox {
             return;
         }
         PacketSyncBoxDefinitions packet = PacketSyncBoxDefinitions.ofAll();
+        for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
+            PacketDistributor.sendToPlayer(player, packet);
+        }
+    }
+
+    /** Broadcasts the examine-text registry ({@code config/csbox/text/}) to
+     *  all players so the inspect screen's description block follows server
+     *  state after reloads. No-op on the client or without a server. */
+    public static void broadcastTextBlocks() {
+        var server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            return;
+        }
+        PacketSyncTextBlocks packet = PacketSyncTextBlocks.ofAll();
         for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
             PacketDistributor.sendToPlayer(player, packet);
         }

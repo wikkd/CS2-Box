@@ -63,6 +63,9 @@ public final class Networking {
         INSTANCE.registerMessage(id++, PacketSyncBoxDefinitions.class,
                 PacketSyncBoxDefinitions::encode, PacketSyncBoxDefinitions::new, PacketSyncBoxDefinitions::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        INSTANCE.registerMessage(id++, PacketSyncTextBlocks.class,
+                PacketSyncTextBlocks::encode, PacketSyncTextBlocks::new, PacketSyncTextBlocks::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         INSTANCE.registerMessage(id++, PacketTerminalBuyResult.class,
                 PacketTerminalBuyResult::encode, PacketTerminalBuyResult::new, PacketTerminalBuyResult::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));

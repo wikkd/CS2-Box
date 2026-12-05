@@ -107,6 +107,8 @@ public final class ModEvents {
         // Bring the joining client's box registry (and JEI category) in sync.
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(sp,
                 com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncBoxDefinitions.ofAll());
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(sp,
+                com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncTextBlocks.ofAll());
         if (CsgoBox.CONFIG.enableAchievements()) {
             com.reclizer.csgobox.fabric_1_21_1.advancement.ModLoadedTrigger.INSTANCE.trigger(sp);
         }

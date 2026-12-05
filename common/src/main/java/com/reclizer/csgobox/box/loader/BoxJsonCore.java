@@ -15,6 +15,8 @@ import com.reclizer.csgobox.box.PriceTable;
 import com.reclizer.csgobox.box.PriceTableRegistry;
 import com.reclizer.csgobox.box.TradeUpConfig;
 import com.reclizer.csgobox.box.TradeUpRegistry;
+import com.reclizer.csgobox.box.text.TextBlocksCore;
+import com.reclizer.csgobox.box.text.TextBlocksRegistry;
 import com.reclizer.csgobox.logic.PityPolicy;
 import com.reclizer.csgobox.terminal.TierStockManager;
 import org.slf4j.Logger;
@@ -330,6 +332,9 @@ public final class BoxJsonCore<T, D> {
         // v2.1.1 RP-01: optional trade-up rules; missing file = stock defaults.
         TradeUpRegistry.set(loadTradeUpConfig(boxesDir));
 
+        // v2.2: optional examine-text namespace (config/csbox/text/*.json).
+        loadTextBlocks(boxesDir);
+
         List<Path> scannedFiles = new ArrayList<>();
         int[] loaded = {0};
         int[] skipped = {0};
@@ -396,6 +401,9 @@ public final class BoxJsonCore<T, D> {
 
         // v2.1.1 RP-01: trade-up rules re-read on every reload too.
         TradeUpRegistry.set(loadTradeUpConfig(boxesDir));
+
+        // v2.2: examine-text namespace re-read on every reload too.
+        loadTextBlocks(boxesDir);
 
         Set<String> previousIds = new HashSet<>(ops.currentBoxIds());
         Set<String> seenIds = new HashSet<>();
@@ -1239,6 +1247,57 @@ public final class BoxJsonCore<T, D> {
             recordLoadError(file, TradeUpConfig.FILE_NAME,
                     "Failed to load trade-up config: " + e.getMessage());
             return TradeUpConfig.DEFAULT;
+        }
+    }
+
+    /**
+     * v2.2: the optional examine-text namespace ({@code config/csbox/text/*.json}),
+     * the CS2-style description blocks shown below the inspect screen's 3D
+     * model. Missing folder = empty registry; a malformed file rejects just
+     * itself (logged + recorded as a load error), never the scan. Runs on
+     * every load/reload so {@code /csbox reload} and the file watcher pick
+     * text edits up with the rest of the config.
+     */
+    private void loadTextBlocks(Path boxesDir) {
+        Path dir = boxesDir.resolve("text");
+        if (!Files.isDirectory(dir)) {
+            TextBlocksRegistry.set(TextBlocksCore.Merged.empty());
+            return;
+        }
+        List<TextBlocksCore.ParsedFile> files = new ArrayList<>();
+        int rejected = 0;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.json")) {
+            for (Path file : stream) {
+                String name = file.getFileName().toString();
+                if (name.startsWith("_")) {
+                    continue;
+                }
+                try {
+                    String jsonText = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+                    TextBlocksCore.ParsedFile parsed =
+                            TextBlocksCore.parseFile("text/" + name, jsonText, logger);
+                    if (parsed == null) {
+                        rejected++;
+                        recordLoadError(file, name, "Text blocks: rejected, see log");
+                    } else {
+                        files.add(parsed);
+                    }
+                } catch (Exception e) {
+                    logger.error("Failed to read text config {}: {}", file, e.getMessage());
+                    recordLoadError(file, name, "Text blocks: " + e.getMessage());
+                    rejected++;
+                }
+            }
+        } catch (IOException e) {
+            logger.error("Failed to list text config files in {}", dir, e);
+            TextBlocksRegistry.set(TextBlocksCore.Merged.empty());
+            return;
+        }
+        TextBlocksCore.Merged merged = TextBlocksCore.merge(files, logger);
+        TextBlocksRegistry.set(merged);
+        if (!merged.blocks().isEmpty() || rejected > 0) {
+            logger.info("Loaded {} text block(s) from {} ({} rejected file(s))",
+                    merged.blocks().size(), dir, rejected);
         }
     }
 

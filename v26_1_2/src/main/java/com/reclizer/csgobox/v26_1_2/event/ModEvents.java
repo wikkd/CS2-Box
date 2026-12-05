@@ -9,6 +9,7 @@ import com.reclizer.csgobox.v26_1_2.box.BoxRegistry;
 import com.reclizer.csgobox.v26_1_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.v26_1_2.item.ModItems;
 import com.reclizer.csgobox.v26_1_2.packet.PacketSyncBoxDefinitions;
+import com.reclizer.csgobox.v26_1_2.packet.PacketSyncTextBlocks;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -140,6 +141,7 @@ public final class ModEvents {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {
             // Bring the joining client's box registry (and JEI category) in sync.
             PacketDistributor.sendToPlayer(sp, PacketSyncBoxDefinitions.ofAll());
+            PacketDistributor.sendToPlayer(sp, PacketSyncTextBlocks.ofAll());
             if (CsgoBox.CONFIG.enableAchievements()) {
                 com.reclizer.csgobox.v26_1_2.advancement.ModLoadedTrigger.INSTANCE.trigger(sp);
             }

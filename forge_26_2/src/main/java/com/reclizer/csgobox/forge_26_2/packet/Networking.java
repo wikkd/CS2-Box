@@ -94,6 +94,12 @@ public final class Networking {
                 .consumer(PacketSyncBoxDefinitions::handle)
                 .add();
 
+        INSTANCE.messageBuilder(PacketSyncTextBlocks.class, NetworkProtocol.PLAY)
+                .direction(PacketFlow.CLIENTBOUND)
+                .codec(PacketSyncTextBlocks.STREAM_CODEC)
+                .consumer(PacketSyncTextBlocks::handle)
+                .add();
+
         INSTANCE.build();
     }
 

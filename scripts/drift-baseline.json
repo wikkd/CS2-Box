@@ -1,6 +1,6 @@
 {
  "forge_26_1_2|forge_26_2": {
-  "CsgoBox.java": 309,
+  "CsgoBox.java": 325,
   "advancement/ModLoadedTrigger.java": 2,
   "advancement/OpenedBoxTrigger.java": 2,
   "advancement/TerminalBrokeTrigger.java": 3,
@@ -72,6 +72,7 @@
   "packet/PacketRequestBoxItems.java": 0,
   "packet/PacketSyncBoxDefinitions.java": 0,
   "packet/PacketSyncBoxItems.java": 0,
+  "packet/PacketSyncTextBlocks.java": 0,
   "packet/PacketTerminalBuy.java": 0,
   "packet/PacketTerminalBuyResult.java": 0,
   "packet/PacketTerminalClose.java": 0,
@@ -101,7 +102,7 @@
   "wthit/CsgoBoxWthitPlugin.java": 0
  },
  "v26_1_2|v26_2": {
-  "CsgoBox.java": 295,
+  "CsgoBox.java": 312,
   "advancement/ModLoadedTrigger.java": 3,
   "advancement/OpenedBoxTrigger.java": 3,
   "advancement/TerminalBrokeTrigger.java": 3,
@@ -180,6 +181,7 @@
   "packet/PacketRequestBoxItems.java": 1,
   "packet/PacketSyncBoxDefinitions.java": 0,
   "packet/PacketSyncBoxItems.java": 0,
+  "packet/PacketSyncTextBlocks.java": 0,
   "packet/PacketTerminalBuy.java": 0,
   "packet/PacketTerminalBuyResult.java": 0,
   "packet/PacketTerminalClose.java": 0,

@@ -195,6 +195,7 @@ public class CsgoBox {
                     net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
                     if (server != null) {
                         server.execute(CsgoBox::broadcastBoxDefinitions);
+                        server.execute(CsgoBox::broadcastTextBlocks);
                     }
                 },
                 msg -> LOGGER.info("[BoxFileWatcher] {}", msg),
@@ -210,6 +211,21 @@ public class CsgoBox {
         }
         com.reclizer.csgobox.forge_26_2.packet.PacketSyncBoxDefinitions packet =
                 com.reclizer.csgobox.forge_26_2.packet.PacketSyncBoxDefinitions.ofAll();
+        for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
+            com.reclizer.csgobox.forge_26_2.packet.Networking.sendToPlayer(packet, player);
+        }
+    }
+
+    /** Broadcasts the examine-text registry ({@code config/csbox/text/}) to
+     *  all players so the inspect screen's description block follows server
+     *  state after reloads. No-op on the client or without a server. */
+    public static void broadcastTextBlocks() {
+        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            return;
+        }
+        com.reclizer.csgobox.forge_26_2.packet.PacketSyncTextBlocks packet =
+                com.reclizer.csgobox.forge_26_2.packet.PacketSyncTextBlocks.ofAll();
         for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
             com.reclizer.csgobox.forge_26_2.packet.Networking.sendToPlayer(packet, player);
         }

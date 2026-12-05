@@ -18,6 +18,7 @@ import com.reclizer.csgobox.fabric_1_21_1.item.ModItems;
 import com.reclizer.csgobox.fabric_1_21_1.menu.ModMenus;
 import com.reclizer.csgobox.fabric_1_21_1.net.Networking;
 import com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncBoxDefinitions;
+import com.reclizer.csgobox.fabric_1_21_1.packet.PacketSyncTextBlocks;
 import com.reclizer.csgobox.fabric_1_21_1.sounds.ModSounds;
 import com.reclizer.csgobox.fabric_1_21_1.villager.ModVillagers;
 import net.fabricmc.api.ModInitializer;
@@ -200,6 +201,7 @@ public class CsgoBox implements ModInitializer {
                     var server = currentServer;
                     if (server != null) {
                         server.execute(CsgoBox::broadcastBoxDefinitions);
+                        server.execute(CsgoBox::broadcastTextBlocks);
                     }
                 },
                 msg -> LOGGER.info("[BoxFileWatcher] {}", msg),
@@ -214,6 +216,20 @@ public class CsgoBox implements ModInitializer {
             return;
         }
         PacketSyncBoxDefinitions packet = PacketSyncBoxDefinitions.ofAll();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, packet);
+        }
+    }
+
+    /** Broadcasts the examine-text registry ({@code config/csbox/text/}) to
+     *  all players so the inspect screen's description block follows server
+     *  state after reloads. No-op on the client or without a server. */
+    public static void broadcastTextBlocks() {
+        var server = currentServer;
+        if (server == null) {
+            return;
+        }
+        PacketSyncTextBlocks packet = PacketSyncTextBlocks.ofAll();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, packet);
         }

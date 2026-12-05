@@ -222,6 +222,7 @@ public final class CsboxCommand {
         public int reloadConfigs() {
             BoxJsonLoader.reloadPreserving();
             CsgoBox.broadcastBoxDefinitions();
+            CsgoBox.broadcastTextBlocks();
             return BoxRegistry.size();
         }
 
