@@ -46,6 +46,9 @@ minecraft {
             }
         }
         register('server') {
+            if (project.hasProperty('gameDir')) {
+                workingDir = project.file(project.property('gameDir'))
+            }
             args '--nogui'
         }
         register('gameTestServer')

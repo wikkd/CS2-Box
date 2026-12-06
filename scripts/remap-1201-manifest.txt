@@ -106,3 +106,5 @@ local-repo/dev-mods-staging/superbwarfare-0.8.9.2-mc1.20.1.jar	superbwarfare-0.8
 # 4.8.5（Point Blank 11-22 批次装的）在 4.7 重构里删了该字段 → 客户端 mixin apply 崩；
 # 4.4.9 同时满足 PB 的 mandatory [4.4.7,) 与 SBW 全部 accessor 目标，版本排序压过 SBW jarjar 内 4.4.6）=====
 local-repo/dev-mods-staging/geckolib-forge-1.20.1-4.4.9.jar	geckolib-forge-1.20.1-4.4.9-official.jar	-
+# ===== 3D Skin Layers 1.11.4 (skin-test dev clients 2026-12-06; TRender/TRansition inner bundles are SRG mixins) =====
+local-repo/dev-mods-staging/skinlayers3d-forge-1.11.4-mc1.20.1.jar	skinlayers3d-forge-1.11.4-mc1.20.1-official.jar	META-INF/jars/TRansition-1.0.27-1.20.1-forge-SNAPSHOT.jar;META-INF/jars/TRender-1.0.17-1.20.1-forge-SNAPSHOT.jar
