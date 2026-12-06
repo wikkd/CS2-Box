@@ -21,6 +21,7 @@ import com.mojang.math.Vector3f;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
@@ -44,7 +45,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -122,35 +125,17 @@ public class CsLookItemScreen extends Screen {
 
 
     /** Content bounding boxes (px in the 32x32 texture) per toolbar slot,
-     *  kept in sync with the artwork: inspect 30x29, info 26x26,
-     *  sticker 30x23, more 5x21. One row per layout — the compact layout
-     *  holds different icons than shipment at the same slot (sticker is
-     *  slot 1 compact but slot 2 shipment), so the layouts cannot share
-     *  positional arrays. */
-    private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
-    private static final int[][] COMPACT_CONTENT = {{30, 29}, {28, 30}, {30, 23}, {5, 21}};
-    /** The armed first-person slot (TACZ weapons) inserts the gloves glyph
-     *  (30x20 in the 32x32 texture) at index 1 and shifts every later slot. */
+     *  kept in sync with the artwork: the permanent first-person gloves
+     *  glyph 30x20 sits at index 1, then inspect 30x29, person 28x30,
+     *  info 26x26, sticker 30x23, more 5x21. One row per layout — the
+     *  compact layout holds different icons than shipment at the same
+     *  slot (sticker is slot 2 compact but slot 3 shipment), so the
+     *  layouts cannot share positional arrays. */
     private static final int[][] SHIPMENT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
     private static final int[][] COMPACT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {30, 23}, {5, 21}};
 
-    /** Tooltip lang keys per toolbar button (shipment toolbar, with wear). */
-    private static final String[] TOOLTIP_KEYS = {
-            "gui.csgobox.csgo_box.toolbar.inspect",
-            "gui.csgobox.csgo_box.toolbar.person",
-            "gui.csgobox.csgo_box.toolbar.info",
-            "gui.csgobox.csgo_box.toolbar.sticker",
-            "gui.csgobox.csgo_box.toolbar.more"
-    };
-    /** Tooltip keys for the compact inspect toolbar (no wear button: the
-     *  right-click inspect flow confirms nothing about an item's wear). */
-    private static final String[] TOOLTIP_KEYS_INSPECT = {
-            "gui.csgobox.csgo_box.toolbar.inspect",
-            "gui.csgobox.csgo_box.toolbar.person",
-            "gui.csgobox.csgo_box.toolbar.sticker",
-            "gui.csgobox.csgo_box.toolbar.more"
-    };
-    /** Tooltip keys with the armed first-person slot at index 1. */
+    /** Tooltip lang keys per toolbar button (shipment toolbar, with wear);
+     *  the gloves slot sits at index 1 on every item. */
     private static final String[] TOOLTIP_KEYS_FP = {
             "gui.csgobox.csgo_box.toolbar.inspect",
             "gui.csgobox.csgo_box.toolbar.first_person",
@@ -235,6 +220,34 @@ public class CsLookItemScreen extends Screen {
      *  worn armor + offhand) holding the inspected item. Armed by the
      *  person toolbar button; not available for creature-backed items. */
     private boolean personMode = false;
+
+    /** Agent dropdown entries (CS2): the viewer's own skin plus the
+     *  vanilla default character, backed by
+     *  {@link AnimRenderOps.PersonPreviewSkin}; names are lang keys.
+     *  Server mode appends one entry per other online player. */
+    private static final String[] AGENT_KEYS = {"self", "default"};
+    private static final AnimRenderOps.PersonPreviewSkin[] AGENT_SKINS = {
+            AnimRenderOps.PersonPreviewSkin.SELF,
+            AnimRenderOps.PersonPreviewSkin.DEFAULT
+    };
+    private static final float AGENT_TEXT_SCALE = 0.7F;
+    private static final int AGENT_ROW_PAD_X = 8;
+    private static final int AGENT_ROW_PAD_Y = 6;
+    /** Agent-dropdown chevron: cell 0 = chevron-down (closed), cell 1 =
+     *  chevron-up (open), each glyph centred in its 32x32 cell. */
+    private static final ResourceLocation ICON_CHEVRON =
+            new ResourceLocation("csgobox", "textures/gui/toolbar/chevron.png");
+    /** True while the agent dropdown panel is expanded above the label. */
+    private boolean agentDropdownOpen = false;
+
+    /** Scroll offset (top visible row) of the open panel, so long server
+     *  player lists stay inside the screen; reset when the panel opens. */
+    private int agentDropdownScroll = 0;
+
+    /** Eased 0..1 squeeze of the agent area (CS2): 0 = compact row, 1 =
+     *  the agent label + chevron + divider fully pushed the right-hand
+     *  buttons away. See updateAgentShiftEase / agentShiftPx. */
+    private float agentShiftEase = 0F;
 
 
 
@@ -369,7 +382,14 @@ public class CsLookItemScreen extends Screen {
     }
 
     private int toolbarButtonX(int index) {
-        return Math.max(8, 8 + index * (toolbarButtonSize() * 7 / 5));
+        int x = Math.max(8, 8 + index * (toolbarButtonSize() * 7 / 5));
+        // CS2 squeeze: person mode expands the agent area between the
+        // person button and the wear/sticker/more cluster —
+        // slots right of it ride the expand ease (see renderAgentRow).
+        if (index > personSlot()) {
+            x += this.agentShiftPx();
+        }
+        return x;
     }
 
     private int toolbarButtonY() {
@@ -519,20 +539,23 @@ public class CsLookItemScreen extends Screen {
         renderTextBlock(pose);
         renderInfoPanel(pose);
         renderEnchantPanel(pose);
+        updateAgentShiftEase();
         renderToolbar(pose, mouseX, mouseY);
+        renderAgentRow(pose, mouseX, mouseY);
+        renderAgentPanel(pose, mouseX, mouseY);
     }
 
-    /** True while the TACZ first-person inspect button is armed (gloves
-     *  slot at index 1); it shifts the person/info/sticker/more slots by
-     *  one and is absent for every non-TACZ item. */
+    /** True when the inspected item can play the TACZ first-person inspect
+     *  (the gloves slot itself is permanent in the toolbar for every item;
+     *  non-TACZ clicks fall back to the item tab's plain 3D preview). */
     private boolean firstPersonArmed() {
         return TaczInspectViewport.isAvailable(this.openItem);
     }
 
-    /** Toolbar slot of the person button (shifted when the first-person
-     *  inspect button is armed). */
+    /** Toolbar slot of the person button (the permanent first-person
+     *  gloves slot at index 1 shifts it by one). */
     private int personSlot() {
-        return firstPersonArmed() ? 2 : 1;
+        return 2;
     }
 
     private void renderToolbar(PoseStack pose, int mouseX, int mouseY) {
@@ -540,28 +563,18 @@ public class CsLookItemScreen extends Screen {
         int y = toolbarButtonY();
         // The wear (ⓘ) button ships only in shipment flows; the inspect
         // toolbar is compact [inspect, sticker, more] with no dead slot.
-        // The first-person inspect button (TACZ weapons) rides slot 1 when
-        // armed and shifts every later slot by one.
+        // The first-person gloves button is permanent at slot 1 (stable
+        // CS2-style row) and shifts every later slot by one; it only
+        // *plays* for TACZ guns — other items fall back to the item tab's
+        // plain 3D preview (click and F hotkey alike).
         boolean shipment = this.showsShipment();
-        boolean fpArmed = firstPersonArmed();
-        int personSlot = fpArmed ? 2 : 1;
+        int personSlot = 2;
         int infoSlot = shipment ? personSlot + 1 : -1;
-        ResourceLocation[] icons;
-        String[] tooltips;
-        int[][] contents;
-        if (fpArmed) {
-            icons = shipment
-                    ? new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
-                    : new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_STICKER, ICON_MORE};
-            tooltips = shipment ? TOOLTIP_KEYS_FP : TOOLTIP_KEYS_INSPECT_FP;
-            contents = shipment ? SHIPMENT_CONTENT_FP : COMPACT_CONTENT_FP;
-        } else {
-            icons = shipment
-                    ? new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
-                    : new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
-            tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
-            contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
-        }
+        ResourceLocation[] icons = shipment
+                ? new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                : new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_STICKER, ICON_MORE};
+        String[] tooltips = shipment ? TOOLTIP_KEYS_FP : TOOLTIP_KEYS_INSPECT_FP;
+        int[][] contents = shipment ? SHIPMENT_CONTENT_FP : COMPACT_CONTENT_FP;
         this.hoveredButton = -1;
         for (int i = 0; i < icons.length; i++) {
             int x = toolbarButtonX(i);
@@ -626,6 +639,240 @@ public class CsLookItemScreen extends Screen {
         renderText(pose,
                 new TranslatableComponent(tooltips[this.hoveredButton]).getVisualOrderText(),
                 tipX + 4, tipY + 2, 0.7F, (textAlpha << 24) | 0xCCCCCC);
+    }
+
+    // ===================== CS2 agent row (person-view character) =====================
+
+    /** CS2 squeeze animation: eased 0..1 progress of the agent area
+     *  pushing the wear/sticker/more buttons rightward (a person-mode
+     *  exit eases it back). Advanced once per frame before the toolbar
+     *  renders so geometry, hover and clicks stay consistent. */
+    private void updateAgentShiftEase() {
+        float target = this.agentRowVisible() ? 1F : 0F;
+        if (Math.abs(target - this.agentShiftEase) < 0.03F) {
+            this.agentShiftEase = target;
+        } else {
+            this.agentShiftEase += (target - this.agentShiftEase) * 0.25F;
+        }
+    }
+
+    /** True when the agent row (person-view character label + chevron)
+     *  shows: person mode on. */
+    private boolean agentRowVisible() {
+        return this.personMode;
+    }
+
+    /** "·<name>" label for the current person-view character. */
+    private Component agentLabel() {
+        Component name;
+        int idx = this.agentSelectedIndex();
+        if (idx >= 0 && idx < AGENT_KEYS.length) {
+            name = new TranslatableComponent(
+                    "gui.csgobox.csgo_box.inspect.agent." + AGENT_KEYS[idx]);
+        } else {
+            // a PLAYER target that went offline keeps its cached name
+            name = new TextComponent(AnimRenderOps.personPreviewPlayerName());
+        }
+        return new TextComponent("· ").append(name);
+    }
+
+    /** Active entry index across the fixed entries plus the online
+     *  players, or -1 while a PLAYER target is offline (its cached look
+     *  and name still render). */
+    private int agentSelectedIndex() {
+        AnimRenderOps.PersonPreviewSkin current = AnimRenderOps.personPreviewSkin();
+        for (int i = 0; i < AGENT_SKINS.length; i++) {
+            if (AGENT_SKINS[i] == current) {
+                return i;
+            }
+        }
+        if (current == AnimRenderOps.PersonPreviewSkin.PLAYER) {
+            UUID picked = AnimRenderOps.personPreviewPlayerUuid();
+            List<PlayerInfo> players = this.agentPlayerEntries();
+            for (int i = 0; i < players.size(); i++) {
+                if (players.get(i).getProfile().getId().equals(picked)) {
+                    return AGENT_KEYS.length + i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** Other online players as extra agent entries (server mode): sorted
+     *  by name, the viewer excluded (the "self" entry already shows their
+     *  own look). Empty in singleplayer — nobody else to pick. */
+    private List<PlayerInfo> agentPlayerEntries() {
+        List<PlayerInfo> players = new ArrayList<>();
+        if (this.minecraft != null && this.minecraft.level != null
+                && this.minecraft.player != null && this.minecraft.getConnection() != null) {
+            UUID self = this.minecraft.player.getUUID();
+            for (PlayerInfo info : this.minecraft.getConnection().getOnlinePlayers()) {
+                if (!info.getProfile().getId().equals(self)) {
+                    players.add(info);
+                }
+            }
+            players.sort(Comparator.comparing(
+                    info -> info.getProfile().getName().toLowerCase(Locale.ROOT)));
+        }
+        return players;
+    }
+
+    /** Total agent entries: the two fixed ones plus the online players. */
+    private int agentEntryCount() {
+        return AGENT_KEYS.length + this.agentPlayerEntries().size();
+    }
+
+    /** Display name of entry {@code index}: the fixed entries use lang
+     *  keys, the rest are online player names; a PLAYER target that went
+     *  offline keeps its cached name. */
+    private Component agentEntryName(int index) {
+        if (index >= 0 && index < AGENT_KEYS.length) {
+            return new TranslatableComponent(
+                    "gui.csgobox.csgo_box.inspect.agent." + AGENT_KEYS[index]);
+        }
+        List<PlayerInfo> players = this.agentPlayerEntries();
+        int i = index - AGENT_KEYS.length;
+        if (i >= 0 && i < players.size()) {
+            return new TextComponent(players.get(i).getProfile().getName());
+        }
+        return new TextComponent(AnimRenderOps.personPreviewPlayerName());
+    }
+
+    /** Applies entry {@code index}: a fixed skin, or the picked online
+     *  player's resolved look cached on the shared preview carrier. */
+    private void agentApply(int index) {
+        if (index >= 0 && index < AGENT_KEYS.length) {
+            AnimRenderOps.setPersonPreviewSkin(AGENT_SKINS[index]);
+            return;
+        }
+        List<PlayerInfo> players = this.agentPlayerEntries();
+        int i = index - AGENT_KEYS.length;
+        if (i < 0 || i >= players.size()) {
+            return;
+        }
+        PlayerInfo info = players.get(i);
+        AnimRenderOps.setPersonPreviewPlayer(info.getProfile().getId(),
+                info.getProfile().getName(), info.getSkinLocation(),
+                info.getModelName(), info.getCapeLocation());
+    }
+
+    /** CS2 agent row: the label opens the agent area right of the person
+     *  button; the chevron and the vertical divider close it (the area
+     *  squeezes the wear/sticker/more buttons rightward as it expands). */
+    private int agentLabelX() {
+        return toolbarButtonX(personSlot()) + toolbarButtonSize() + toolbarButtonSize() * 2 / 5;
+    }
+
+    /** Width of the chevron hit/draw box. */
+    private int agentChevronBox() {
+        return Math.max(12, toolbarButtonSize() * 3 / 8);
+    }
+
+    /** Scaled pixel width of the current "·<name>" label. */
+    private int agentLabelWidth() {
+        return (int) (this.font.width(this.agentLabel().getVisualOrderText()) * AGENT_TEXT_SCALE);
+    }
+
+    /** Full agent-area width: label + chevron + the gaps around the
+     *  divider — exactly how far the right-hand buttons get squeezed. */
+    private int agentAreaWidth() {
+        int gap = toolbarButtonSize() * 2 / 5;
+        return this.agentLabelWidth() + this.agentChevronBox() + gap * 2;
+    }
+
+    /** How far slots right of the person button are pushed right now. */
+    private int agentShiftPx() {
+        return Math.round(this.agentAreaWidth() * this.agentShiftEase);
+    }
+
+    /** Vertical separator (CS2) between the agent area and the squeezed
+     *  buttons; slides right with the expand ease. */
+    private int agentDividerX() {
+        return this.agentLabelX() + this.agentShiftPx() - toolbarButtonSize() * 2 / 5;
+    }
+
+    private int[] agentChevronRect() {
+        int box = this.agentChevronBox();
+        int x = this.agentDividerX() - toolbarButtonSize() * 2 / 5 - box;
+        int y = toolbarButtonY() + (toolbarButtonSize() - box) / 2;
+        return new int[]{x, y, box, box};
+    }
+
+    private int agentRowHeight() {
+        return (int) (this.font.lineHeight * AGENT_TEXT_SCALE) + 8;
+    }
+
+    /** The character panel opens upward from the toolbar (CS2 style),
+     *  left-aligned with the label; rows clamp to the space above the
+     *  toolbar, the rest is reached with the wheel (server player lists). */
+    private int[] agentPanelRect() {
+        int w = 0;
+        for (int i = 0; i < this.agentEntryCount(); i++) {
+            w = Math.max(w, (int) (this.font.width(this.agentEntryName(i).getVisualOrderText())
+                    * AGENT_TEXT_SCALE));
+        }
+        w += AGENT_ROW_PAD_X * 2 + 14; // +14 for the selection bullet column
+        int rowH = this.agentRowHeight();
+        int maxRows = Math.max(1, (toolbarButtonY() - 16 - AGENT_ROW_PAD_Y * 2) / rowH);
+        int rows = Math.min(this.agentEntryCount(), maxRows);
+        int h = rows * rowH + AGENT_ROW_PAD_Y * 2;
+        int x = Math.max(2, Math.min(this.agentLabelX(), this.width - w - 2));
+        return new int[]{x, toolbarButtonY() - 8 - h, w, h};
+    }
+
+    private void renderAgentRow(PoseStack pose, int mouseX, int mouseY) {
+        if (!this.agentRowVisible() && this.agentShiftEase <= 0.02F) {
+            return;
+        }
+        int alpha = (int) (0xFF * toolbarEnterEase(this.showsShipment() ? 5 : 4) * this.agentShiftEase) & 0xFF;
+        if (alpha <= 0) {
+            return;
+        }
+        int textY = toolbarButtonY() + (toolbarButtonSize()
+                - (int) (this.font.lineHeight * AGENT_TEXT_SCALE)) / 2 + 1;
+        renderText(pose, this.agentLabel().getVisualOrderText(),
+                this.agentLabelX(), textY, AGENT_TEXT_SCALE, (alpha << 24) | 0xCCCCCC);
+        int[] chevron = this.agentChevronRect();
+        boolean hover = ButtonPalette.isInside(mouseX, mouseY, chevron[0], chevron[1], chevron[2], chevron[3]);
+        int bright = hover || this.agentDropdownOpen ? 0xFF : (int) (0xFF * 0.9F);
+        int argb = (alpha << 24) | 0xFF000000 | (bright << 16) | (bright << 8) | bright;
+        // cell 0 = chevron-down while closed, cell 1 = chevron-up while open
+        AnimRenderOps.blitTextured(pose, ICON_CHEVRON,
+                chevron[0], chevron[1], chevron[2], chevron[3],
+                0, this.agentDropdownOpen ? 32 : 0, 32, 32, 32, 64, argb);
+        // CS2 vertical separator: closes the agent area, the squeezed
+        // buttons sit right of it.
+        int divX = this.agentDividerX();
+        int divA = (int) (0x59 * this.agentShiftEase) & 0xFF;
+        fill(pose, divX, toolbarButtonY() + 2,
+                divX + 1, toolbarButtonY() + toolbarButtonSize() - 2, (divA << 24) | 0x8A8A8A);
+    }
+
+    private void renderAgentPanel(PoseStack pose, int mouseX, int mouseY) {
+        if (!this.agentDropdownOpen || !this.agentRowVisible()) {
+            return;
+        }
+        int[] panel = this.agentPanelRect();
+        renderRoundedRect(pose, panel[0], panel[1], panel[2], panel[3], 4, 0xE0101014);
+        int rowH = this.agentRowHeight();
+        int rowY = panel[1] + AGENT_ROW_PAD_Y;
+        int selected = this.agentSelectedIndex();
+        int rows = (panel[3] - AGENT_ROW_PAD_Y * 2) / rowH;
+        for (int r = 0; r < rows && r + this.agentDropdownScroll < this.agentEntryCount(); r++) {
+            int i = r + this.agentDropdownScroll;
+            if (ButtonPalette.isInside(mouseX, mouseY, panel[0], rowY, panel[2], rowH)) {
+                fill(pose, panel[0] + 2, rowY,
+                        panel[0] + panel[2] - 2, rowY + rowH, 0x26FFFFFF);
+            }
+            Component entry = this.agentEntryName(i);
+            // the selected row carries the same bullet as the toolbar label
+            FormattedCharSequence seq = (i == selected
+                    ? new TextComponent("· ").append(entry)
+                    : new TextComponent("   ").append(entry)).getVisualOrderText();
+            renderText(pose, seq, panel[0] + AGENT_ROW_PAD_X, rowY + 4,
+                    AGENT_TEXT_SCALE, (0xFF << 24) | (i == selected ? 0xFFFFFF : 0xCCCCCC));
+            rowY += rowH;
+        }
     }
 
     private void renderInfoPanel(PoseStack pose) {
@@ -768,6 +1015,7 @@ public class CsLookItemScreen extends Screen {
         this.showInfoPanel = false;
         this.showEnchantPanel = false;
         this.personMode = false;
+        this.agentDropdownOpen = false;
         InspectAudio.stop();
         InspectAudio.play(this.openItem);
         if (this.player != null) {
@@ -1226,6 +1474,32 @@ public class CsLookItemScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
 
+        // Agent dropdown (person mode): a row click picks the character,
+        // and the first click anywhere else only closes the panel — the
+        // open dropdown owns the whole screen like the other CS2 menus.
+        if (this.agentDropdownOpen && button == 0) {
+            int[] panel = this.agentPanelRect();
+            if (ButtonPalette.isInside(mouseX, mouseY, panel[0], panel[1], panel[2], panel[3])) {
+                int rows = (panel[3] - AGENT_ROW_PAD_Y * 2) / this.agentRowHeight();
+                int row = (int) ((mouseY - panel[1] - AGENT_ROW_PAD_Y) / this.agentRowHeight());
+                if (row >= 0 && row < rows) {
+                    this.agentApply(row + this.agentDropdownScroll);
+                }
+                this.agentDropdownOpen = false;
+                return true;
+            }
+            this.agentDropdownOpen = false;
+            return true;
+        }
+        if (button == 0 && this.agentRowVisible()) {
+            int[] chevron = this.agentChevronRect();
+            if (ButtonPalette.isInside(mouseX, mouseY, chevron[0], chevron[1], chevron[2], chevron[3])) {
+                this.agentDropdownOpen = !this.agentDropdownOpen;
+                this.agentDropdownScroll = 0;
+                return true;
+            }
+        }
+
         // Browse arrows: previous / next item in the box's content list.
         if (isBrowsing() && button == 0) {
             int[] prevRect = browseArrowRect(-1);
@@ -1255,19 +1529,35 @@ public class CsLookItemScreen extends Screen {
             // item 3D drag preview — it never enters a special mode itself;
             // clicking it only leaves the other modes.
             this.personMode = false;
+            this.agentDropdownOpen = false;
             return true;
         }
-        // First-person inspect (TACZ weapons, gloves slot): close the GUI,
-        // then let TACZ play its native first-person inspect behind a
-        // transparent input-lock screen; FirstPersonInspectHandler reopens
-        // this screen when the animation finishes or the player presses Esc.
-        if (firstPersonArmed() && button == 0 && this.minecraft != null
-                && this.minecraft.player != null
-                && ButtonPalette.isInside(mouseX, mouseY, toolbarButtonX(1),
-                        toolbarButtonY() + toolbarEnterRise(1), infoSize, infoSize)) {
-            this.onClose();
-            FirstPersonInspectHandler.start(this.minecraft.player, this.openItem, this.grade,
-                    null, null, this.reopenSnapshot());
+        // First-person inspect (gloves slot, permanent): for TACZ weapons
+        // close the GUI and let TACZ play its native first-person inspect
+        // behind a transparent input-lock screen; FirstPersonInspectHandler
+        // reopens this screen when the animation finishes or the player
+        // presses Esc. Every other item plays the plain vanilla hold display
+        // (no TACZ needed): the item swapped into the main hand client-side,
+        // vanilla renders its natural first-person hold behind the same
+        // input-lock screen; if that refuses to start (Epic Fight mode
+        // stuck), fall back to the item tab's plain 3D preview (same as the
+        // F hotkey).
+        if (button == 0 && ButtonPalette.isInside(mouseX, mouseY, toolbarButtonX(1),
+                toolbarButtonY() + toolbarEnterRise(1), infoSize, infoSize)) {
+            if (firstPersonArmed() && this.minecraft != null
+                    && this.minecraft.player != null) {
+                this.onClose();
+                FirstPersonInspectHandler.start(this.minecraft.player, this.openItem, this.grade,
+                        null, null, this.reopenSnapshot());
+            } else if (this.minecraft != null && this.minecraft.player != null
+                    && FirstPersonInspectHandler.startHandInspect(this.minecraft.player,
+                            this.openItem, this.grade, this.reopenSnapshot())) {
+                // Hand-inspect session running: the look screen comes back
+                // when the animation ends (or on click / Esc).
+            } else {
+                this.personMode = false;
+                this.agentDropdownOpen = false;
+            }
             return true;
         }
         // Person button (slot 1): CS2 agent-style inspect of the viewer's own
@@ -1277,8 +1567,11 @@ public class CsLookItemScreen extends Screen {
         int personY = toolbarButtonY() + toolbarEnterRise(1);
         if (button == 0 && !AnimRenderOps.hasPreviewMobInstance()
                 && ButtonPalette.isInside(mouseX, mouseY, personX, personY, infoSize, infoSize)) {
-            this.personMode = !this.personMode;
-            if (this.personMode) {
+            // Buttons select pages instead of toggling them (CS2): a click on
+            // the page you are already on keeps it; leave via the item tab.
+            if (!this.personMode) {
+                this.personMode = true;
+                this.agentDropdownOpen = false;
                 this.showInfoPanel = false;
                 this.showEnchantPanel = false;
             }
@@ -1490,8 +1783,8 @@ public class CsLookItemScreen extends Screen {
         return deg;
     }
 
-    /** CS2 inspect hotkeys: F = inspect (first-person when armed, else
-     *  the item tab's plain 3D preview), Left/Right = browse walk. */
+    /** CS2 inspect hotkeys: F = inspect (first-person: TACZ native when
+     *  armed, else our own hand inspect), Left/Right = browse walk. */
     private boolean handleInspectHotkey(int key) {
         if (key == 70) { // F: inspect
             if (firstPersonArmed() && this.minecraft != null && this.minecraft.player != null) {
@@ -1500,8 +1793,14 @@ public class CsLookItemScreen extends Screen {
                         null, null, this.reopenSnapshot());
                 return true;
             }
+            if (this.minecraft != null && this.minecraft.player != null
+                    && FirstPersonInspectHandler.startHandInspect(this.minecraft.player,
+                            this.openItem, this.grade, this.reopenSnapshot())) {
+                return true;
+            }
             // Item tab: leave every other mode for the plain 3D preview.
             this.personMode = false;
+            this.agentDropdownOpen = false;
             return true;
         }
         if (isBrowsing() && key == 263) { // Left: previous item
@@ -1517,6 +1816,21 @@ public class CsLookItemScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        // The open agent panel owns the wheel above the toolbar (long
+        // server player lists scroll); while open it is consumed.
+        if (this.agentDropdownOpen && delta != 0) {
+            int[] panel = this.agentPanelRect();
+            if (ButtonPalette.isInside(mouseX, mouseY, panel[0], panel[1], panel[2], panel[3])) {
+                int rows = (panel[3] - AGENT_ROW_PAD_Y * 2) / this.agentRowHeight();
+                int maxScroll = Math.max(0, this.agentEntryCount() - rows);
+                if (maxScroll > 0) {
+                    this.agentDropdownScroll = Math.max(0, Math.min(maxScroll,
+                            this.agentDropdownScroll + (delta > 0 ? -1 : 1)));
+                }
+                return true;
+            }
+        }
+
         // CS2 examine text block: the wheel belongs to the description
         // region whenever the cursor is over it (scrolls when it overflows,
         // is consumed otherwise); elsewhere the wheel is not consumed.
@@ -1534,6 +1848,11 @@ public class CsLookItemScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == 256 && this.agentDropdownOpen) {
+            // Esc first closes the agent dropdown, like CS2.
+            this.agentDropdownOpen = false;
+            return true;
+        }
         if (keyCode == 256) {
             this.onClose();
             return true;
@@ -1577,6 +1896,7 @@ public class CsLookItemScreen extends Screen {
             this.sceneryAutoStarted = false;
         }
         this.personMode = false;
+        this.agentDropdownOpen = false;
         if (this.sceneryPlayerHidden) {
             if (this.player != null) {
                 this.player.setInvisible(false);

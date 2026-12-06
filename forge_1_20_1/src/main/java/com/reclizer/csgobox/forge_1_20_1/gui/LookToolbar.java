@@ -19,35 +19,17 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class LookToolbar {
     /** Content bounding boxes (px in the 32x32 texture) per toolbar slot,
-     *  kept in sync with the artwork: inspect 30x29, person 28x30,
+     *  kept in sync with the artwork: the permanent first-person gloves
+     *  glyph 30x20 sits at index 1, then inspect 30x29, person 28x30,
      *  info 26x26, sticker 30x23, more 5x21. One row per layout — the
      *  compact layout holds different icons than shipment at the same slot
-     *  (sticker is slot 2 compact but slot 3 shipment), so the layouts
+     *  (sticker is slot 3 compact but slot 4 shipment), so the layouts
      *  cannot share positional arrays. */
-    private static final int[][] SHIPMENT_CONTENT = {{30, 29}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
-    private static final int[][] COMPACT_CONTENT = {{30, 29}, {28, 30}, {30, 23}, {5, 21}};
-    /** The armed first-person slot (TACZ weapons) inserts the gloves glyph
-     *  (30x20 in the 32x32 texture) at index 1 and shifts every later slot. */
     private static final int[][] SHIPMENT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {26, 26}, {30, 23}, {5, 21}};
     private static final int[][] COMPACT_CONTENT_FP = {{30, 29}, {30, 20}, {28, 30}, {30, 23}, {5, 21}};
 
-    /** Tooltip lang keys per toolbar button (shipment toolbar, with wear). */
-    private static final String[] TOOLTIP_KEYS = {
-            "gui.csgobox.csgo_box.toolbar.inspect",
-            "gui.csgobox.csgo_box.toolbar.person",
-            "gui.csgobox.csgo_box.toolbar.info",
-            "gui.csgobox.csgo_box.toolbar.sticker",
-            "gui.csgobox.csgo_box.toolbar.more"
-    };
-    /** Tooltip keys for the compact inspect toolbar (no wear button: the
-     *  right-click inspect flow confirms nothing about an item's wear). */
-    private static final String[] TOOLTIP_KEYS_INSPECT = {
-            "gui.csgobox.csgo_box.toolbar.inspect",
-            "gui.csgobox.csgo_box.toolbar.person",
-            "gui.csgobox.csgo_box.toolbar.sticker",
-            "gui.csgobox.csgo_box.toolbar.more"
-    };
-    /** Tooltip keys with the armed first-person slot at index 1. */
+    /** Tooltip lang keys per toolbar button (shipment toolbar, with wear);
+     *  the gloves slot sits at index 1 on every item. */
     private static final String[] TOOLTIP_KEYS_FP = {
             "gui.csgobox.csgo_box.toolbar.inspect",
             "gui.csgobox.csgo_box.toolbar.first_person",
@@ -88,8 +70,9 @@ public final class LookToolbar {
     }
 
     /** Draws the toolbar row and updates the hover state from the cursor.
-     *  {@code firstPersonArmed} inserts the TACZ first-person inspect slot
-     *  (gloves glyph) at index 1 and shifts every later slot by one;
+     *  The first-person gloves slot is permanent at index 1 and shifts
+     *  every later slot by one (it only *plays* for TACZ guns — the
+     *  screen falls back to the item tab otherwise);
      *  {@code efInspect} lights the green edge on the person
      *  button while the Epic Fight battle inspect is active there;
      *  {@code personActive} covers both person mode and the EF battle
@@ -98,38 +81,33 @@ public final class LookToolbar {
      *  shows; {@code enchantActive} lights the more button while the
      *  enchant panel shows. */
     public void render(GuiGraphics guiGraphics, Font font, int screenW, int screenH,
-                       int mouseX, int mouseY, int screenTicks,
-                       boolean shipment, boolean firstPersonArmed,
+                       int mouseX, int mouseY, int screenTicks, int agentShift,
+                       boolean shipment,
                        boolean personActive, boolean efInspect,
                        boolean infoActive, boolean enchantActive) {
         int size = LookLayout.toolbarButtonSize(screenH);
         int y = LookLayout.toolbarButtonY(screenH);
         // The wear (ⓘ) button ships only in shipment flows; the inspect
         // toolbar is compact [inspect, sticker, more] with no dead slot.
-        // The first-person inspect button rides slot 1 when armed and
-        // shifts every later slot by one.
-        int personSlot = firstPersonArmed ? 2 : 1;
+        // The first-person gloves button is permanent at slot 1 (stable
+        // CS2-style row) and shifts every later slot by one.
+        int personSlot = 2;
         int infoSlot = shipment ? personSlot + 1 : -1;
         int moreSlot = (shipment ? personSlot + 2 : personSlot + 1) + 1;
-        ResourceLocation[] icons;
-        String[] tooltips;
-        int[][] contents;
-        if (firstPersonArmed) {
-            icons = shipment
-                    ? new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
-                    : new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_STICKER, ICON_MORE};
-            tooltips = shipment ? TOOLTIP_KEYS_FP : TOOLTIP_KEYS_INSPECT_FP;
-            contents = shipment ? SHIPMENT_CONTENT_FP : COMPACT_CONTENT_FP;
-        } else {
-            icons = shipment
-                    ? new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
-                    : new ResourceLocation[]{ICON_INSPECT, ICON_PERSON, ICON_STICKER, ICON_MORE};
-            tooltips = shipment ? TOOLTIP_KEYS : TOOLTIP_KEYS_INSPECT;
-            contents = shipment ? SHIPMENT_CONTENT : COMPACT_CONTENT;
-        }
+        ResourceLocation[] icons = shipment
+                ? new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_INFO, ICON_STICKER, ICON_MORE}
+                : new ResourceLocation[]{ICON_INSPECT, ICON_FIRST_PERSON, ICON_PERSON, ICON_STICKER, ICON_MORE};
+        String[] tooltips = shipment ? TOOLTIP_KEYS_FP : TOOLTIP_KEYS_INSPECT_FP;
+        int[][] contents = shipment ? SHIPMENT_CONTENT_FP : COMPACT_CONTENT_FP;
         this.hoveredButton = -1;
         for (int i = 0; i < icons.length; i++) {
             int x = LookLayout.toolbarButtonX(i, screenH);
+            // CS2 squeeze: slots right of the person button ride the
+            // agent-area expand ease (the screen applies the same shift
+            // to its own hit rects).
+            if (i > personSlot) {
+                x += agentShift;
+            }
             int by = y + LookLayout.toolbarEnterRise(screenTicks, i);
             int alpha = (int) (0xFF * LookLayout.toolbarEnterEase(screenTicks, i));
 
@@ -175,16 +153,19 @@ public final class LookToolbar {
                     iconX, iconY, screenIconW, screenIconH, u, v,
                     contents[i][0], contents[i][1], 32, 32, iconColor);
         }
-        renderTooltip(guiGraphics, font, screenW, screenH, screenTicks, tooltips);
+        renderTooltip(guiGraphics, font, screenW, screenH, screenTicks, agentShift, tooltips);
     }
 
     private void renderTooltip(GuiGraphics guiGraphics, Font font, int screenW, int screenH,
-                               int screenTicks, String[] tooltips) {
+                               int screenTicks, int agentShift, String[] tooltips) {
         if (this.hoveredButton < 0 || this.glow < 0.05F) {
             return;
         }
         int size = LookLayout.toolbarButtonSize(screenH);
         int x = LookLayout.toolbarButtonX(this.hoveredButton, screenH);
+        if (this.hoveredButton > 2) {
+            x += agentShift; // CS2 squeeze on the slots past the person button
+        }
         int y = LookLayout.toolbarButtonY(screenH)
                 + LookLayout.toolbarEnterRise(screenTicks, this.hoveredButton);
         int textW = font.width(Component.translatable(tooltips[this.hoveredButton]).getVisualOrderText());

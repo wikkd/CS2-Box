@@ -33,6 +33,9 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.ItemTransform;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -3347,6 +3350,112 @@ public final class AnimRenderOps {
      *  inspected item in the main hand. The posture follows the cursor like
      *  the vanilla inventory body: body yaw tracks mouseX, head pitch
      *  tracks mouseY. Degrades to the flat icon on any failure. */
+    // ===================== Person-view character (agent dropdown) =====================
+
+    /** Character worn by the shared preview player: the viewer's own skin
+     *  (SELF), the vanilla default character (DEFAULT) or another online
+     *  player's skin (PLAYER, server mode), chosen from the CS2-style
+     *  agent dropdown on the inspect screen's person view. */
+    public enum PersonPreviewSkin {
+        SELF,
+        DEFAULT,
+        PLAYER
+    }
+
+    /** Fixed profile id for the vanilla default character: on this line
+     *  DefaultPlayerSkin.getDefaultSkin(UUID) picks steve/alex by
+     *  floorMod(hashCode, 18) == 0 (alex) or not (steve), so this id
+     *  resolves steve (the legacy lines share the exact rule and method
+     *  names). The slim default (alex) would be
+     *  00000012-0000-0000-0000-000000000000 if a second default character
+     *  is ever wanted. */
+    private static final UUID SKIN_DEFAULT_UUID = UUID.fromString("0000000f-0000-0000-0000-000000000000");
+
+    /** Current person-view character. Static on purpose: the preview player
+     *  is a shared cached instance and CS2 keeps the picked agent across
+     *  screens; set only from the inspect screen's dropdown. */
+    private static PersonPreviewSkin personPreviewSkin = PersonPreviewSkin.SELF;
+
+    /** The character picked in the inspect screen's agent dropdown. */
+    public static PersonPreviewSkin personPreviewSkin() {
+        return personPreviewSkin;
+    }
+
+    /** Switches the person-view character between the fixed entries; the
+     *  shared carrier needs no rebuild since the skin is read per frame
+     *  via the PreviewPlayer overrides. The PLAYER entry goes through
+     *  {@link #setPersonPreviewPlayer} instead. */
+    public static void setPersonPreviewSkin(PersonPreviewSkin skin) {
+        if (skin == null || skin == PersonPreviewSkin.PLAYER) {
+            return;
+        }
+        personPreviewSkin = skin;
+        personPreviewPlayerUuid = null;
+        personPreviewPlayerName = "";
+        personPreviewPlayerSkin = null;
+        personPreviewPlayerModel = null;
+        personPreviewPlayerCape = null;
+    }
+
+    /** Online player carried by the preview in PLAYER mode. Texture, model
+     *  name and cape are read live from the connection's player list every
+     *  frame (this also follows async skin swaps, e.g. CustomSkinLoader's
+     *  late loads); the click-time snapshot here is only the offline
+     *  fallback. */
+    private static ResourceLocation personPreviewPlayerSkin;
+    private static String personPreviewPlayerModel;
+    private static ResourceLocation personPreviewPlayerCape;
+    /** The PLAYER target's profile id and name; the name keeps the toolbar
+     *  label stable while the target is offline. */
+    private static UUID personPreviewPlayerUuid;
+    private static String personPreviewPlayerName = "";
+
+    /** The PLAYER target's profile id (null on the fixed entries). */
+    public static UUID personPreviewPlayerUuid() {
+        return personPreviewPlayerUuid;
+    }
+
+    /** The PLAYER target's name ("" outside PLAYER mode). */
+    public static String personPreviewPlayerName() {
+        return personPreviewPlayerName;
+    }
+
+    /** Shows a specific online player's resolved look (the server-mode
+     *  entries of the inspect screen's agent dropdown). */
+    public static void setPersonPreviewPlayer(UUID uuid, String name,
+            ResourceLocation skin, String model, ResourceLocation cape) {
+        if (uuid == null || skin == null || model == null) {
+            return;
+        }
+        personPreviewSkin = PersonPreviewSkin.PLAYER;
+        personPreviewPlayerUuid = uuid;
+        personPreviewPlayerName = name == null ? "" : name;
+        personPreviewPlayerSkin = skin;
+        personPreviewPlayerModel = model;
+        personPreviewPlayerCape = cape;
+    }
+
+    /** The PLAYER target's live PlayerInfo: reading per frame follows
+     *  asynchronous skin swaps (vanilla's first fetch and skin mods like
+     *  CustomSkinLoader both land there) instead of freezing the
+     *  click-time copy; the snapshot fields are refreshed along the way
+     *  so the offline fallback keeps the last seen look. Null while the
+     *  target is offline. */
+    private static PlayerInfo livePersonPreviewPlayerInfo() {
+        if (personPreviewSkin != PersonPreviewSkin.PLAYER || personPreviewPlayerUuid == null) {
+            return null;
+        }
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        PlayerInfo info = connection == null
+                ? null : connection.getPlayerInfo(personPreviewPlayerUuid);
+        if (info != null) {
+            personPreviewPlayerSkin = info.getSkinLocation();
+            personPreviewPlayerModel = info.getModelName();
+            personPreviewPlayerCape = info.getCapeLocation();
+        }
+        return info;
+    }
+
     public static void renderPersonHeldPreview(GuiGraphics gg, ItemStack stack, LivingEntity player,
                                         int cx, int cy, float mouseX, float mouseY, float scale) {
         LivingEntity carrier = curiosPlayerInstance(player.level());
@@ -3597,6 +3706,64 @@ public final class AnimRenderOps {
         @Override
         public boolean shouldShowName() {
             return false;
+        }
+
+        /** The agent dropdown's chosen character (no PlayerSkin record on
+         *  this line, so texture, model name and cloak are overridden
+         *  separately; the default skin carries no cape, which drops the
+         *  viewer's own cape while it is shown — CS2 agents have no capes
+         *  either, while PLAYER keeps the picked player's own). */
+        @Override
+        public ResourceLocation getSkinTextureLocation() {
+            switch (personPreviewSkin) {
+                case DEFAULT:
+                    return DefaultPlayerSkin.getDefaultSkin(SKIN_DEFAULT_UUID);
+                case PLAYER: {
+                    PlayerInfo info = livePersonPreviewPlayerInfo();
+                    if (info != null) {
+                        return info.getSkinLocation();
+                    }
+                    return personPreviewPlayerSkin != null
+                            ? personPreviewPlayerSkin : super.getSkinTextureLocation();
+                }
+                default:
+                    return super.getSkinTextureLocation();
+            }
+        }
+
+        /** The dispatcher bakes one renderer per model name, so this and the
+         *  texture override switch together. */
+        @Override
+        public String getModelName() {
+            switch (personPreviewSkin) {
+                case DEFAULT:
+                    return DefaultPlayerSkin.getSkinModelName(SKIN_DEFAULT_UUID);
+                case PLAYER: {
+                    PlayerInfo info = livePersonPreviewPlayerInfo();
+                    if (info != null) {
+                        return info.getModelName();
+                    }
+                    return personPreviewPlayerModel != null
+                            ? personPreviewPlayerModel : super.getModelName();
+                }
+                default:
+                    return super.getModelName();
+            }
+        }
+
+        @Override
+        public ResourceLocation getCloakTextureLocation() {
+            if (personPreviewSkin == PersonPreviewSkin.SELF) {
+                return super.getCloakTextureLocation();
+            }
+            // PLAYER shows the picked player's cape (null = none, read
+            // live so CustomSkinLoader capes follow), DEFAULT drops the
+            // viewer's own because the default skins carry none.
+            if (personPreviewSkin == PersonPreviewSkin.PLAYER) {
+                PlayerInfo info = livePersonPreviewPlayerInfo();
+                return info != null ? info.getCapeLocation() : personPreviewPlayerCape;
+            }
+            return null;
         }
     }
 

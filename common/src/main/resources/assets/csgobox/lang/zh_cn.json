@@ -87,6 +87,8 @@
   "gui.csgobox.csgo_box.toolbar.info": "磨损度",
   "gui.csgobox.csgo_box.toolbar.sticker": "更改检视时的风景",
   "gui.csgobox.csgo_box.toolbar.more": "更多",
+  "gui.csgobox.csgo_box.inspect.agent.self": "自己",
+  "gui.csgobox.csgo_box.inspect.agent.default": "默认皮肤",
   "gui.csgobox.inspect.browsing": "正在检视 %s",
   "gui.csgobox.inspect.open": "检视",
   "commands.csgobox.help.title": "---- /csbox 箱子管理帮助 ----",

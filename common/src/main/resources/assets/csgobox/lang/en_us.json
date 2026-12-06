@@ -87,6 +87,8 @@
   "gui.csgobox.csgo_box.toolbar.info": "Wear Rating",
   "gui.csgobox.csgo_box.toolbar.sticker": "Change Inspect Scenery",
   "gui.csgobox.csgo_box.toolbar.more": "More",
+  "gui.csgobox.csgo_box.inspect.agent.self": "Yourself",
+  "gui.csgobox.csgo_box.inspect.agent.default": "Default Skin",
   "gui.csgobox.inspect.browsing": "Inspecting %s",
   "gui.csgobox.inspect.open": "Inspect",
   "commands.csgobox.help.title": "---- /csbox box management help ----",
