@@ -71,11 +71,15 @@ public final class EpicFightInspect {
 
     /** Animation ids (relative to the {@code epicfight:} namespace) per
      *  category, tried in order; each is existence-checked via EF's own
-     *  checkNull before being queued. Names from the EF jar's
-     *  animmodels/animations/ tree. Sword/axe and the three tool families
-     *  have no {@code hold_*} living pose — they open straight on their
-     *  combat/dig animations ({@code dig_mainhand} is the mining swing,
-     *  EF's own tool animation). */
+     *  checkNull before being queued. Ids are EF's REGISTERED animation
+     *  names (Animations.build -> AnimationBuilder.nextAccessor), not the
+     *  animmodels/animations/ file tree: composite animations register
+     *  under the bare id (bow_aim) while bow_aim_mid/_up/_down/_lying are
+     *  only its sub-file paths — byKey on a sub-path reads missing and
+     *  the category silently never starts (2026-12-06 bow lesson). Swords
+     *  and the three tool families have no {@code hold_*} living pose —
+     *  they open straight on their combat/dig animations ({@code dig} is
+     *  the mining swing, EF's own tool animation). */
     private static final Map<String, List<String>> ANIMATIONS = Map.ofEntries(
             Map.entry("greatsword", List.of("biped/living/hold_greatsword", "biped/combat/greatsword_auto1",
                     "biped/combat/greatsword_auto2", "biped/combat/greatsword_dash")),
@@ -95,15 +99,15 @@ public final class EpicFightInspect {
                     "biped/combat/sword_airslash", "biped/combat/sword_dash")),
             Map.entry("axe", List.of("biped/combat/axe_auto1", "biped/combat/axe_auto2",
                     "biped/combat/axe_airslash", "biped/combat/axe_dash")),
-            Map.entry("pickaxe", List.of("biped/living/dig_mainhand", "biped/combat/tool_dash")),
-            Map.entry("shovel", List.of("biped/living/dig_mainhand", "biped/combat/tool_dash")),
-            Map.entry("hoe", List.of("biped/living/dig_mainhand", "biped/combat/tool_dash")),
+            Map.entry("pickaxe", List.of("biped/living/dig", "biped/combat/tool_dash")),
+            Map.entry("shovel", List.of("biped/living/dig", "biped/combat/tool_dash")),
+            Map.entry("hoe", List.of("biped/living/dig", "biped/combat/tool_dash")),
             Map.entry("trident", List.of("biped/combat/trident_auto1", "biped/combat/trident_auto2",
                     "biped/combat/trident_auto3")),
-            Map.entry("bow", List.of("biped/combat/bow_aim_mid", "biped/combat/bow_shot_mid")),
+            Map.entry("bow", List.of("biped/combat/bow_aim", "biped/combat/bow_shot")),
             Map.entry("crossbow", List.of("biped/living/hold_crossbow", "biped/combat/crossbow_reload",
-                    "biped/combat/crossbow_aim_mid", "biped/combat/crossbow_shot_mid")),
-            Map.entry("shield", List.of("biped/living/shield_mainhand")));
+                    "biped/combat/crossbow_aim", "biped/combat/crossbow_shot")),
+            Map.entry("shield", List.of("biped/living/shield")));
 
     private static boolean probed;
     private static boolean available;
