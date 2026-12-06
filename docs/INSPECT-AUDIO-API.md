@@ -64,7 +64,7 @@ CsboxInspectAudioAPI.register(new CsboxInspectAudioProvider() {
 
 | 平台 | 消费端状态 |
 | --- | --- |
-| 八平台全部 | 已接线（2026-12-05 起统一为检视页自动播放消费） |
+| 九平台全部 | 已接线（2026-12-05 起统一为检视页自动播放消费） |
 
 注册了 provider 但物品未被检视时不会触发播放，属预期行为。
 

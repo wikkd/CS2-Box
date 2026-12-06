@@ -18,7 +18,7 @@
 NeoGradle userdev 无法在同一次 Gradle 调用中并行加载多个 MC 版本（IDEA 扩展冲突，历史限制），因此**每次 Gradle 调用只构建一个版本**：
 
 ```bash
-# 8 个平台逐个打包（NeoGradle/ForgeGradle/Loom 每次只能构建一个版本）
+# 9 个平台逐个打包（NeoGradle/ForgeGradle/Loom 每次只能构建一个版本）
 for v in 1.21.1 26.1.2 26.2 forge-26.1.2 forge-26.2 forge-1.20.1 forge-1.18.2 fabric-1.21.1 fabric-26.1.2; do
   case $v in
     1.21.1)         ./gradlew :v1_21_1:jar -Pactive_versions=$v ;;
@@ -65,7 +65,7 @@ done
    - **村民交易列表**：按 `config/csbox/_villager_prices.json` 修改 `buy_rate` / `sell_markup` / `box_sell_ratio` / `pool_enabled` / `fallbacks` 后重启，军火商各级买价、卖价、箱子报价与配置一致；无可定价内容的箱子不出现在交易里
    - **多人箱子定义同步（双客户端）**：专用服 + 2 客户端连入——客户端 JEI/REI 概率页、箱子 tooltip（概率行/物品清单）与终端报价上限全部等于服务端 `config/csbox` 的内容（客户端不读本地配置）；改服务器箱子 JSON 后 `/csbox reload`，已连接客户端无需重登即看到新列表与概率；GameTest 的 `gametest_sync_packet_carries_full_registry` 已覆盖包体保真，此项验证 join/reload 触发与客户端 UI 反射
    - GUI 渲染验证走自动化工作流：`docs/RUNTIME-UI-TESTING.md`（CGEvent 驱动 + 帧缓冲像素断言）
-   - 终端机屏幕（`terminal` 物品右键打开，八平台）：
+   - 终端机屏幕（`terminal` 物品右键打开，九平台）：
      - 四区静态布局对齐原型（左聊天气泡 / 右下报价卡 / 左下操作条 / 底行三格）；点阵为 512px tile 平铺，无白色块状失真
      - 时间轴：倒计时 DD:HH:MM:SS 每秒递减（初始 2天23:57:45）、打字点循环、武器 2.5s 轮换、8-F 磨损条箭头 0.95s 滑入 + 扫描带
      - 交互：长按「接受」胶囊（700ms）成交 → 第 2 轮报价；长按「拒绝」→ 第 3 轮；第 5 轮拒绝出红色失败横幅；批量上限下拉（30/64/200/400/800/无上限）；「检视」胶囊切换 3D 自转拖拽预览；ESC / ✕ 关闭恢复 HUD

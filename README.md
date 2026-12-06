@@ -22,7 +22,7 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 
 - **五档稀有度（v2.0.4 起档位可自定义）** + 服务端真随机 + 批量开箱 + 开箱保底
 - **JSON 配置驱动**：改文件就上新箱子，无需重新编译
-- **一套代码，八端同步**：覆盖 NeoForge / Forge / Fabric 共 8 个平台
+- **一套代码，九端同步**：覆盖 NeoForge / Forge / Fabric 共 9 个平台
 - **在线配置编辑器**：[wikkd.github.io/CS2-Box](https://wikkd.github.io/CS2-Box/) —— 浏览器里可视化编辑箱子，也可游戏内输入 `/csbox editor` 获取链接
 
 当前版本 **`2.1.1`**，License MIT。这是 Reclizer 原版 CsgoBox 的重制维护版：重做了界面、修复了已知漏洞、重写了 NBT 处理，不再依赖 CraftTweaker。
@@ -98,6 +98,7 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 | `forge_1_20_1/` | 1.20.1 | MinecraftForge 47.4.22 | 17 | 正式发布：1.20.1 回移（ForgeGradle 7.x） |
 | `fabric_1_21_1/` | 1.21.1 | Fabric Loader 0.16.14（Loom 1.17.21） | 21 | 新平台：2.0.4 首发 |
 | `forge_1_18_2/` | 1.18.2 | MinecraftForge 40.3.0 | 17 | 新平台：2.0.4 首发 |
+| `fabric_26_1_2/` | 26.1.2 | Fabric Loader 0.20.1（fabric-loom 1.15.5） | 25（无 preview） | 新平台：2.1.1 首发（非混淆时代，无重映射） |
 
 <details>
 <summary><strong>已归档（EOL）平台</strong></summary>
@@ -124,6 +125,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 已于 202
    | 26.1.2（Forge） | MinecraftForge **26.1.2-64.1.0** |
    | 26.2（Forge） | MinecraftForge **26.2-65.1.1** |
    | 1.21.1（Fabric） | Fabric Loader **0.16.0+** + Fabric API |
+   | 26.1.2（Fabric） | Fabric Loader **0.18.4+** + Fabric API |
 
 2. 从 [Releases](https://github.com/wikkd/CS2-Box/releases) 下载对应版本的 jar
 3. 将 jar 放入 `mods/` 文件夹
@@ -147,13 +149,13 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 已于 202
 
 **前置要求**
 
-| 要求 | v1_21_1 | v26_1_2 / v26_2 | forge_26_1_2 / forge_26_2 | forge_1_20_1 / forge_1_18_2 | fabric_1_21_1 |
-|---|---|---|---|---|---|
-| Java JDK | 21 | 25（`--enable-preview`） | 25（`--enable-preview`） | 17 | 21 |
-| Minecraft | 1.21.1 | 26.1.2 / 26.2 | 26.1.2 / 26.2 | 1.20.1 / 1.18.2 | 1.21.1 |
-| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.109 / 26.2.0.59（loader 11+） | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 |
-| Gradle | 9.5.1（wrapper 自动下载，无需手动安装） | 同左 | 同左 | 同左 | 同左 |
-| NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31/7.0.34 | ForgeGradle 7.0.31 | Loom 1.17.21 |
+| 要求 | v1_21_1 | v26_1_2 / v26_2 | forge_26_1_2 / forge_26_2 | forge_1_20_1 / forge_1_18_2 | fabric_1_21_1 | fabric_26_1_2 |
+|---|---|---|---|---|---|---|
+| Java JDK | 21 | 25（`--enable-preview`） | 25（`--enable-preview`） | 17 | 21 | 25（无 preview） |
+| Minecraft | 1.21.1 | 26.1.2 / 26.2 | 26.1.2 / 26.2 | 1.20.1 / 1.18.2 | 1.21.1 | 26.1.2 |
+| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.109 / 26.2.0.59（loader 11+） | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 | Fabric Loader 0.20.1 + Fabric API 0.155.4+26.1.2 |
+| Gradle | 9.5.1（wrapper 自动下载，无需手动安装） | 同左 | 同左 | 同左 | 同左 | 同左 |
+| NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31/7.0.34 | ForgeGradle 7.0.31 | Loom 1.17.21 | fabric-loom 1.15.5（无重映射） |
 
 > 互联网连接：首次构建需下载 NeoForged userdev 与依赖。
 
@@ -166,7 +168,7 @@ cd CS2-Box
 
 # 2. 选择活动版本（默认 1.21.1，便于 IDEA 直接导入；CI 与 run 配置均显式传 -P）：编辑 gradle.properties
 #    active_versions=1.21.1
-#    可选值：1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
+#    可选值：1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / fabric-26.1.2 / forge-1.18.2
 
 # 3. 构建当前平台的 jar
 ./gradlew :v26_1_2:jar        # 产物：v26_1_2/build/libs/csgobox-26.1.2-2.1.1.jar
@@ -232,6 +234,9 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 | `/csbox validate [<箱子ID>]` | OP | v2.0.1 干跑校验，不发布到运行时 |
 | `/csbox give <玩家> <箱子ID> [数量]` | OP | v2.0.1 发放配置箱 |
 | `/csbox nbt hand` | 任意玩家 | 打印主手物品序列化后的 JSON（可直接粘贴进箱子 `items`） |
+| `/csbox nbt look` | 任意玩家 | v2.1.0 准星指向目标（生物 / 方块实体 / 方块）导出为箱子 `items` 条目 JSON |
+| `/csbox upgrade` | 任意玩家 | v2.0.4 手持箱子升档（消耗 N 件同箱换升档目标；v2.1.1 起另有 3x3 合成配方形态） |
+| `/csbox scope` | OP | v2.1.1 打印当前存档 / 服务器的生效范围标识（供箱子 JSON 的 `scope` 白/黑名单照抄） |
 | `/csbox editor` | 任意玩家 | 输出可点击的网页配置工具链接 |
 
 示例：
@@ -289,7 +294,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 | [docs/archive/player-changelogs/](./docs/archive/player-changelogs/) | 2.0.3 及更早的玩家向更新说明（已归档） |
 | [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md) | 完整安装与首次运行步骤 |
 | [docs/CONFIGURATION.md](./docs/CONFIGURATION.md) | TOML / JSON 配置参考（v2.0.1 全字段 + [JSON Schema](./docs/box-schema/box.schema.json)） |
-| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 八平台模块拓扑、核心抽象、数据流、GUI 渲染管线（legacy/decoupled 双 era）、终端机子系统与工程门禁 |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 九平台模块拓扑、核心抽象、数据流、GUI 渲染管线（legacy/decoupled 双 era）、终端机子系统与工程门禁 |
 | [docs/PLATFORM-APIS.md](./docs/PLATFORM-APIS.md) | 多平台 API 差异速查矩阵 + 主题展开开发指南（含 AnimRenderOps 渲染门面章节） |
 | [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) | 本地开发配置、构建命令、数据生成 |
 | [docs/ROADMAP.md](./docs/ROADMAP.md) | 总体规划：后续可做方向、优先级、前置依赖与已否决项 |
@@ -331,7 +336,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 1. 从目标分支（通常是 `main`）切出功能分支
 2. 改动涉及的模块运行 `./gradlew :<module>:build` 确保编译通过
 3. 用 `./gradlew :<module>:runClient` 在游戏内手动验证
-4. 若改动 `common/`，**必须各平台模块都验证**（CI 已覆盖八平台编译 + 冒烟 + 五平台 GameTest 门禁，Forge 模块另有发布门禁脚本，详见 [docs/CODE-REVIEW.md](./docs/CODE-REVIEW.md)；默认 `active_versions` 只构建一个，增量缓存可能造假象，必要时 `clean` 编译确认）
+4. 若改动 `common/`，**必须各平台模块都验证**（CI 已覆盖九平台编译 + 冒烟 + 六平台 GameTest 门禁，Forge 模块另有发布门禁脚本，详见 [docs/CODE-REVIEW.md](./docs/CODE-REVIEW.md)；默认 `active_versions` 只构建一个，增量缓存可能造假象，必要时 `clean` 编译确认）
 5. 同步更新文档（`docs/*.md`、`README.md`）与 `CHANGELOG.md`
 6. 提交 PR，附改动说明、测试方式、影响的 MC 版本
 
@@ -358,7 +363,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 ## 项目状态
 
 - **当前发布版本**：`2.1.0`（正式版；NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 八平台同步发行，共享同一 `mod_version`）
-- **开发中版本**：`2.1.1`（批次范围待定）；后续方向见 [docs/ROADMAP.md](./docs/ROADMAP.md)
+- **开发中版本**：`2.1.1`（`fabric_26_1_2` 第九平台随本版首发；scope 生效范围 / Trade Up 升档合成 / 钓鱼掉落源 / 检视批次等，详见 [CHANGELOG.md](./CHANGELOG.md)）；后续方向见 [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>
 <summary><strong>近期进度</strong>（详见 <a href="./CHANGELOG.md">CHANGELOG.md</a>）</summary>

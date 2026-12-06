@@ -1,22 +1,23 @@
-<!-- regenerated: 2026-10-30 for 2.0.3 (eight-platform; fabric_1_21_1 / forge_1_18_2 included) -->
+<!-- regenerated: 2026-10-30 for 2.0.3 (eight-platform); platform-count refresh 2026-12-06 (nine platforms, fabric_26_1_2 joined) -->
 # CS2-Box 架构
 
-> 八平台 CS:GO 风格开箱模组的模块拓扑、核心抽象、数据流、渲染管线与工程门禁。
-> 当前版本 **`2.0.4`**；`fabric_1_21_1` / `forge_1_18_2` 已随 2.0.4 首发（八平台同步发行）。
+> 九平台 CS:GO 风格开箱模组的模块拓扑、核心抽象、数据流、渲染管线与工程门禁。
+> 当前发布版本 **`2.1.0`**（开发中 `2.1.1`）；`fabric_1_21_1` / `forge_1_18_2` 随 2.0.4 首发，
+> `fabric_26_1_2` 随 2.1.1 加入（九平台）。
 
 ## 1. 项目概览
 
 CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，把 CS:GO 的开箱机制复刻进 Minecraft。
-所有与 MC 无关的纯业务逻辑都在 `common/` 中，八个平台模块只承担入口注册、Screen 实现、网络接线、
+所有与 MC 无关的纯业务逻辑都在 `common/` 中，九个平台模块只承担入口注册、Screen 实现、网络接线、
 能力注册与渲染适配等版本敏感工作。
 
 **关键事实**：
 
-- 模组 ID：`csgobox`；当前版本 `2.0.4`；License MIT
-- **八平台矩阵**：NeoForge `1.21.1` / `26.1.2` / `26.2` + Forge `1.20.1` / `26.1.2` / `26.2` / `1.18.2` + Fabric `1.21.1`，共享同一 `mod_version`
+- 模组 ID：`csgobox`；当前发布版本 `2.1.0`（开发中 `2.1.1`）；License MIT
+- **九平台矩阵**：NeoForge `1.21.1` / `26.1.2` / `26.2` + Forge `1.20.1` / `26.1.2` / `26.2` / `1.18.2` + Fabric `1.21.1` / `26.1.2`，共享同一 `mod_version`
 - Java toolchain：`v1_21_1` / `fabric_1_21_1` 用 21；`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2` 用 25 + `--enable-preview`；
-  `forge_1_20_1` / `forge_1_18_2` 用 17
-- 共享资源：`common/src/main/resources/` 由八个平台通过
+  `fabric_26_1_2` 用 25（**无** preview，fabric-api 不带 preview 类）；`forge_1_20_1` / `forge_1_18_2` 用 17
+- 共享资源：`common/src/main/resources/` 由九个平台通过
   `srcDir project(':common').file('src/main/resources')` 引入（平台侧 `duplicatesStrategy = EXCLUDE`，
   平台 srcDir 在前、同名文件平台副本优先）
 - 依赖方向约束：**`common/` 不得直接 `import net.minecraft.*`、`net.neoforged.*` 或 `net.minecraftforge.*`**
@@ -39,55 +40,56 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 |  Java 25 + preview   |  |  Java 25 + preview   |  |  Java 17             |
 |  era: decoupled      |  |  era: decoupled      |  |  era: legacy         |
 +----------------------+  +----------------------+  +----------------------+
-+----------------------+  +----------------------+
-|   fabric_1_21_1/     |  |    forge_1_18_2/     |
-|  Fabric Loader 0.16.14  |  Forge 1.18.2-40.3.0  |
-|  Java 21             |  |  Java 17             |
-|  era: legacy         |  |  era: legacy         |
-+----------------------+  +----------------------+
++----------------------+  +----------------------+  +----------------------+
+|   fabric_1_21_1/     |  |    forge_1_18_2/     |  |    fabric_26_1_2/    |
+|  Fabric Loader 0.16.14  |  Forge 1.18.2-40.3.0  |  | Fabric Loader 0.20.1 |
+|  Java 21             |  |  Java 17             |  | Java 25 (no preview) |
+|  era: legacy         |  |  era: legacy         |  |  era: decoupled      |
++----------------------+  +----------------------+  +----------------------+
               ↑                      ↑                      ↑
               └──────── common/ (纯 Java 业务逻辑 + 共享资源) ────────┘
 ```
 
-依赖关系：八个平台 → `common`；`common` 不依赖任何平台。`active_versions` 决定单次构建哪个平台。
+依赖关系：九个平台 → `common`；`common` 不依赖任何平台。`active_versions` 决定单次构建哪个平台。
 
-### 2.1 平台规模（2026-10-30 实测）
+### 2.1 平台规模（2026-12-06 实测）
 
 | 模块 | main Java 文件 | main LOC | 平台测试 | 备注 |
 |---|---:|---:|---:|---|
-| `common/` | 40 | 6055 | 37 个测试类 / 342 用例 | 纯 JDK，无 MC 依赖（mcshared 另有 5 类跨平台直编） |
-| `v1_21_1/` | 104 | 19976 | `PlatformSmokeTest` | TACZ compat + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
-| `v26_1_2/` | 96 | 16707 | `PlatformSmokeTest` | **跨平台改动基准模块**；JEI/REI + Jade/WTHIT/TOP |
-| `v26_2/` | 97 | 16736 | `PlatformSmokeTest` | decoupled API 适配（`HudVisibility`）；同 v26_1_2 查看看器套件 |
-| `forge_26_1_2/` | 84 | 15812 | `PlatformSmokeTest` | Forge 侧基准；WTHIT（唯一信息显示） |
-| `forge_26_2/` | 85 | 15854 | `PlatformSmokeTest` | 以 `forge_26_1_2` 为基准迁移；WTHIT |
-| `forge_1_20_1/` | 105 | 19279 | `PlatformSmokeTest` | 三大重写区；TACZ + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
-| `fabric_1_21_1/` | 103 | 19474 | `PlatformSmokeTest` | Loom 1.17.21；TaCZ: Refabricated + JEI/REI/EMI + Jade/WTHIT + SBW 门控 |
-| `forge_1_18_2/` | 94 | 17309 | `PlatformSmokeTest` | 无 GuiGraphics（GUI 全 PoseStack 重写）；TACZ 数据级联动（编译期签名桩） |
+| `common/` | 63 | 11790 | 57 个测试类 / 554 用例 | 纯 JDK，无 MC 依赖（mcshared 另有 27 类 + 1 package-info 跨平台直编） |
+| `v1_21_1/` | 121 | 27951 | `PlatformSmokeTest` | TACZ compat + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
+| `v26_1_2/` | 115 | 21092 | `PlatformSmokeTest` | **跨平台改动基准模块**；JEI/REI + Jade/WTHIT/TOP |
+| `v26_2/` | 116 | 21072 | `PlatformSmokeTest` | decoupled API 适配（`HudVisibility`）；同 v26_1_2 查看看器套件 |
+| `forge_26_1_2/` | 102 | 19296 | `PlatformSmokeTest` | Forge 侧基准；WTHIT（唯一信息显示） |
+| `forge_26_2/` | 103 | 19299 | `PlatformSmokeTest` | 以 `forge_26_1_2` 为基准迁移；WTHIT |
+| `forge_1_20_1/` | 126 | 28367 | `PlatformSmokeTest` | 三大重写区；TACZ + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
+| `fabric_1_21_1/` | 116 | 23388 | `PlatformSmokeTest` | Loom 1.17.21；TaCZ: Refabricated + JEI/REI/EMI + Jade/WTHIT + SBW 门控 |
+| `forge_1_18_2/` | 105 | 21276 | `PlatformSmokeTest` | 无 GuiGraphics（GUI 全 PoseStack 重写）；TACZ 数据级联动（编译期签名桩） |
+| `fabric_26_1_2/` | 118 | 21355 | `PlatformSmokeTest` | 非混淆时代（fabric-loom 1.15.5 无重映射）；JEI/REI + Jade/WTHIT + Cloth；无 EMI/TACZ/TOP/Create（生态无 26.x fabric 构建） |
 
 ### 2.2 文件存在性差异矩阵
 
-| 文件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 | fabric_1_21_1 | forge_1_18_2 |
-|------|:-------:|:-------:|:-----:|:------------:|:----------:|:------------:|:-------------:|:------------:|
-| `Networking`（Forge `SimpleChannel`） | — | — | — | ✅ | ✅ | ✅ | —（Fabric networking API） | ✅ |
-| TACZ compat | ✅ | — | — | — | — | ✅ | ✅（TaCZ: Refabricated） | ⚠️ 数据级联动（编译期签名桩） |
-| `HudVisibility`（26.2 无 `Options.hideGui`） | — | — | ✅ | — | ✅ | — | — | — |
-| JEI（4 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ |
-| REI（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ |
-| EMI | ✅ | — | — | — | — | ✅ | ✅ | ⚠️ `BoxEmiReload` 守卫桩 |
-| Jade（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ |
-| WTHIT（3 文件 + `waila_plugins.json`） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| TOP（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| `gui/pip/`（PIP 3D 渲染器） | — | ✅ | ✅ | ✅ | ✅ | — | — | — |
-| Create（拆解台自动化 + 机械手开箱） | ✅ 4 文件 | — | — | — | — | ✅ 4 文件 | ⚠️ `CreatePlatformItems` 反射降级 | ⚠️ 同左 |
-| SBW FIXED 3D 门控（`isSuperbWarfareItem`） | ✅ | —（SBW mc 范围外） | — | — | — | ✅ | ✅ | —（SBW mc 范围外） |
-| `PacketSyncBoxDefinitions` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 文件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 | fabric_1_21_1 | forge_1_18_2 | fabric_26_1_2 |
+|------|:-------:|:-------:|:-----:|:------------:|:----------:|:------------:|:-------------:|:------------:|:-------------:|
+| `Networking`（Forge `SimpleChannel`） | — | — | — | ✅ | ✅ | ✅ | —（Fabric networking API） | ✅ | —（Fabric networking API） |
+| TACZ compat | ✅ | — | — | — | — | ✅ | ✅（TaCZ: Refabricated） | ⚠️ 数据级联动（编译期签名桩） | — |
+| `HudVisibility`（26.2 无 `Options.hideGui`） | — | — | ✅ | — | ✅ | — | — | — | — |
+| JEI（4 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
+| REI（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
+| EMI | ✅ | — | — | — | — | ✅ | ✅ | ⚠️ `BoxEmiReload` 守卫桩 | — |
+| Jade（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
+| WTHIT（3 文件 + `waila_plugins.json`） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| TOP（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | — |
+| `gui/pip/`（PIP 3D 渲染器） | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ |
+| Create（拆解台自动化 + 机械手开箱） | ✅ 4 文件 | — | — | — | — | ✅ 4 文件 | ⚠️ `CreatePlatformItems` 反射降级 | ⚠️ 同左 | — |
+| SBW FIXED 3D 门控（`isSuperbWarfareItem`） | ✅ | —（SBW mc 范围外） | — | — | — | ✅ | ✅ | —（SBW mc 范围外） | —（SBW mc 范围外） |
+| `PacketSyncBoxDefinitions` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 > JEI / REI 在 `forge_26_1_2` / `forge_26_2` 缺失是**已知待办**（Modrinth 无 JEI 26.x Forge 构建），非缺陷。
 
 ## 3. 核心抽象（common/）
 
-`common/` 共 29 个主类，按职责分为 5 个包。
+`common/` 共 63 个主类，按职责分为 10 个包（`box` / `box/loader` / `box/text` / `config` / `inspectaudio` / `logic` / `preview` / `terminal` / `utils` / `villager`）。
 
 ### 3.1 箱子数据模型（`common/box/`）
 
@@ -128,7 +130,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 ### 3.2 开箱服务端逻辑（`common/logic/`）
 
 - **`OpenBlockGuard`** — 服务端权威开箱冷却（10 tick）：`isBlocked(UUID, now)` 惰性过期移除、
-  `block(UUID, now, cooldown)` 后写覆盖、`tick(now)` 周期清理。**八平台**的 packet 与
+  `block(UUID, now, cooldown)` 后写覆盖、`tick(now)` 周期清理。**九平台**的 packet 与
   `ModEvents#serverTick` 共用。过期移除用条件式 `remove(key, value)`：若期间有并发 `block` 写入新期限，
   不会误删（规避 ABA 竞态导致冷却失效）
 - **`GradeMap` / `GradeMapCache`** — 每箱的不可变等级池 + 按 box id 缓存（reload 时失效）。
@@ -143,7 +145,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 
 ### 3.3 配置（`common/config/`）
 
-- **`CsboxConfigDefaults`** — **八平台 `CsboxConfig` 默认值与取值范围的唯一来源**；
+- **`CsboxConfigDefaults`** — **九平台 `CsboxConfig` 默认值与取值范围的唯一来源**；
   枚举默认以常量名字符串存储，平台侧 `valueOf` 解析
 - **`CsboxConfig`**（平台）— NeoForge `ModConfigSpec` / Forge `ForgeConfigSpec`，
   **2.0.0 起由 17 字段收窄为 7 个服务端 / 服主向字段**，2 个 TOML 分组：
@@ -185,7 +187,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 - **钥匙/箱子扣减范围（设计决策）**：开箱（单开与批量）时服务端 `tryConsumeKeys` / `tryConsumeBoxes`
   扫描**整个原版 `PlayerInventory`**——主背包 36 格（含快捷栏）+ 护甲 4 格 + 副手 1 格，
   客户端 `hasKeyAnywhere` 镜像同样覆盖；**明确不支持模组扩展槽位（Curios / Trinkets 等）**，
-  钥匙放在任何原版栏位均可被扣到（八平台行为一致）。
+  钥匙放在任何原版栏位均可被扣到（九平台行为一致）。
 
 ### 3.5 终端机模型（`common/terminal/`）
 
@@ -202,10 +204,16 @@ common 无 `platform/` 接口层（2026-08 重构中移除），平台模块直�
 **`common/src/main/mcshared/`（2026-09-27 新增）— 跨时代共享的 MC 绑定源码根**：各平台副本逐字节一致
 （包名归一化后哈希相同）、只依赖 1.18.2~26.2 全线稳定 MC API 与 loader 中立第三方 API（WTHIT/Cloth）
 的类，经各平台 `srcDir project(':common').file('src/main/mcshared')` 直编（`fabric_1_21_1` 同样接入；
-`forge_1_18_2` 排除 `mcshared/wthit/**`，1.18.2 无 WTHIT 构建）。当前 7 个类：`BulkOpenResult` /
-`PacketValidation` / `TerminalOfferItems` / `TerminalRoundData` / `WorldClock`（世界钟，game ticks × 50 → ms
-唯一换算点）/ wthit `RecyclerBlockProvider` / `gui/config/SharedClothConfigScreen`（Cloth 配置屏唯一实现，
-2026-11-10 自八平台副本注入式下沉——平台壳传 `CsgoBox.CONFIG`（实现 common `CsboxConfigAccess`）、文案工厂
+`forge_1_18_2` 排除 `mcshared/wthit/**`，1.18.2 无 WTHIT 构建）。当前 27 类 + 1 package-info
+（2026-11-29 终端内核 / 命令树 / 终端 GUI 三批下沉后）：`BulkOpenResult` /
+`PacketValidation` / `TerminalOfferItems` / `TerminalRoundData` / `TerminalSessionCore` +
+`TerminalSessionManagerCore`（+ `TerminalBoxView` / `TerminalGradeView` 视图接口）/
+`WorldClock`（世界钟，game ticks × 50 → ms 唯一换算点）/ `CsboxCommandCore`（`/csbox` 命令树共用内核，
++ `CommandBoxView` / `CommandGradeView` / `ValidationReport`）/ `TerminalGfx` + 终端 GUI 五件套
+（`TerminalChatRegion` / `TerminalOfferRegion` / `TerminalBottomRow` / `TerminalConfirmDialog` /
+`TerminalActionBar`）/ wthit `RecyclerBlockProvider` / `api/preview/` 四类（预览适配接口公开面）/
+`api/audio/` 两类（检视音频接口公开面）/ `gui/config/SharedClothConfigScreen`（Cloth 配置屏唯一实现，
+2026-11-10 注入式下沉——平台壳传 `CsgoBox.CONFIG`（实现 common `CsboxConfigAccess`）、文案工厂
 （1.18.2 传 `TranslatableComponent::new`）与保存回调）。
 `checkCommonArchitecture` 只扫 `src/main/java`/`src/test/java`，不覆盖该根。**下沉新文件前必须先验证
 各平台副本归一化哈希一致**；引用平台类型的类暂不下沉（如 `wthit/CsgoBoxWthitPlugin` 引用平台方块类；
@@ -238,7 +246,7 @@ sequenceDiagram
 客户端动画结果，服务端从不采信。扣减（钥匙 / 箱子）与 RNG 全部在服务端 packet handler 中完成。
 
 开箱约束（`BoxConstraintTracker`：`max_per_player` / `cooldown_seconds`）与保底（`PityPolicy` /
-`PityTracker`）在服务端 roll 链路中介入。packet 编排已抽服务层：26.x 四平台为
+`PityTracker`）在服务端 roll 链路中介入。packet 编排已抽服务层：26.x 五平台（含 `fabric_26_1_2`）为
 `service/OpenService`（+ `TerminalBuyService`），其余四平台为 `packet/BoxOpenExecutor`（2.0.3 重构）。
 
 **批量开箱**：`PacketCsgoBulkProgress` 走异步线程池 `BULK_COMPUTE_POOL`（2 daemon 线程）预计算，
@@ -250,7 +258,7 @@ sequenceDiagram
 
 平台的渲染 API 分属两个 era（各平台 `utils/AnimRenderOps.java` 头部有 `// era:` 标注）：
 
-| 维度 | era: legacy（`v1_21_1` / `forge_1_20_1`） | era: decoupled（`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2`） |
+| 维度 | era: legacy（`v1_21_1` / `forge_1_20_1`） | era: decoupled（`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2` / `fabric_26_1_2`） |
 |---|---|---|
 | 入口方法 | `Screen.render(GuiGraphics, ...)` | `Screen.extractRenderState(GuiGraphicsExtractor, ...)` |
 | 矩阵抽象 | `PoseStack` | `Matrix3x2f` instance API（`guiGraphics.pose()`） |
@@ -293,8 +301,8 @@ sequenceDiagram
 > `ItemDisplayContext.FIXED` 渲染真实 3D 模型，异常降级 2D；SBW mc 范围 `[1.21.1,1.22)` 之外的
 > 平台无此分支。
 >
-> **新增原语八平台同步补**：`scripts/check-animops-drift.sh` 以 `v1_21_1` 为签名基准守护
-> `v1_21_1` / `v26_1_2` / `v26_2` 三个平台（CI 已接线），其余五平台（Forge 四 + `fabric_1_21_1`）
+> **新增原语九平台同步补**：`scripts/check-animops-drift.sh` 以 `v1_21_1` 为签名基准守护
+> `v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2` 四个平台（CI 已接线），其余五平台（Forge 四 + `fabric_1_21_1`）
 > 手工镜像——漏补不挡 CI，但属镜像纪律违规；`forge_1_18_2` 的渲染原语吸收在 AnimRenderOps 内，
 > 签名口径与 legacy 家族一致。
 
@@ -321,8 +329,10 @@ sequenceDiagram
 
 ## 6. 网络包
 
-**14 个自定义数据包**。NeoForge 三平台用 `CustomPacketPayload`（`RegisterPayloadHandlersEvent`
-统一注册）；`fabric_1_21_1` 用 Fabric networking API v1（`net/` 包）；Forge 四平台用 `SimpleChannel`
+**15 个自定义数据包**（`PacketValidation` 校验模型已下沉 mcshared 公共类，随同步包携带）。
+NeoForge 三平台用 `CustomPacketPayload`（`RegisterPayloadHandlersEvent`
+统一注册）；fabric 两平台（`fabric_1_21_1` / `fabric_26_1_2`）用 Fabric networking API（`net/` 包，
+26.x 线走 PlayNetworking）；Forge 四平台用 `SimpleChannel`
 （`forge_1_18_2` / `forge_1_20_1` 走 `FriendlyByteBuf` 手动序列化，26.x Forge 走 `CustomPayloadEvent`
 + `StreamCodec`），故 Forge 侧多一个 `Networking.java` 接线类。
 
@@ -331,8 +341,10 @@ sequenceDiagram
 | `PacketCsgoProgress` | C → S / S → C | 开箱请求 + 服务端权威 RNG 结果（winningIndex、items、grades、requestId） |
 | `PacketBoxOpenResult` | S → C | 最终开箱结果（驱动 `CsLookItemScreen`） |
 | `PacketRequestBoxItems` | C → S | 客户端拉取预览请求 |
-| `PacketSyncBoxItems` | S → C | 预览数据（右键箱子时拉取） |
-| `PacketValidation` | S → C | 请求校验（防过期响应匹配） |
+| `PacketSyncBoxItems` | S → C | 预览数据（右键箱子时拉取；含 `acceptedKeys` 多钥匙全列表） |
+| `PacketSyncConfigFiles` | S → C | scope 进服落盘：服务器生效的箱子文件与价格表下发（客户端存入本地 `config/csbox/`，仅该服生效，v2.1.1） |
+| `PacketSyncTextBlocks` | S → C | 检视文字块下发（`config/csbox/text/*.json` 服务端权威，入服 / reload / 热重载后同步，v2.1.1） |
+| `PacketValidation`（mcshared 公共类） | —（随同步包携带） | 请求校验模型（防过期响应匹配），内嵌于 `PacketSyncBoxItems` / `PacketBoxOpenResult` / `PacketBoxBulkResult` |
 | `PacketCsgoBulkProgress` | C → S | 批量开箱请求（`bulkOpenCount` 上限服务端权威截断） |
 | `PacketBoxBulkResult` | S → C | 批量开箱 boxes 2..K 的简洁结果（分块聚合） |
 | `PacketSyncBoxDefinitions` | S → C | **盒定义全量同步**（入服 / `/csbox reload` / 热重载后广播），客户端 `clear + register` 覆盖 |
@@ -352,7 +364,8 @@ JEI 概率）**始终以服务端为准**，与本地 JSON 是否一致无关；
 
 ## 7. 事件订阅
 
-`event/` 包 8 个类：
+`event/` 包 17 个类（下为代表性条目；另有 `BlockOutlineSuppressHandler`（开箱屏屏蔽原版方块选中框）、
+`PanoramaPlayerHideHandler`、`TerminalBuyAttemptEvent` 等）：
 
 - **`ClickEvent`** — `@EventBusSubscriber(value = Dist.CLIENT)`，处理右键开箱、Screen 按钮点击
 - **`ModEvents`** — `LivingDeathEvent`（生物掉落 csgo_box 投骰）、`ServerStartingEvent`
@@ -368,6 +381,11 @@ JEI 概率）**始终以服务端为准**，与本地 JSON 是否一致无关；
 | `BoxOpenedEvent` | — | 开箱**后**通知（post-event） |
 | `TerminalBuyEvent` | — | 终端成交，用于经济记账 |
 | `ArmoryRecycleEvent` | ✅ | 拆解，可做黑名单 |
+| `GradeRolledEvent` | — | 档位落定通知（单开 + 批量逐件，v2.1.1） |
+| `PityTriggerEvent` | — | 保底到期强制掷骰的离散时刻通知（单开保底 + 批量 first_open，v2.1.1） |
+| `DropRateEvent` | — | 全局掉率倍率钩（`setRate` 可调，缺省零行为变化，`setRate(0)` 全局关闭，v2.1.1） |
+| `BoxFishedEvent` | ✅ | 钓鱼掉箱逐箱钩（可取消 / 可改率，v2.1.1） |
+| `TradeUpAttemptEvent` | ✅ | 升级合成服务端否决钩（合成上下文无玩家，v2.1.1） |
 
 用法与示例见 [`KUBEJS-EVENTS.md`](./KUBEJS-EVENTS.md)。
 
@@ -405,7 +423,7 @@ JEI 概率）**始终以服务端为准**，与本地 JSON 是否一致无关；
 
 ### 9.2 计时与自毁
 
-- 八平台 `ModEvents.serverTick` 每 1 Hz 驱动 `tickSessions`，按**世界时钟**
+- 九平台 `ModEvents.serverTick` 每 1 Hz 驱动 `tickSessions`，按**世界时钟**
   （`player.level().getGameTime() * 50L`）推进倒计时；世界暂停 / 服务端停机不计时，重启后精确续算
 - 默认超时 3 小时（`NegotiationModel.COUNT_INITIAL_MS`，common 单点）
 - 超时未成交与 5 轮拒绝同等对待：`FAILED` + 系统消息「交易超时，军火商已离开。」并释放锁。
@@ -456,7 +474,7 @@ JEI 概率）**始终以服务端为准**，与本地 JSON 是否一致无关；
 ## 11. 资源分层
 
 ```
-common/src/main/resources/          ← 跨版本共享（八平台经 srcDir 引入）
+common/src/main/resources/          ← 跨版本共享（九平台经 srcDir 引入）
   ├── assets/csgobox/lang/           (en_us / zh_cn)
   ├── assets/csgobox/models/         (block/ + item/)
   ├── assets/csgobox/textures/       (block/ entity/ gui/ item/ screens/)
@@ -480,7 +498,7 @@ common/src/main/resources/          ← 跨版本共享（八平台经 srcDir �
 > **资源路径必须用单数 `recipe`**——Minecraft `RecipeManager` 的
 > `Registries.elementsDirPath(Registries.RECIPE)` 要求，写成 `recipes` 会静默不加载。
 >
-> 物品定义目录为 `items/`（1.21.4+ 的 `assets/<ns>/items/` 形态），八平台一致；
+> 物品定义目录为 `items/`（1.21.4+ 的 `assets/<ns>/items/` 形态），九平台一致；
 > 各平台另有自己的 `data/csgobox/advancement(s)/` 副本用于平台特有节点。
 
 ## 12. 依赖方向约束与工程门禁
@@ -495,7 +513,7 @@ common/src/main/resources/          ← 跨版本共享（八平台经 srcDir �
 
 ### 12.2 平台模块镜像纪律
 
-八个平台**不是纯拷贝**，各有 API 适配。**禁止用 `v26_1_2` 整文件覆盖 `v26_2` / `forge_*` / `fabric_*`**——
+九个平台**不是纯拷贝**，各有 API 适配。**禁止用 `v26_1_2` 整文件覆盖 `v26_2` / `forge_*` / `fabric_*`**——
 会破坏适配（历史教训）。正确姿势：
 
 1. **先改基准模块**：新功能以 `v26_1_2` 为基准；Forge 侧以 `forge_26_1_2` 为基准；legacy 线直接改 `v1_21_1`
@@ -506,7 +524,8 @@ common/src/main/resources/          ← 跨版本共享（八平台经 srcDir �
 
 Forge / Fabric 侧的机械移植脚本：`scripts/port-forge-2612.py`（`v26_1_2` → `forge_26_1_2`）、
 `scripts/port-forge-262.py`（`forge_26_1_2` → `forge_26_2`）、`scripts/port-fabric-1211.py`
-（`v1_21_1` → `fabric_1_21_1`）、`scripts/port-forge-1182.py`（`forge_1_20_1` → `forge_1_18_2`）。
+（`v1_21_1` → `fabric_1_21_1`）、`scripts/port-forge-1182.py`（`forge_1_20_1` → `forge_1_18_2`）、
+`scripts/port-fabric-2612.py`（`v26_1_2` → `fabric_26_1_2`；重跑会覆盖手工件——手工件须第一时间进 EXCLUDE）。
 入口 `CsgoBox.java`、`Networking`、`ModItems`、`ModCapability`、packet handler、GUI / 渲染层、
 `AnimRenderOps` 等**走手工适配**。镜像漂移由 `scripts/check-platform-drift.py` +
 `scripts/drift-baseline.json` 基线守护（历史漂移显式登记，新增差异需定点刷新基线）。
@@ -515,17 +534,18 @@ Forge / Fabric 侧的机械移植脚本：`scripts/port-forge-2612.py`（`v26_1_
 
 | 门禁 | 脚本 / 任务 | 覆盖 |
 |---|---|---|
-| common 架构约束 | `:common:checkCommonArchitecture` | 八平台编译均触发 |
-| common 单元测试 | `./gradlew :common:test` | 37 个测试类 / 342 用例（JUnit 5） |
-| AnimRenderOps 漂移 | `scripts/check-animops-drift.sh` | `v1_21_1` / `v26_1_2` / `v26_2`，以 `v1_21_1` 为签名基准 |
+| common 架构约束 | `:common:checkCommonArchitecture` | 九平台编译均触发 |
+| common 单元测试 | `./gradlew :common:test` | 57 个测试类 / 554 用例（JUnit 5） |
+| AnimRenderOps 漂移 | `scripts/check-animops-drift.sh` | `v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2`，以 `v1_21_1` 为签名基准 |
 | 平台镜像漂移 | `scripts/check-platform-drift.py` + `drift-baseline.json` | 镜像文件对差异基线（历史漂移显式登记） |
 | 版本四同步 | `scripts/check-version.sh` | `gradle.properties` + `mods.toml` + `CHANGELOG.md` + `README.md` / `README.en.md` |
-| 平台冒烟测试 | `./gradlew :<module>:test` | 八平台均有 `PlatformSmokeTest` |
+| 平台冒烟测试 | `./gradlew :<module>:test` | 九平台均有 `PlatformSmokeTest` |
 | 客户端类隔离 | `checkDistSafety`（NeoForge 三 + Forge 四平台 build.gradle，挂 `check`） | 扫描入口类编译产物常量池是否引用 `net/minecraft/client`（fabric 经 entrypoint 结构天然隔离，无此任务） |
 | Forge 门禁 | `scripts/test-forge-2612.sh` / `test-forge-262.sh` | Forge 26.x 模块（7 项） |
 | box-editor 冒烟 | Playwright（CI `box-editor-smoke.yml`） | 网页配置工具 |
 
-CI（`.github/workflows/build.yml`）矩阵覆盖**全部 8 平台**（compileJava + `PlatformSmokeTest` + jar）；
+CI（`.github/workflows/build.yml`）矩阵覆盖**全部 9 平台**（compileJava + `PlatformSmokeTest` + jar，
+`fabric_1_21_1` 走 `remapJar`、`fabric_26_1_2` 非混淆时代直出 `jar`）；
 Forge 模块另有独立门禁脚本；box-editor 有 GitHub Pages 自动发布（`box-editor-pages.yml`）。
 代码审查标准见 [`CODE-REVIEW.md`](./CODE-REVIEW.md)；PR 模板由 CI `pr-checks.yml` 校验。
 
@@ -538,18 +558,18 @@ Forge 模块另有独立门禁脚本；box-editor 有 GitHub Pages 自动发布�
 
 ## 13. 版本矩阵
 
-| 组件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 | fabric_1_21_1 | forge_1_18_2 |
-|---|---|---|---|---|---|---|---|---|
-| Minecraft | 1.21.1 | 26.1.2 | 26.2 | 26.1.2 | 26.2 | 1.20.1 | 1.21.1 | 1.18.2 |
-| 加载器 | NeoForge 21.1.248 | NeoForge 26.1.2.109 | NeoForge 26.2.0.59 | Forge 26.1.2-64.1.0 | Forge 26.2-65.1.1 | Forge 1.20.1-47.4.22 | Fabric Loader 0.16.14（Loom 1.17.21） | Forge 1.18.2-40.3.0 |
-| NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | 7.1.38 | 7.0.34（固定） | 7.0.34（固定） | 7.0.31（固定） | Loom 1.17.21 | 7.0.31（固定） |
-| Gradle | 9.5.1 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 |
-| Java toolchain | 21 | 25 + preview | 25 + preview | 25 + preview | 25 + preview | 17 | 21 | 17 |
-| `pack_format` | 34 | 80 | 81 | 80 | 81 | 15 | 34 | 9 |
-| rendering era | legacy | decoupled | decoupled | decoupled | decoupled | legacy | legacy | legacy |
-| 包名 | `...csgobox.v1_21_1.*` | `...csgobox.v26_1_2.*` | `...csgobox.v26_2.*` | `...csgobox.forge_26_1_2.*` | `...csgobox.forge_26_2.*` | `...csgobox.forge_1_20_1.*` | `...csgobox.fabric_1_21_1.*` | `...csgobox.forge_1_18_2.*` |
-| `mod_version` | `2.0.4` | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 |
-| CI 矩阵 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 组件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 | fabric_1_21_1 | forge_1_18_2 | fabric_26_1_2 |
+|---|---|---|---|---|---|---|---|---|---|
+| Minecraft | 1.21.1 | 26.1.2 | 26.2 | 26.1.2 | 26.2 | 1.20.1 | 1.21.1 | 1.18.2 | 26.1.2 |
+| 加载器 | NeoForge 21.1.248 | NeoForge 26.1.2.109 | NeoForge 26.2.0.59 | Forge 26.1.2-64.1.0 | Forge 26.2-65.1.1 | Forge 1.20.1-47.4.22 | Fabric Loader 0.16.14（Loom 1.17.21） | Forge 1.18.2-40.3.0 | Fabric Loader 0.20.1（fabric-loom 1.15.5） |
+| NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | 7.1.38 | 7.0.34（固定） | 7.0.34（固定） | 7.0.31（固定） | Loom 1.17.21 | 7.0.31（固定） | fabric-loom 1.15.5 |
+| Gradle | 9.5.1 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 |
+| Java toolchain | 21 | 25 + preview | 25 + preview | 25 + preview | 25 + preview | 17 | 21 | 17 | 25（无 preview） |
+| `pack_format` | 34 | 80 | 81 | 80 | 81 | 15 | 34 | 9 | 80 |
+| rendering era | legacy | decoupled | decoupled | decoupled | decoupled | legacy | legacy | legacy | decoupled |
+| 包名 | `...csgobox.v1_21_1.*` | `...csgobox.v26_1_2.*` | `...csgobox.v26_2.*` | `...csgobox.forge_26_1_2.*` | `...csgobox.forge_26_2.*` | `...csgobox.forge_1_20_1.*` | `...csgobox.fabric_1_21_1.*` | `...csgobox.forge_1_18_2.*` | `...csgobox.fabric_26_1_2.*` |
+| `mod_version` | `2.1.1` | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 | 同左 |
+| CI 矩阵 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 **jar 命名**：NeoForge `csgobox-<mc>-<mod_version>.jar`，Forge `csgobox-forge-<mc>-<mod_version>.jar`，
 Fabric `csgobox-fabric-<mc>-<mod_version>.jar`。

@@ -86,6 +86,6 @@
 | 文件 | 内容 |
 |---|---|
 | [AGENT-KNOWLEDGE/KEY-FILES.md](AGENT-KNOWLEDGE/KEY-FILES.md) | 关键文件行为契约、预览/检视管线硬知识、历史教训 |
-| [AGENT-KNOWLEDGE/PLATFORM-MODULES.md](AGENT-KNOWLEDGE/PLATFORM-MODULES.md) | 八平台模块档案（依赖 / dev 环境 / 已知坑） |
+| [AGENT-KNOWLEDGE/PLATFORM-MODULES.md](AGENT-KNOWLEDGE/PLATFORM-MODULES.md) | 九平台模块档案（依赖 / dev 环境 / 已知坑） |
 | [AGENT-KNOWLEDGE/PLATFORM-MATRIX.md](AGENT-KNOWLEDGE/PLATFORM-MATRIX.md) | 平台 Java 文件差异矩阵 + 新平台矩阵 |
 | [AGENT-KNOWLEDGE/RECIPE-AND-TESTING.md](AGENT-KNOWLEDGE/RECIPE-AND-TESTING.md) | 配方时代副本规则 + 测试矩阵 / GameTest 须知 |

@@ -22,7 +22,7 @@ CS2-Box brings CS:GO's crate-opening loop into Minecraft: right-click while hold
 
 - **Five rarity tiers (customizable since v2.0.4)** + true server-side randomness + bulk opening + pity system
 - **JSON-driven**: add new crates by editing files — no recompiling
-- **One codebase, eight platforms**: NeoForge, Forge and Fabric, all in sync
+- **One codebase, nine platforms**: NeoForge, Forge and Fabric, all in sync
 - **Online box editor**: [wikkd.github.io/CS2-Box](https://wikkd.github.io/CS2-Box/) — visually design crates in your browser, or type `/csbox editor` in-game for the link
 
 Current version: **`2.1.1`**. This is a cleaned-up, maintained fork of Reclizer's original CsgoBox: the UI is reworked, a known exploit is fixed, NBT handling is rewritten, and CraftTweaker is no longer needed.
@@ -98,6 +98,7 @@ The repo is a multiloader workspace; switch the active build target via `active_
 | `forge_1_20_1/` | 1.20.1 | MinecraftForge 47.4.22 | 17 | Released: 1.20.1 backport (ForgeGradle 7.x) |
 | `fabric_1_21_1/` | 1.21.1 | Fabric Loader 0.16.14 (Loom 1.17.21) | 21 | New platform: first released in 2.0.4 |
 | `forge_1_18_2/` | 1.18.2 | MinecraftForge 40.3.0 | 17 | New platform: first released in 2.0.4 |
+| `fabric_26_1_2/` | 26.1.2 | Fabric Loader 0.20.1 (fabric-loom 1.15.5) | 25 (no preview) | New platform: first released in 2.1.1 (non-obfuscation era, no remapping) |
 
 <details>
 <summary><strong>Archived (EOL) platforms</strong></summary>
@@ -124,6 +125,7 @@ v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 were remov
    | 26.1.2 (Forge) | MinecraftForge **26.1.2-64.1.0** |
    | 26.2 (Forge) | MinecraftForge **26.2-65.1.1** |
    | 1.21.1 (Fabric) | Fabric Loader **0.16.0+** + Fabric API |
+   | 26.1.2 (Fabric) | Fabric Loader **0.18.4+** + Fabric API |
 
 2. Download the jar for your platform from [Releases](https://github.com/wikkd/CS2-Box/releases)
 3. Drop it into your `mods/` folder
@@ -147,13 +149,13 @@ Archived EOL versions (1.21.0/3/4/5/8/10/11) keep using their existing release j
 
 **Requirements**
 
-| Requirement | v1_21_1 | v26_1_2 / v26_2 | forge_26_1_2 / forge_26_2 | forge_1_20_1 / forge_1_18_2 | fabric_1_21_1 |
-|---|---|---|---|---|---|
-| Java JDK | 21 | 25 (`--enable-preview`) | 25 (`--enable-preview`) | 17 | 21 |
-| Minecraft | 1.21.1 | 26.1.2 / 26.2 | 26.1.2 / 26.2 | 1.20.1 / 1.18.2 | 1.21.1 |
-| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.109 / 26.2.0.59 (loader 11+) | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 |
-| Gradle | 9.5.1 (wrapper downloads it) | same | same | same | same |
-| NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31/7.0.34 | ForgeGradle 7.0.31 | Loom 1.17.21 |
+| Requirement | v1_21_1 | v26_1_2 / v26_2 | forge_26_1_2 / forge_26_2 | forge_1_20_1 / forge_1_18_2 | fabric_1_21_1 | fabric_26_1_2 |
+|---|---|---|---|---|---|---|
+| Java JDK | 21 | 25 (`--enable-preview`) | 25 (`--enable-preview`) | 17 | 21 | 25 (no preview) |
+| Minecraft | 1.21.1 | 26.1.2 / 26.2 | 26.1.2 / 26.2 | 1.20.1 / 1.18.2 | 1.21.1 | 26.1.2 |
+| NeoForge / Forge / Fabric | 21.1.248+ | 26.1.2.109 / 26.2.0.59 (loader 11+) | MinecraftForge 26.1.2-64.1.0 / 26.2-65.1.1 | MinecraftForge 47.4.22 / 40.3.0 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 | Fabric Loader 0.20.1 + Fabric API 0.155.4+26.1.2 |
+| Gradle | 9.5.1 (wrapper downloads it) | same | same | same | same | same |
+| NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31/7.0.34 | ForgeGradle 7.0.31 | Loom 1.17.21 | fabric-loom 1.15.5 (no remapping) |
 
 > Internet access is needed for the first build (NeoForged userdev and dependencies).
 
@@ -166,7 +168,7 @@ cd CS2-Box
 
 # 2. Pick the active version (default 1.21.1 for direct IDEA import; CI and run configs pass -P explicitly): edit gradle.properties
 #    active_versions=1.21.1
-#    options: 1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
+#    options: 1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / fabric-26.1.2 / forge-1.18.2
 
 # 3. Build the jar for the active platform
 ./gradlew :v26_1_2:jar        # output: v26_1_2/build/libs/csgobox-26.1.2-2.1.1.jar
@@ -232,6 +234,9 @@ Key ladder: iron (key0) → gold (key1) → diamond (key2) → netherite (key3, 
 | `/csbox validate [<boxId>]` | OP | v2.0.1 dry-run validation, published to runtime only on a clean pass |
 | `/csbox give <player> <boxId> [count]` | OP | v2.0.1 hand out configured crates |
 | `/csbox nbt hand` | any player | Print the held item as serialized JSON (paste-ready for crate `items`) |
+| `/csbox nbt look` | any player | v2.1.0 export the crosshair target (entity / block entity / block) as a crate `items` entry JSON |
+| `/csbox upgrade` | any player | v2.0.4 upgrade the held crate (consume N same-crate copies for the upgraded target; a 3x3 crafting form exists since v2.1.1) |
+| `/csbox scope` | OP | v2.1.1 print the current save/server identity keys (paste-ready for a crate's `scope` allow/deny list) |
 | `/csbox editor` | any player | Print a clickable link to the web box editor |
 
 Examples:
@@ -289,7 +294,7 @@ Crate data lives in `config/csbox/<boxId>.json` — **the file name is the box I
 | [docs/archive/player-changelogs/](./docs/archive/player-changelogs/) | Player-facing release notes up to 2.0.3 (archived) |
 | [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md) | Full installation and first-run steps |
 | [docs/CONFIGURATION.md](./docs/CONFIGURATION.md) | TOML / JSON config reference (all v2.0.1 fields + [JSON Schema](./docs/box-schema/box.schema.json)) |
-| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Eight-platform module topology, core abstractions, data flow, GUI rendering pipeline (legacy/decoupled eras), terminal subsystem and engineering gates |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Nine-platform module topology, core abstractions, data flow, GUI rendering pipeline (legacy/decoupled eras), terminal subsystem and engineering gates |
 | [docs/PLATFORM-APIS.md](./docs/PLATFORM-APIS.md) | Cross-platform API diff matrix + themed development guide (incl. the AnimRenderOps facade chapter) |
 | [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) | Local dev setup, build commands, datagen |
 | [docs/ROADMAP.md](./docs/ROADMAP.md) | Roadmap: candidate directions, priorities, dependencies and rejected ideas |
@@ -331,7 +336,7 @@ Issues and PRs are welcome — full workflow in [CONTRIBUTING.md](./CONTRIBUTING
 1. Branch off the target branch (usually `main`)
 2. Run `./gradlew :<module>:build` for every module you touched
 3. Verify in-game with `./gradlew :<module>:runClient`
-4. If `common/` changed, **verify every platform module** (CI covers all 8 platforms — compile + smoke tests + the five-platform GameTest gate; the Forge modules have their own release gate scripts, see [docs/CODE-REVIEW.md](./docs/CODE-REVIEW.md); the default `active_versions` builds only one platform and incremental caches can lie — use `clean` when in doubt)
+4. If `common/` changed, **verify every platform module** (CI covers all 9 platforms — compile + smoke tests + the six-platform GameTest gate; the Forge modules have their own release gate scripts, see [docs/CODE-REVIEW.md](./docs/CODE-REVIEW.md); the default `active_versions` builds only one platform and incremental caches can lie — use `clean` when in doubt)
 5. Update docs (`docs/*.md`, `README.md`) and `CHANGELOG.md`
 6. Open the PR with a change description, how you tested it, and affected MC versions
 
@@ -358,7 +363,7 @@ Open them on [GitHub Issues](https://github.com/wikkd/CS2-Box/issues). Bug repor
 ## Project Status
 
 - **Current release**: `2.1.0` (published in sync across the eight released platforms — NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 — with a shared `mod_version`)
-- **In development**: `2.1.1` (scope TBD); candidate directions in [docs/ROADMAP.md](./docs/ROADMAP.md)
+- **In development**: `2.1.1` (`fabric_26_1_2` joins as the ninth platform in this release; scoped configs, Trade Up crafting, fishing drop source, examine batches — see [CHANGELOG.md](./CHANGELOG.md)); candidate directions in [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>
 <summary><strong>Recent progress</strong> (see <a href="./CHANGELOG.md">CHANGELOG.md</a>)</summary>

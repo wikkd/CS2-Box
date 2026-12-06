@@ -14,7 +14,7 @@
    - 同一文件两次读取内容不一致（正被其他进程改写）。
 2. **命中后**：停止编译动作，向用户报告探测到的信号与冲突风险，**等待用户发起下一轮对话**再继续；不得自动重试，不得绕过（clean / 移走文件 / 修改他人领域文件）强行编译。
 3. **确认可编译时**：优先 `--no-build-cache` / `--rerun-tasks` 或先删除编译输出，避免陈旧 `UP-TO-DATE` / `FROM-CACHE` 快照掩盖真实结果；报告时注明重编译方式与平台清单。
-4. 单次 Gradle 调用只能构建一个 MC 版本（`-Pactive_versions=<v>`）；八平台全量验证需串行执行。
+4. 单次 Gradle 调用只能构建一个 MC 版本（`-Pactive_versions=<v>`）；九平台全量验证需串行执行。
 
 ## 前置要求
 
@@ -183,7 +183,7 @@ CS2-Box/
 │   ├── src/main/java/com/reclizer/csgobox/
 │   │   ├── box/                         # BoxGrades / BoxRegistryStore / BoxStripGenerator / 价格表 / schema 校验 / EditorPack
 │   │   ├── logic/                       # GradeMap / OddsCalculator / OpenBlockGuard / PityPolicy(保底) / 约束追踪
-│   │   ├── config/                      # CsboxConfigDefaults（八平台配置默认值唯一来源）
+│   │   ├── config/                      # CsboxConfigDefaults（九平台配置默认值唯一来源）
 │   │   ├── terminal/                    # NegotiationModel 谈判状态机 / 磨损 / 库存
 │   │   └── utils/                       # ColorTools / OverlayColor / GuiRegion 等
 │   ├── src/main/mcshared/               # 跨时代共享 MC 绑定源码根（各平台 srcDir 直编）
@@ -265,7 +265,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 
 ### 资源缺失
 
-`common/src/main/resources/` 由八个平台共享。如果 v26_1_2 启动时找不到 `csgo_background.png`,检查 `v26_1_2/build.gradle` 的 `sourceSets.main.resources.srcDirs` 是否包含 common 路径。
+`common/src/main/resources/` 由九个平台共享。如果 v26_1_2 启动时找不到 `csgo_background.png`,检查 `v26_1_2/build.gradle` 的 `sourceSets.main.resources.srcDirs` 是否包含 common 路径。
 
 ## 相关文档
 
