@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.event.TickEvent;
@@ -16,10 +17,14 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * Drives the opt-in "first-person inspect" flow for {@link CsLookItemScreen}
- * on Forge 1.18.2: the inspect toolbar button closes the look screen, injects
- * the gun into the main hand (client-side) and triggers TACZ's native
- * inspect; this handler watches for the animation to finish, then restores
- * the hand and reopens the look screen. TACZ is optional and each entry is
+ * on Forge 1.18.2. TACZ weapons: the inspect toolbar button closes the look
+ * screen, injects the gun into the main hand (client-side) and triggers
+ * TACZ's native inspect; this handler watches for the animation to finish,
+ * then restores the hand and reopens the look screen. Every other item plays
+ * the plain vanilla hold display: the inspected item is swapped into the
+ * main hand client-side (vanilla renders its natural first-person hold, no
+ * custom animation) behind the transparent input-lock screen until the
+ * player clicks or presses Esc. TACZ is optional and each entry is
  * facade-guarded.
  */
 @Mod.EventBusSubscriber(value = Dist.CLIENT, modid = CsgoBox.MODID)
@@ -56,6 +61,10 @@ public final class FirstPersonInspectHandler {
         int doneStreak;
         int inspectAttempts;
         boolean inspectTriggered;
+        /** True for self-driven hand-inspect sessions (non-TACZ items): the
+         *  inspected item sits in the main hand (client-side swap) and the
+         *  session ends when the lock screen is dismissed. */
+        boolean handDriven;
     }
 
     private FirstPersonInspectHandler() {
@@ -107,6 +116,31 @@ public final class FirstPersonInspectHandler {
         return true;
     }
 
+    /** Begins a self-driven first-person hand-inspect session (non-TACZ
+     *  items): swaps the inspected item into the main hand client-side so
+     *  vanilla renders its natural first-person hold (no custom animation),
+     *  closes the look screen behind the transparent lock screen and leaves
+     *  it up until the player clicks or presses Esc. The server never sees
+     *  the swap: the real hand stack is restored untouched when the session
+     *  ends (same client-side pattern as the TACZ flow). Returns false if it
+     *  could not start (caller keeps the GUI and falls back). */
+    public static boolean startHandInspect(LocalPlayer player, ItemStack item, int grade,
+                                           CsLookItemScreen.QuietReopen reopen) {
+        if (player == null || item == null || item.isEmpty() || pending != null) {
+            return false;
+        }
+        Session s = new Session();
+        s.item = item.copy();
+        s.grade = grade;
+        s.reopen = reopen;
+        s.handDriven = true;
+        s.restoreHand = player.getMainHandItem().copy();
+        player.setItemInHand(InteractionHand.MAIN_HAND, s.item);
+        pending = s;
+        Minecraft.getInstance().setScreen(new FirstPersonInspectScreen(true));
+        return true;
+    }
+
     public static boolean isActive() {
         return pending != null;
     }
@@ -132,6 +166,12 @@ public final class FirstPersonInspectHandler {
         }
         Session s = pending;
         s.ticks++;
+        if (s.handDriven) {
+            // Self-driven session: vanilla renders the swapped main hand and
+            // nothing is watched; the session ends when the player dismisses
+            // the lock screen (click / Esc) or dies.
+            return;
+        }
         // Phase 1: wait until TACZ's draw has released the state lock AND its
         // delayed native draw trigger has run (see TaczInspectViewportImpl's
         // inspectReadyAtMillis), then fire the genuine native inspect input.
@@ -188,7 +228,11 @@ public final class FirstPersonInspectHandler {
         pending = null;
         LocalPlayer player = mc.player;
         if (player != null) {
-            TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            if (s.handDriven) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, s.restoreHand);
+            } else {
+                TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            }
         }
         restoreUi(mc, s);
     }
@@ -214,7 +258,11 @@ public final class FirstPersonInspectHandler {
         LocalPlayer player = mc.player;
         boolean canRestore = player != null && player.isAlive() && !player.isRemoved();
         if (player != null) {
-            TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            if (s.handDriven) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, s.restoreHand);
+            } else {
+                TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            }
         }
         // Dead/removed players (respawn replaced the screen) must not get the
         // look screen back; everyone else does, so an aborted session never

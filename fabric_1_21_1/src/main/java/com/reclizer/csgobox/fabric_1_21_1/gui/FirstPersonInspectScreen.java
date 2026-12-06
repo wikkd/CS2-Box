@@ -17,8 +17,18 @@ import net.minecraft.network.chat.Component;
  * screen (see {@link FirstPersonInspectHandler#requestFinish()}).
  */
 public class FirstPersonInspectScreen extends Screen {
+    /** True for self-driven hand-inspect sessions: a click anywhere ends
+     *  the inspect early (TACZ sessions keep swallowing clicks — there is no
+     *  meaningful way to interrupt their native animation). */
+    private final boolean handDriven;
+
     public FirstPersonInspectScreen() {
+        this(false);
+    }
+
+    public FirstPersonInspectScreen(boolean handDriven) {
         super(Component.literal("first_person_inspect"));
+        this.handDriven = handDriven;
     }
 
     @Override
@@ -38,6 +48,14 @@ public class FirstPersonInspectScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.handDriven) {
+            FirstPersonInspectHandler.requestFinish();
+            // requestFinish is a no-op once the session is gone; never let
+            // this screen linger as the active screen (the freeze trap).
+            if (this.minecraft != null && this.minecraft.screen == this) {
+                this.minecraft.setScreen(null);
+            }
+        }
         return true;
     }
 

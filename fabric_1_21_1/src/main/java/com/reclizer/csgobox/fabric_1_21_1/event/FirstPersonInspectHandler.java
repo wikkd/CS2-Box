@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
 
 /**
  * Drives the opt-in "first-person inspect" flow for {@link CsLookItemScreen}
@@ -17,10 +18,16 @@ import net.minecraft.world.item.ItemStack;
  * renderer plays the inspect animation, and once the animation finishes this
  * handler restores the player's previous hand and reopens the look screen.</p>
  *
+ * <p>Every other item plays the plain vanilla hold display: the inspected
+ * item is swapped into the main hand client-side (vanilla renders its
+ * natural first-person hold, no custom animation) behind the transparent
+ * input-lock screen until the player clicks or presses Esc, then the real
+ * hand comes back.</p>
+ *
  * <p><b>Fabric note:</b> TACZ here is TaCZ: Refabricated (optional); without
- * it the facade reports unavailable and sessions never start. The NeoForge
- * handler's {@code RenderGuiEvent.Pre} HUD cancellation during the inspect
- * has no cancel-style Fabric equivalent (fabric-api only offers
+ * it the native line never starts (the vanilla hold display still does). The
+ * NeoForge handler's {@code RenderGuiEvent.Pre} HUD cancellation during the
+ * inspect has no cancel-style Fabric equivalent (fabric-api only offers
  * post-render {@code HudRenderCallback}), so the HUD stays visible behind
  * the transparent {@code FirstPersonInspectScreen} for the duration — a
  * known minor visual difference vs v1_21_1, not worth a mixin.</p>
@@ -54,6 +61,10 @@ public final class FirstPersonInspectHandler {
         int ticks;
         int doneStreak;
         boolean inspectTriggered;
+        /** True for self-driven hand-inspect sessions (non-TACZ items): the
+         *  inspected item sits in the main hand (client-side swap) and the
+         *  session ends when the lock screen is dismissed. */
+        boolean handDriven;
     }
 
     private FirstPersonInspectHandler() {
@@ -102,7 +113,31 @@ public final class FirstPersonInspectHandler {
         return true;
     }
 
-    /** Returns true while a first-person inspect session is in flight. */
+    /** Begins a self-driven first-person hand-inspect session (non-TACZ
+     *  items): swaps the inspected item into the main hand client-side so
+     *  vanilla renders its natural first-person hold (no custom animation),
+     *  closes the look screen behind the transparent lock screen and leaves
+     *  it up until the player clicks or presses Esc. The server never sees
+     *  the swap: the real hand stack is restored untouched when the session
+     *  ends (same client-side pattern as the TACZ flow). Returns false if it
+     *  could not start (caller keeps the GUI and falls back). */
+    public static boolean startHandInspect(LocalPlayer player, ItemStack item, int grade,
+                                           CsLookItemScreen.QuietReopen reopen) {
+        if (player == null || item == null || item.isEmpty() || pending != null) {
+            return false;
+        }
+        Session s = new Session();
+        s.item = item.copy();
+        s.grade = grade;
+        s.reopen = reopen;
+        s.handDriven = true;
+        s.restoreHand = player.getMainHandItem().copy();
+        player.setItemInHand(InteractionHand.MAIN_HAND, s.item);
+        pending = s;
+        Minecraft.getInstance().setScreen(new com.reclizer.csgobox.fabric_1_21_1.gui.FirstPersonInspectScreen(true));
+        return true;
+    }
+
     public static boolean isActive() {
         return pending != null;
     }
@@ -128,6 +163,12 @@ public final class FirstPersonInspectHandler {
         }
         Session s = pending;
         s.ticks++;
+        if (s.handDriven) {
+            // Self-driven session: vanilla renders the swapped main hand and
+            // nothing is watched; the session ends when the player dismisses
+            // the lock screen (click / Esc) or dies.
+            return;
+        }
         // Phase 1: wait for the draw to release TACZ's state lock, then fire
         // the genuine native inspect input exactly once.
         if (!s.inspectTriggered) {
@@ -153,7 +194,11 @@ public final class FirstPersonInspectHandler {
         pending = null;
         LocalPlayer player = mc.player;
         if (player != null) {
-            TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            if (s.handDriven) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, s.restoreHand);
+            } else {
+                TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            }
         }
         if (s.returnScreen != null) {
             mc.setScreen(s.returnScreen);
@@ -169,7 +214,11 @@ public final class FirstPersonInspectHandler {
         pending = null;
         LocalPlayer player = mc.player;
         if (player != null) {
-            TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            if (s.handDriven) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, s.restoreHand);
+            } else {
+                TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            }
         }
     }
 }

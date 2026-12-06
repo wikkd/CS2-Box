@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,17 +20,22 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
  * Drives the opt-in "first-person inspect" flow for {@link CsLookItemScreen}.
  *
  * <p>The gloves toolbar button no longer renders a 3D viewport inside the
- * look screen; instead it asks TACZ to play its real native first-person
- * inspect animation: we inject the drawn gun into the player's main hand
+ * look screen. TACZ weapons: it asks TACZ to play its real native first-person
+ * inspect animation — we inject the drawn gun into the player's main hand
  * (client-side render only), the look screen closes, TACZ's own first-person
  * renderer plays the inspect animation, and once the animation finishes this
  * handler restores the player's previous hand and reopens the look screen.
- * When Epic Fight's player mode is active the session takes the player out of
- * it first (EF renders the first-person hand itself, so TACZ's inspect could
- * never appear) and restores it afterwards.
+ * Every other item plays the plain vanilla hold display: the inspected item
+ * is swapped into the main hand client-side (vanilla renders its natural
+ * first-person hold, no custom animation) behind the transparent input-lock
+ * screen until the player clicks or presses Esc. When Epic Fight's player
+ * mode is active the session takes the player out of it first (EF renders
+ * the first-person hand itself, so neither inspect could ever appear) and
+ * restores it afterwards.
  *
  * <p>TACZ is optional; every entry point is guarded by the facade, so in a
- * world without TACZ this handler never becomes active.
+ * world without TACZ the native line never starts (the vanilla hold display
+ * still does).
  */
 @EventBusSubscriber(value = Dist.CLIENT, modid = CsgoBox.MODID)
 public final class FirstPersonInspectHandler {
@@ -68,6 +74,10 @@ public final class FirstPersonInspectHandler {
          *  mode (EF renders the first-person hand itself, hiding TACZ's gun)
          *  and must put it back on finish/cancel. */
         boolean leftBattleMode;
+        /** True for self-driven hand-inspect sessions (non-TACZ items): the
+         *  inspected item sits in the main hand (client-side swap) and the
+         *  session ends when the lock screen is dismissed. */
+        boolean handDriven;
         int ticks;
         int doneStreak;
         boolean inspectTriggered;
@@ -145,7 +155,39 @@ public final class FirstPersonInspectHandler {
         return true;
     }
 
-    /** Returns true while a first-person inspect session is in flight. */
+    /** Begins a self-driven first-person hand-inspect session (non-TACZ
+     *  items): swaps the inspected item into the main hand client-side so
+     *  vanilla renders its natural first-person hold (no custom animation),
+     *  closes the look screen behind the transparent lock screen and leaves
+     *  it up until the player clicks or presses Esc. The server never sees
+     *  the swap: the real hand stack is restored untouched when the session
+     *  ends (same client-side pattern as the TACZ flow). Returns false if it
+     *  could not start (caller keeps the GUI and falls back). */
+    public static boolean startHandInspect(LocalPlayer player, ItemStack item, int grade,
+                                           CsLookItemScreen.QuietReopen reopen) {
+        if (player == null || item == null || item.isEmpty() || pending != null) {
+            return false;
+        }
+        Session s = new Session();
+        s.item = item.copy();
+        s.grade = grade;
+        s.reopen = reopen;
+        s.handDriven = true;
+        s.restoreHand = player.getMainHandItem().copy();
+        // EF's player mode owns the first-person hand: leave it for the
+        // session (server included) and put it back on finish/cancel, same
+        // as the TACZ flow.
+        s.leftBattleMode = EpicFightInspect.leaveBattleMode(player);
+        if (EpicFightInspect.isEpicFightMode(player)) {
+            EpicFightInspect.restoreBattleMode(player, s.leftBattleMode);
+            return false;
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, s.item);
+        pending = s;
+        Minecraft.getInstance().setScreen(new FirstPersonInspectScreen(true));
+        return true;
+    }
+
     public static boolean isActive() {
         return pending != null;
     }
@@ -172,6 +214,12 @@ public final class FirstPersonInspectHandler {
         }
         Session s = pending;
         s.ticks++;
+        if (s.handDriven) {
+            // Self-driven session: vanilla renders the swapped main hand and
+            // nothing is watched; the session ends when the player dismisses
+            // the lock screen (click / Esc) or dies.
+            return;
+        }
         // Phase 1: wait for the draw to release TACZ's state lock, then fire
         // the genuine native inspect input exactly once.
         if (!s.inspectTriggered) {
@@ -207,7 +255,11 @@ public final class FirstPersonInspectHandler {
         pending = null;
         LocalPlayer player = mc.player;
         if (player != null) {
-            TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            if (s.handDriven) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, s.restoreHand);
+            } else {
+                TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            }
             EpicFightInspect.restoreBattleMode(player, s.leftBattleMode);
         }
         restoreUi(mc, s);
@@ -234,7 +286,11 @@ public final class FirstPersonInspectHandler {
         LocalPlayer player = mc.player;
         boolean canRestore = player != null && player.isAlive() && !player.isRemoved();
         if (player != null) {
-            TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            if (s.handDriven) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, s.restoreHand);
+            } else {
+                TaczInspectViewport.endFirstPersonInspect(s.item, player, s.restoreHand);
+            }
             // Restore the mode even for a dead/removed player: the change
             // was sent to the server, and leaving it there would strand the
             // player in vanilla mode (the client session is over either way).
