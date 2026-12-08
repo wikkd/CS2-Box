@@ -243,6 +243,7 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       negTimeout: '',
       negBias: '',
       fishingRate: '', // fishing_rate: float 0..1 (RP-04, 0/absent = disabled)
+      chestRate: '', // chest_rate: float 0..1 (RP-04, 0/absent = disabled)
     };
   }
 
@@ -773,6 +774,9 @@ window.CSBoxEdit = window.CSBoxEdit || {};
     const fishingRate = numOrEmpty(meta.fishingRate);
     if (fishingRate !== '' && fishingRate > 0) obj.fishing_rate = clamp01(fishingRate);
 
+    const chestRate = numOrEmpty(meta.chestRate);
+    if (chestRate !== '' && chestRate > 0) obj.chest_rate = clamp01(chestRate);
+
     // grades: the v2.x custom tier array replaces random/grade1..5 entirely
     // (the runtime parses either format, custom wins); empty tiers are
     // skipped exactly like the in-game loader does.
@@ -1037,6 +1041,7 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       m.negBias = numOrEmpty(obj.negotiation.price_bias);
     }
     m.fishingRate = numOrEmpty(obj.fishing_rate);
+    m.chestRate = numOrEmpty(obj.chest_rate);
 
     const migrations = [];
     if (Array.isArray(obj.grades)) {

@@ -158,6 +158,11 @@ window.CSBoxEdit = window.CSBoxEdit || {};
       add(issues, 'error', 'meta.fishing_rate', 'v.badFishing');
     }
 
+    // v2.1.1 chest_rate (RP-04): float 0..1; 0/empty = disabled.
+    if (meta.chestRate !== '' && meta.chestRate != null && !numOk(meta.chestRate, 0, 1)) {
+      add(issues, 'error', 'meta.chest_rate', 'v.badChest');
+    }
+
     const ann = (meta.announceText || '').trim();
     if (ann !== '') {
       if (/^-?\d+$/.test(ann)) {
