@@ -26,6 +26,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 import java.util.Random;
@@ -53,6 +59,8 @@ public final class ModEvents {
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> playerLoggedOut(handler.player));
         ServerTickEvents.START_SERVER_TICK.register(ModEvents::serverTick);
+        // v2.1.1 RP-04: chest / structure-loot roll on first open (handler below).
+        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> rightClickBlock(player, level, hitResult.getBlockPos()));
     }
 
     /** Rolls each matching box definition independently when a configured entity dies. */
@@ -98,6 +106,59 @@ public final class ModEvents {
                 mob.spawnAtLocation((ServerLevel) mob.level(), stack);
             }
         }
+    }
+
+    /**
+     * v2.1.1 RP-04 (chest / structure-loot drop source): right-clicking a
+     * still-unlooted {@link RandomizableContainer} (dungeon / village chest,
+     * barrel, dispenser, ...) rolls every box that declares a {@code chest_rate}.
+     * The roll runs BEFORE vanilla opens and fills the container, so the
+     * {@code getLootTable() != null} guard catches the first open — a real open
+     * unpacks and nulls the table, which doubles as the anti-farm latch (a
+     * sneak-click never opens in vanilla, so it is skipped too). Wired through
+     * Fabric's UseBlockCallback (always PASS); same RNG discipline and
+     * DropRateEvent multiplier as entity / fishing drops, plus a per-box
+     * BoxChestEvent veto / rate hook before the roll. A winning box spawns as
+     * an {@link ItemEntity} at the container block.
+     */
+    private static InteractionResult rightClickBlock(Player player, Level level, BlockPos pos) {
+        if (level.isClientSide()) {
+            return InteractionResult.PASS;
+        }
+        if (player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        if (!(level.getBlockEntity(pos) instanceof RandomizableContainer rc) || rc.getLootTable() == null) {
+            return InteractionResult.PASS;
+        }
+        DropRateEvent rateEvent = new DropRateEvent(CsgoBox.CONFIG.globalDropRatePercent() / 100F);
+        CsgoBus.post(rateEvent);
+        float globalRate = rateEvent.getRate();
+        for (BoxDefinition def : BoxRegistry.getAll()) {
+            float rate = def.chestRate() * globalRate;
+            if (rate <= 0.0F) {
+                continue;
+            }
+            BoxChestEvent chestEvent = new BoxChestEvent(player, pos, def, Math.min(rate, 1.0F));
+            CsgoBus.post(chestEvent);
+            if (chestEvent.isCanceled()) {
+                continue;
+            }
+            float effectiveRate = chestEvent.getDropRate();
+            if (effectiveRate <= 0.0F) {
+                continue;
+            }
+            if (RANDOM.nextFloat() < effectiveRate) {
+                Item item = ModItems.itemForBox(def.id(), def.isTerminal());
+                ItemStack stack = new ItemStack(item);
+                ItemCsgoBox.setBoxId(def.id(), stack);
+                if (level instanceof ServerLevel serverLevel) {
+                    serverLevel.addFreshEntity(new ItemEntity(serverLevel,
+                            pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack));
+                }
+            }
+        }
+        return InteractionResult.PASS;
     }
 
     private static float lootingMultiplier(DamageSource source, LivingEntity mob) {

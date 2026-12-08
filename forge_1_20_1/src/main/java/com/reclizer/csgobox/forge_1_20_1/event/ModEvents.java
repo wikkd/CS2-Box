@@ -19,8 +19,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -122,6 +124,65 @@ public final class ModEvents {
                 ItemStack stack = new ItemStack(item);
                 ItemCsgoBox.setBoxId(def.id(), stack);
                 event.getDrops().add(stack);
+            }
+        }
+    }
+
+    /**
+     * v2.1.1 RP-04 (chest / structure-loot drop source): right-clicking a
+     * still-unlooted randomizable container (dungeon / village chest, barrel,
+     * dispenser, ...) rolls every box that declares a {@code chest_rate}. The
+     * roll runs BEFORE vanilla opens and fills the container; this era has no
+     * public loot-table getter, so the first-open guard checks the persisted
+     * NBT ({@code saveWithoutMetadata().contains("LootTable")} — every vanilla
+     * randomizable container writes its pending table through saveAdditional
+     * then trySaveLootTable, and a real open unpacks and nulls it, which
+     * doubles as the anti-farm latch; a sneak-click never opens in vanilla, so
+     * it is skipped too). Same RNG discipline and DropRateEvent multiplier as
+     * entity / fishing drops, plus a per-box BoxChestEvent veto / rate hook
+     * before the roll. A winning box spawns as an {@link ItemEntity} at the
+     * container block.
+     */
+    @SubscribeEvent
+    public static void rightClickBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (player == null || player.level().isClientSide()) {
+            return;
+        }
+        if (player.isShiftKeyDown()) {
+            return;
+        }
+        var level = event.getLevel();
+        var pos = event.getPos();
+        if (!(level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity rc)
+                || !rc.saveWithoutMetadata().contains("LootTable")) {
+            return;
+        }
+        DropRateEvent rateEvent = new DropRateEvent(CsgoBox.CONFIG.globalDropRatePercent() / 100F);
+        DropRateEvent.BUS.post(rateEvent);
+        float globalRate = rateEvent.getRate();
+        for (BoxDefinition def : BoxRegistry.getAll()) {
+            float rate = def.chestRate() * globalRate;
+            if (rate <= 0.0F) {
+                continue;
+            }
+            BoxChestEvent chestEvent = new BoxChestEvent(player, pos, def, Math.min(rate, 1.0F));
+            BoxChestEvent.BUS.post(chestEvent);
+            if (chestEvent.isCanceled()) {
+                continue;
+            }
+            float effectiveRate = chestEvent.getDropRate();
+            if (effectiveRate <= 0.0F) {
+                continue;
+            }
+            if (RANDOM.nextFloat() < effectiveRate) {
+                Item item = ModItems.itemForBox(def.id(), def.isTerminal());
+                ItemStack stack = new ItemStack(item);
+                ItemCsgoBox.setBoxId(def.id(), stack);
+                if (level instanceof ServerLevel serverLevel) {
+                    serverLevel.addFreshEntity(new ItemEntity(serverLevel,
+                            pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack));
+                }
             }
         }
     }

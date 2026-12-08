@@ -385,6 +385,7 @@ JEI 概率）**始终以服务端为准**，与本地 JSON 是否一致无关；
 | `PityTriggerEvent` | — | 保底到期强制掷骰的离散时刻通知（单开保底 + 批量 first_open，v2.1.1） |
 | `DropRateEvent` | — | 全局掉率倍率钩（`setRate` 可调，缺省零行为变化，`setRate(0)` 全局关闭，v2.1.1） |
 | `BoxFishedEvent` | ✅ | 钓鱼掉箱逐箱钩（可取消 / 可改率，v2.1.1） |
+| `BoxChestEvent` | ✅ | 容器首开掉箱逐箱钩（可取消 / 可改率，v2.1.1） |
 | `TradeUpAttemptEvent` | ✅ | 升级合成服务端否决钩（合成上下文无玩家，v2.1.1） |
 
 用法与示例见 [`KUBEJS-EVENTS.md`](./KUBEJS-EVENTS.md)。

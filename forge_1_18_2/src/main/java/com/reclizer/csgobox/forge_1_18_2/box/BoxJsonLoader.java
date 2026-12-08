@@ -116,6 +116,7 @@ public final class BoxJsonLoader {
         }
         builder.dropRate(p.dropRate());
         builder.fishingRate(p.fishingRate());
+        builder.chestRate(p.chestRate());
         for (String entityId : p.dropEntities()) {
             Float rate = p.entityDropRates().get(entityId);
             if (rate != null) {

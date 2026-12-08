@@ -33,6 +33,12 @@
       "maximum": 1.0,
       "description": "v2.1.1: chance that reeling in a fishing rod also grants this box (0.0-1.0; 0 or absent = never). Rolls once per reel-in alongside the normal fishing loot, scaled by the global drop multiplier."
     },
+    "chest_rate": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "v2.1.1: chance that first-opening a still-unopened vanilla loot container (dungeon/village chest, barrel, dispenser, ...) also grants this box (0.0-1.0; 0 or absent = never). Rolls once per container, scaled by the global drop multiplier; the box spawns as a drop at the container."
+    },
     "random": {
       "type": "array",
       "minItems": 5,

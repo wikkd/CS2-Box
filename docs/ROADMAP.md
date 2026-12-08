@@ -98,7 +98,7 @@
 
 ### RP-04 · 掉落源扩展
 
-**进度（2026-12-01，2.1.1 周期）**：钓鱼源已落地（九平台，2.1.1 交付）——箱子 JSON 新增可选 `fishing_rate`（0 = 不启用，缺省向后兼容）；钩子 = NeoForge/Forge 线的 `ItemFishedEvent`（可改 drops 列表，26.1.2 universal jar 实证存在）+ fabric 的 `FishingHook.getRandomItems` `@WrapOperation` mixin（项目已有 mixin 基建）；掷骰复用实体掉落线的 SecureRandom 静态派生，逐箱 `BoxFishedEvent`（可取消、可调率）在掷骰前触发，全局 `DropRateEvent` 倍率同样适用。**chest / structure loot 仍未做，存在实现路线分叉待拍板**：①战利品表注入（fabric `LootTableEvents` / Forge `LootTableLoadEvent` 家族）——实现最省，但 RNG 走原版表 RNG，与「CSPRNG 派生」纪律冲突；②容器开启授予（`PlayerContainerEvent.Open` / fabric `UseBlockCallback` + `RandomizableContainer` 未生成 loot 守卫）——纪律合规，但首次打开时序与原版懒填充的竞态需要逐家族实测。倾向②，需 L4 验证窗口。
+**进度（2026-12-01，2.1.1 周期）**：钓鱼源已落地（九平台，2.1.1 交付）——箱子 JSON 新增可选 `fishing_rate`（0 = 不启用，缺省向后兼容）；钩子 = NeoForge/Forge 线的 `ItemFishedEvent`（可改 drops 列表，26.1.2 universal jar 实证存在）+ fabric 的 `FishingHook.getRandomItems` `@WrapOperation` mixin（项目已有 mixin 基建）；掷骰复用实体掉落线的 SecureRandom 静态派生，逐箱 `BoxFishedEvent`（可取消、可调率）在掷骰前触发，全局 `DropRateEvent` 倍率同样适用。**chest / structure loot 已落地（2026-12-08，2.1.1 第二部分，选路线②容器开启授予）**——钩子 = NeoForge/Forge 各线 `PlayerInteractEvent.RightClickBlock` + fabric `UseBlockCallback`（恒 PASS，不改原版行为）；守卫按时代分线：26.x/1.21.1/fabric 走 `RandomizableContainer.getLootTable() != null`（钩在原版懒填充之前，表仍非空即首开），1.18.2/1.20.1 无公开 getter，走 `RandomizableContainerBlockEntity.saveWithoutMetadata().contains("LootTable")`（javap 实证 `saveWithoutMetadata`→`saveAdditional` 虚分派→`trySaveLootTable` 写标记链，箱子/木桶/发射器全覆盖；`getUpdateTag()` 是空 tag 死路）；真开启清空 loot 表即防刷闸，潜行右键跳过；中奖箱子以 `ItemEntity` 落在容器处，逐箱 `BoxChestEvent`（可取消、可调率）。L4 运行时实测待排。
 
 **目标**：箱子掉落从「实体击杀」扩展到可配置来源：`source: entity | fishing | chest|structure_loot`（钓鱼钓到箱 / 地牢宝箱开出箱 / 结构战利品表注入）。
 

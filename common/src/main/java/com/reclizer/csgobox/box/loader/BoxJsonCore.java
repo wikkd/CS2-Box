@@ -202,7 +202,8 @@ public final class BoxJsonCore<T, D> {
             int negotiationTimeoutMinutes,
             float priceBias,
             PityPolicy pity,
-            float fishingRate
+            float fishingRate,
+            float chestRate
     ) {
     }
 
@@ -831,6 +832,11 @@ public final class BoxJsonCore<T, D> {
             // v2.1.1 RP-04: fishing drop source (0 = disabled; the default
             // keeps boxes that predate the field out of the fishing roll).
             float fishingRate = getFloat(json, "fishing_rate", 0.0F);
+            // v2.1.1 RP-04: chest/structure-loot drop source (0 = disabled).
+            // Rolls when a player first opens an unlooted RandomizableContainer
+            // (dungeon/village/etc. chest); the default keeps boxes that
+            // predate the field out of the chest roll.
+            float chestRate = getFloat(json, "chest_rate", 0.0F);
 
             // v2.x: a "grades" array replaces the legacy random/grade1..5
             // format entirely; the legacy weights array is then unused.
@@ -1015,7 +1021,7 @@ public final class BoxJsonCore<T, D> {
                     soundId, hideOdds, allowBulk, extraKeys, wearMin, wearMax,
                     bonusChance, bonusMode, announceLevel, availableFromMs, availableUntilMs,
                     openCost, upgrade, negotiationRounds, negotiationTimeoutMinutes,
-                    priceBias, pity, fishingRate));
+                    priceBias, pity, fishingRate, chestRate));
         } catch (IllegalArgumentException e) {
             logger.error("Invalid identifier in {}: {}", file, e.getMessage());
             recordLoadError(file, fileName,

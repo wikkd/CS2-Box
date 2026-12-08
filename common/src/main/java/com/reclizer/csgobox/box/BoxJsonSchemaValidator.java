@@ -68,7 +68,7 @@ public final class BoxJsonSchemaValidator {
             "announce_above", "available_from", "available_until", "open_cost",
             "sound", "negotiation", "upgrade",
             // v2.1.1 RP-04 drop-source expansion.
-            "fishing_rate",
+            "fishing_rate", "chest_rate",
             // Save / server the box takes effect on (absent = everywhere).
             "scope");
 
@@ -438,19 +438,22 @@ public final class BoxJsonSchemaValidator {
         }
     }
 
-    /** v2.1.1 RP-04: {@code fishing_rate} is a probability in [0, 1]. */
+    /** v2.1.1 RP-04: {@code fishing_rate} and {@code chest_rate} are
+     *  probabilities in [0, 1]. */
     private static void validateFishingRate(JsonObject json, List<SchemaIssue> issues) {
-        if (!json.has("fishing_rate")) return;
-        JsonElement elem = json.get("fishing_rate");
-        if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isNumber()) {
-            issues.add(new SchemaIssue("fishing_rate",
-                    "Expected number 0.0-1.0, got " + typeOf(elem)));
-            return;
-        }
-        double value = elem.getAsDouble();
-        if (value < 0.0 || value > 1.0) {
-            issues.add(new SchemaIssue("fishing_rate",
-                    "Expected number 0.0-1.0, got " + value));
+        for (String key : new String[] { "fishing_rate", "chest_rate" }) {
+            if (!json.has(key)) continue;
+            JsonElement elem = json.get(key);
+            if (!elem.isJsonPrimitive() || !elem.getAsJsonPrimitive().isNumber()) {
+                issues.add(new SchemaIssue(key,
+                        "Expected number 0.0-1.0, got " + typeOf(elem)));
+                continue;
+            }
+            double value = elem.getAsDouble();
+            if (value < 0.0 || value > 1.0) {
+                issues.add(new SchemaIssue(key,
+                        "Expected number 0.0-1.0, got " + value));
+            }
         }
     }
 

@@ -19,8 +19,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -123,6 +125,61 @@ public final class ModEvents {
                 ItemStack stack = new ItemStack(item);
                 ItemCsgoBox.setBoxId(def.id(), stack);
                 event.getDrops().add(stack);
+            }
+        }
+    }
+
+    /**
+     * v2.1.1 RP-04 (chest / structure-loot drop source): right-clicking a
+     * still-unlooted {@link RandomizableContainer} (dungeon / village chest,
+     * barrel, dispenser, ...) rolls every box that declares a {@code chest_rate}.
+     * The roll runs BEFORE vanilla opens and fills the container, so the
+     * {@code getLootTable() != null} guard catches the first open — a real open
+     * unpacks and nulls the table, which doubles as the anti-farm latch (a
+     * sneak-click never opens in vanilla, so it is skipped too). Same RNG
+     * discipline and DropRateEvent multiplier as entity / fishing drops, plus a
+     * per-box BoxChestEvent veto / rate hook before the roll. A winning box
+     * spawns as an {@link ItemEntity} at the container block.
+     */
+    @SubscribeEvent
+    public static void rightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (player == null || player.level().isClientSide()) {
+            return;
+        }
+        if (player.isShiftKeyDown()) {
+            return;
+        }
+        var level = event.getLevel();
+        var pos = event.getPos();
+        if (!(level.getBlockEntity(pos) instanceof RandomizableContainer rc) || rc.getLootTable() == null) {
+            return;
+        }
+        DropRateEvent rateEvent = new DropRateEvent(CsgoBox.CONFIG.globalDropRatePercent() / 100F);
+        NeoForge.EVENT_BUS.post(rateEvent);
+        float globalRate = rateEvent.getRate();
+        for (BoxDefinition def : BoxRegistry.getAll()) {
+            float rate = def.chestRate() * globalRate;
+            if (rate <= 0.0F) {
+                continue;
+            }
+            BoxChestEvent chestEvent = new BoxChestEvent(player, pos, def, Math.min(rate, 1.0F));
+            NeoForge.EVENT_BUS.post(chestEvent);
+            if (chestEvent.isCanceled()) {
+                continue;
+            }
+            float effectiveRate = chestEvent.getDropRate();
+            if (effectiveRate <= 0.0F) {
+                continue;
+            }
+            if (RANDOM.nextFloat() < effectiveRate) {
+                Item item = ModItems.itemForBox(def.id(), def.isTerminal());
+                ItemStack stack = new ItemStack(item);
+                ItemCsgoBox.setBoxId(def.id(), stack);
+                if (level instanceof ServerLevel serverLevel) {
+                    serverLevel.addFreshEntity(new ItemEntity(serverLevel,
+                            pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, stack));
+                }
             }
         }
     }

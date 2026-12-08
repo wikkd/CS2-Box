@@ -178,6 +178,8 @@ final class BoxJsonCoreTest {
                   "type": "csbox",
                   "key": "csgobox:csgo_key1",
                   "drop": 0.25,
+                  "fishing_rate": 0.05,
+                  "chest_rate": 0.08,
                   "entity": ["minecraft:zombie", 0.5, "minecraft:skeleton", 0.25],
                   "icon": "1001",
                   "discount": 0.2,
@@ -214,6 +216,9 @@ final class BoxJsonCoreTest {
         assertEquals("csbox", box.type());
         assertEquals("csgobox:csgo_key1", box.keyId());
         assertEquals(0.25F, box.dropRate(), 1e-6);
+        // v2.1.1 RP-04 drop sources: fishing + chest/structure loot (default 0).
+        assertEquals(0.05F, box.fishingRate(), 1e-6);
+        assertEquals(0.08F, box.chestRate(), 1e-6);
         assertEquals(List.of("minecraft:zombie", "minecraft:skeleton"), box.dropEntities());
         assertEquals(0.5F, box.entityDropRates().get("minecraft:zombie"), 1e-6);
         assertEquals(0.25F, box.entityDropRates().get("minecraft:skeleton"), 1e-6);

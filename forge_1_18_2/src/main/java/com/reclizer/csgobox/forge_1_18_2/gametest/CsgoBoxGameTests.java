@@ -856,6 +856,7 @@ public final class CsgoBoxGameTests {
                 || !a.type().equals(b.type()) || !a.keyItem().equals(b.keyItem())
                 || a.dropRate() != b.dropRate()
                 || a.fishingRate() != b.fishingRate()
+                || a.chestRate() != b.chestRate()
                 || !a.dropEntities().equals(b.dropEntities())
                 || a.grades().size() != b.grades().size()
                 || !a.sound().equals(b.sound())

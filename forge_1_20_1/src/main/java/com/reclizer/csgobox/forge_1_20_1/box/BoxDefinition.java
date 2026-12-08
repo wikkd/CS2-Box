@@ -63,7 +63,8 @@ public record BoxDefinition(
         float priceBias,
         Optional<UpgradeRule> upgrade,
         Optional<PityPolicy> pity,
-        float fishingRate
+        float fishingRate,
+        float chestRate
 ) implements com.reclizer.csgobox.mcshared.terminal.TerminalBoxView,
             com.reclizer.csgobox.mcshared.command.CommandBoxView {
 
@@ -87,6 +88,7 @@ public record BoxDefinition(
         keyItem = keyItem == null ? NO_KEY : keyItem;
         dropRate = BoxGrades.clampDropRate(dropRate);
         fishingRate = BoxGrades.clampDropRate(fishingRate);
+        chestRate = BoxGrades.clampDropRate(chestRate);
         dropEntities = dropEntities == null ? List.of() : List.copyOf(dropEntities);
         grades = grades == null ? List.of() : List.copyOf(grades);
         sound = sound == null ? Optional.empty() : sound;
@@ -196,6 +198,8 @@ public record BoxDefinition(
         }
         // v2.1.1 RP-04: fishing drop source (0 = never).
         buf.writeFloat(this.fishingRate());
+        // v2.1.1 RP-04: chest/structure-loot drop source (0 = never).
+        buf.writeFloat(this.chestRate());
     }
 
     public static BoxDefinition decode(FriendlyByteBuf buf) {
@@ -278,6 +282,8 @@ public record BoxDefinition(
         }
         // v2.1.1 RP-04: fishing drop source (0 = never).
         float fishingRate = buf.readFloat();
+        // v2.1.1 RP-04: chest/structure-loot drop source (0 = never).
+        float chestRate = buf.readFloat();
 
         return new BoxDefinition(id, name, type, keyItem, dropRate, dropEntities, grades,
                 sound, entityDropRates, enabled, requires, icon, discount,
@@ -285,7 +291,7 @@ public record BoxDefinition(
                 hideOdds, allowBulk, extraKeys, wearMin, wearMax, bonusChance,
                 bonusMode, announceLevel, availableFromMs, availableUntilMs, openCost,
                 negotiationRounds, negotiationTimeoutMinutes, priceBias, upgrade,
-                pity, fishingRate);
+                pity, fishingRate, chestRate);
     }
 
     public static Builder builder(ResourceLocation id, String name) {
@@ -468,6 +474,7 @@ public record BoxDefinition(
         private ResourceLocation keyItem = NO_KEY;
         private float dropRate = 0.12F;
         private float fishingRate = 0.0F;
+        private float chestRate = 0.0F;
         private final List<ResourceLocation> dropEntities = new ArrayList<>();
         private final List<GradeGroup> grades = new ArrayList<>();
         private Optional<ResourceLocation> sound = Optional.empty();
@@ -529,6 +536,11 @@ public record BoxDefinition(
 
         public Builder fishingRate(float rate) {
             this.fishingRate = rate;
+            return this;
+        }
+
+        public Builder chestRate(float rate) {
+            this.chestRate = rate;
             return this;
         }
 
@@ -672,7 +684,7 @@ public record BoxDefinition(
                     hideOdds, allowBulk, extraKeys, wearMin, wearMax, bonusChance,
                     bonusMode, announceLevel, availableFromMs, availableUntilMs,
                     openCost, negotiationRounds, negotiationTimeoutMinutes,
-                    priceBias, upgrade, pity, fishingRate);
+                    priceBias, upgrade, pity, fishingRate, chestRate);
         }
     }
 }

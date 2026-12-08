@@ -136,13 +136,13 @@
   "event/DropRateEvent.java": 37,
   "event/GradeRolledEvent.java": 42,
   "event/LoadErrorAnnouncer.java": 37,
-  "event/ModEvents.java": 196,
+  "event/ModEvents.java": 250,
   "event/PityTriggerEvent.java": 44,
   "event/ScreenBlurBoost.java": 71,
   "event/TerminalBuyAttemptEvent.java": 45,
   "event/TerminalBuyEvent.java": 66,
   "event/TradeUpAttemptEvent.java": 37,
-  "gametest/CsgoBoxGameTests.java": 779,
+  "gametest/CsgoBoxGameTests.java": 780,
   "gui/ArmoryRecyclerScreen.java": 0,
   "gui/BoxScreenOpener.java": 0,
   "gui/CsLookItemScreen.java": 0,
@@ -212,7 +212,8 @@
   "villager/ModVillagers.java": 149,
   "villager/VillagerBoxSell.java": 0,
   "wthit/BoxItemEntityProvider.java": 0,
-  "wthit/CsgoBoxWthitPlugin.java": 0
+  "wthit/CsgoBoxWthitPlugin.java": 0,
+  "event/BoxChestEvent.java": 64
  },
  "v26_1_2|v26_2": {
   "CsgoBox.java": 327,

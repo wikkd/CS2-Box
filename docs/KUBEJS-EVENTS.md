@@ -19,6 +19,7 @@ CS2-Box 通过 **NeoForge 原生事件总线**（forge 实验模块为 Forge 事
 | `ArmoryRecycleEvent` | 回收站消耗物品前 | ✅ | 物品黑名单（刷点屏蔽） |
 | `GradeRolledEvent` | 单档掷骰落定（单开 + 批量逐件） | ❌ | 统计、保底进度播报、稀有度预警（v2.1.1） |
 | `BoxFishedEvent` | 钓鱼收竿、逐箱掷骰前（`fishing_rate` 箱） | ✅ | 钓鱼掉落黑名单、活动概率（v2.1.1） |
+| `BoxChestEvent` | 右键未开容器、逐箱掷骰前（`chest_rate` 箱） | ✅ | 宝箱掉落黑名单、活动概率（v2.1.1） |
 | `PityTriggerEvent` | 保底到期强制掷骰（离散触发点） | ❌ | 保底播报、活动统计（v2.1.1） |
 | `DropRateEvent` | 每次实体死亡掉落评估开头（每箱迭代前） | ❌（`setRate(0)` 即全局关闭） | 周末双倍、全服掉率倍率（v2.1.1） |
 | `TradeUpAttemptEvent` | Trade Up 合成即将匹配（服务端） | ✅ | 升级合成权限/活动门（v2.1.1） |
@@ -369,6 +370,33 @@ CSPRNG 静态随机源；全局 `DropRateEvent` 倍率同样作用于 `fishing_r
 NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.BoxFishedEvent', event => {
     let level = event.getHook().level()
     if (!level.isRaining()) {
+        event.setDropRate(0)
+    }
+})
+```
+
+## BoxChestEvent（首次开启容器、掷骰前，可取消，v2.1.1）
+
+箱子 JSON 配置了 `chest_rate` 的箱子，在玩家右键点击一个**尚未开启过**的原版随机容器
+（地牢/村庄箱子、木桶、发射器等）、原版填充战利品**之前**逐箱触发。可取消
+（`setCanceled(true)`）或用 `setDropRate` 调整有效概率（钳制 0–1，0 等同取消）。
+真打开会填充并清空容器的战利品表，即天然的防刷闸（潜行右键不触发）；掷骰复用
+实体掉落线的 CSPRNG 静态随机源；全局 `DropRateEvent` 倍率同样作用于 `chest_rate`，
+逐箱在此处覆盖。中奖箱子以掉落物形式生成在容器方块处。
+
+| 属性 | 类型 | 说明 |
+|------|------|------|
+| `getEntity()` | `Player` | 开容器的玩家 |
+| `getPos()` | `BlockPos` | 容器方块位置（只读；箱子生成处） |
+| `getDefinition()` | `BoxDefinition` | 即将掷骰的箱子定义（只读） |
+| `getDropRate()` | `float` | 有效概率（`chest_rate` × 全局倍率，钳制 0–1） |
+| `setDropRate(float)` | — | 覆盖有效概率（钳制 0–1；0 不掷骰） |
+
+```js
+// 活动：只在夜晚开启的宝箱出箱
+NeoForgeEvents.onEvent('com.reclizer.csgobox.<版本>.event.BoxChestEvent', event => {
+    let level = event.getEntity().level()
+    if (level.isDay()) {
         event.setDropRate(0)
     }
 })

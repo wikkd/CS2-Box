@@ -136,6 +136,42 @@ final class BoxJsonSchemaValidatorTest {
         }
 
         @Test
+        @DisplayName("v2.1.1: chest_rate in [0,1] is fine")
+        void chestRateValid() {
+            String json = """
+                    { "name": "ruins_box", "chest_rate": 0.08 }
+                    """;
+            assertTrue(validate(json).isEmpty());
+        }
+
+        @Test
+        @DisplayName("v2.1.1: chest_rate is not a top-level unknown field")
+        void chestRateKnownKey() {
+            String json = """
+                    { "name": "ruins_box", "chest_rate": 0, "drop": 0.1 }
+                    """;
+            assertTrue(validate(json).isEmpty());
+        }
+
+        @Test
+        @DisplayName("v2.1.1: chest_rate outside [0,1] is an error")
+        void chestRateOutOfRange() {
+            String json = """
+                    { "name": "ruins_box", "chest_rate": 1.5 }
+                    """;
+            assertFalse(validate(json).isEmpty());
+        }
+
+        @Test
+        @DisplayName("v2.1.1: non-number chest_rate is an error")
+        void chestRateNonNumber() {
+            String json = """
+                    { "name": "ruins_box", "chest_rate": "sometimes" }
+                    """;
+            assertFalse(validate(json).isEmpty());
+        }
+
+        @Test
         @DisplayName("entity array of all strings is fine (drop rate defaults)")
         void entityAllStrings() {
             String json = """
