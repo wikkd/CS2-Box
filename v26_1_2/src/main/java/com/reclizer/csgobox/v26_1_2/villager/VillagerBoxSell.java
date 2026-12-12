@@ -6,7 +6,7 @@ import com.reclizer.csgobox.box.PriceRange;
 import com.reclizer.csgobox.box.PriceTable;
 import com.reclizer.csgobox.v26_1_2.box.BoxDefinition;
 import com.reclizer.csgobox.v26_1_2.box.BoxRegistry;
-import com.reclizer.csgobox.v26_1_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.v26_1_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.villager.VillagerBoxPool;
 import com.reclizer.csgobox.villager.VillagerPricingConfig;

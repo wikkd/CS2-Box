@@ -5,7 +5,7 @@ import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.v26_2.CsgoBox;
 import com.reclizer.csgobox.v26_2.box.BoxDefinition;
 import com.reclizer.csgobox.v26_2.box.BoxRegistry;
-import com.reclizer.csgobox.v26_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.v26_2.gui.BoxScreenOpener;
 import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;

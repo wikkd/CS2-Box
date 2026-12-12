@@ -7,7 +7,7 @@ import com.reclizer.csgobox.utils.ColorTools;
 import com.reclizer.csgobox.forge_26_2.utils.AnimRenderOps;
 import com.reclizer.csgobox.forge_26_2.utils.HudVisibility;
 import com.reclizer.csgobox.forge_26_2.utils.IconListTools;
-import com.reclizer.csgobox.forge_26_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;

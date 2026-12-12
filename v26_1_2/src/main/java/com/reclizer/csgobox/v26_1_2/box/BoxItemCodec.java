@@ -30,6 +30,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.reclizer.csgobox.mcshared26.box.LoadError;
 
 /**
  * Parses and serializes individual ItemStack entries within box JSON.

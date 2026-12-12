@@ -16,7 +16,7 @@ import com.reclizer.csgobox.mcshared.box.BulkOpenResult;
 import com.reclizer.csgobox.v26_2.box.BoxDefinition;
 import com.reclizer.csgobox.v26_2.box.BoxItemResolver;
 import com.reclizer.csgobox.v26_2.box.BoxRegistry;
-import com.reclizer.csgobox.v26_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.v26_2.event.BoxOpeningEvent;
 import com.reclizer.csgobox.v26_2.event.BoxOpenedEvent;
 import com.reclizer.csgobox.v26_2.event.GradeRolledEvent;

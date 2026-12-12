@@ -3,6 +3,8 @@
 > 各关键文件的行为契约、历史教训与硬知识。**内容随代码演进必须同步更新本页**；条目中的行号为写作时快照。
 >
 > 口径注（2026-12-05）：fabric_26_1_2 入驻后全仓为**九平台**；条目中按撰写时点写的「八平台」系历史口径——描述当前行为的「八平台」读作「九平台」，历史事件叙述保留原数字不动。
+>
+> 下沉注（2026-12-13）：`WorldIdentity` 已并入 `mcshared/`（九平台共用一份）；26.x 的 `GradeGroup` / `LoadError` / `UiBackdrop` / `ItemCsgoKey` / `RenderFontTool` 并入 **`mcshared26/`**（只对 5 个 26.x 平台生效的专属共享根，含 26.x 专有 API 如 `RegistryFriendlyByteBuf` / `GuiGraphicsExtractor`）。**其余同文副本不可下沉**：`BoxDefinition`/`BulkBoxContext`（依赖平台 `ItemCsgoBox`）、`ArmoryRecycler*`（依赖平台 block entity）、`TerminalStateStore`（依赖 `PacketTerminalState`）、`CsGoBoxWthitPlugin`（依赖平台方块）、`ButtonPalette`/`GuiItemMove`/`IconListTools`（依赖平台 `AnimRenderOps`）、`PipModelBridge`/`EntityGeometryProbe`（26.1.2 与 26.2 的 `SubmitNodeCollector` 签名不同，两个变体）、`CsboxBulkResultScreen`（4 个变体）、`ArmsDealerBoxPriceProvider`/`ArmsDealerPoolCondition`（依赖平台定价件）。
 
 
 - `CsgoBox.java` — 平台入口；`CONFIG` 为 `public static final`（static 块初始化，勿改顺序）；`registerDynamicBoxItems` 注册 `config/csbox/*.json` 动态 item（用 `RegisterEvent` deferred supplier，**不要**用 `FMLCommonSetupEvent.enqueueWork`——registry 已 freeze）

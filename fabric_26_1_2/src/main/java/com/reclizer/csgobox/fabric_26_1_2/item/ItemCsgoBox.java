@@ -5,7 +5,7 @@ import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.fabric_26_1_2.CsgoBox;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxDefinition;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxRegistry;
-import com.reclizer.csgobox.fabric_26_1_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.fabric_26_1_2.gui.BoxScreenOpener;
 import com.google.common.base.Suppliers;
 import com.mojang.serialization.Codec;

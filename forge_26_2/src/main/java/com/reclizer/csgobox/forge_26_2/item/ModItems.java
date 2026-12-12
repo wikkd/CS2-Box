@@ -20,6 +20,7 @@ import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
+import com.reclizer.csgobox.mcshared26.item.ItemCsgoKey;
 
 public final class ModItems {
     private ModItems() {

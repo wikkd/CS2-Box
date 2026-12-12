@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.forge_26_2.utils;
+package com.reclizer.csgobox.mcshared26.utils;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;

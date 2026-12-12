@@ -3,7 +3,7 @@ package com.reclizer.csgobox.forge_26_2.gui.terminal;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalGfx;
 import com.reclizer.csgobox.forge_26_2.gui.CsLookItemScreen;
 import com.reclizer.csgobox.forge_26_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.forge_26_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;

@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.fabric_26_1_2.box;
+package com.reclizer.csgobox.mcshared26.box;
 
 import com.reclizer.csgobox.box.NetworkLimits;
 import com.reclizer.csgobox.box.PriceRange;

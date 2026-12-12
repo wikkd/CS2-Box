@@ -1,6 +1,6 @@
 package com.reclizer.csgobox.v26_1_2.service;
 
-import com.reclizer.csgobox.v26_1_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.mcshared.util.WorldClock;
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.terminal.TerminalStockManager;

@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.forge_26_2.item;
+package com.reclizer.csgobox.mcshared26.item;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;

@@ -4,7 +4,7 @@ import com.reclizer.csgobox.forge_26_1_2.gui.terminal.TerminalGfxAdapter;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalChatRegion;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalGfx;
 
-import com.reclizer.csgobox.forge_26_1_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

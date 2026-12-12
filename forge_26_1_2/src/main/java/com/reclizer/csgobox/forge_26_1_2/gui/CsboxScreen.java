@@ -16,7 +16,7 @@ import com.reclizer.csgobox.utils.GuiRegion;
 import com.reclizer.csgobox.utils.OverlayColor;
 import com.reclizer.csgobox.forge_26_1_2.utils.GuiItemMove;
 import com.reclizer.csgobox.forge_26_1_2.utils.IconListTools;
-import com.reclizer.csgobox.forge_26_1_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -38,6 +38,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import com.reclizer.csgobox.mcshared26.gui.UiBackdrop;
 
 public class CsboxScreen extends Screen {
     private final Player entity;

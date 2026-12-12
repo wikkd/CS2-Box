@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.fabric_26_1_2.gui;
+package com.reclizer.csgobox.mcshared26.gui;
 
 import com.reclizer.csgobox.utils.OverlayColor;
 

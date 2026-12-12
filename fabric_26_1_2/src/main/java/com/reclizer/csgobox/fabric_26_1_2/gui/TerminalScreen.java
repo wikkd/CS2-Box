@@ -25,7 +25,7 @@ import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalReject;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalState;
 import com.reclizer.csgobox.fabric_26_1_2.sounds.ModSounds;
 import com.reclizer.csgobox.fabric_26_1_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.fabric_26_1_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.gui.Font;

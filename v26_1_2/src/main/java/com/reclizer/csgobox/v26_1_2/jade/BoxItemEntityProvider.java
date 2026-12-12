@@ -4,7 +4,7 @@ import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.v26_1_2.CsgoBox;
 import com.reclizer.csgobox.v26_1_2.box.BoxDefinition;
 import com.reclizer.csgobox.v26_1_2.box.BoxRegistry;
-import com.reclizer.csgobox.v26_1_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.v26_1_2.item.ItemCsgoBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;

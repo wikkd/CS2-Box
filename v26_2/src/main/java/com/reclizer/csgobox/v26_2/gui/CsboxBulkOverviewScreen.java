@@ -4,7 +4,7 @@ import com.reclizer.csgobox.utils.GuiRegion;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.utils.OverlayColor;
 import com.reclizer.csgobox.v26_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.v26_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import com.reclizer.csgobox.mcshared26.gui.UiBackdrop;
 
 
 

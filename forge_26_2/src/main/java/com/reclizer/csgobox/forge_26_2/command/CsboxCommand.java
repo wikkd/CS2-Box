@@ -41,7 +41,7 @@ import com.reclizer.csgobox.forge_26_2.CsgoBox;
 import com.reclizer.csgobox.forge_26_2.box.BoxItemCodec;
 import com.reclizer.csgobox.forge_26_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.forge_26_2.box.BoxRegistry;
-import com.reclizer.csgobox.forge_26_2.box.LoadError;
+import com.reclizer.csgobox.mcshared26.box.LoadError;
 import com.reclizer.csgobox.forge_26_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_26_2.item.ModItems;
 import java.net.URI;

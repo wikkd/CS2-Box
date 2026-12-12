@@ -20,6 +20,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
+import com.reclizer.csgobox.mcshared26.item.ItemCsgoKey;
 
 public final class ModItems {
     private ModItems() {

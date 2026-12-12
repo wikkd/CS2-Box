@@ -3,7 +3,7 @@ package com.reclizer.csgobox.fabric_26_1_2.wthit;
 import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxDefinition;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxRegistry;
-import com.reclizer.csgobox.fabric_26_1_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.fabric_26_1_2.item.ItemCsgoBox;
 import mcp.mobius.waila.api.IEntityAccessor;
 import mcp.mobius.waila.api.IEntityComponentProvider;

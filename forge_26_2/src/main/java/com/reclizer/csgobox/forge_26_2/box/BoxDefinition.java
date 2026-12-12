@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 
 /**
  * Immutable box definition loaded from JSON and referenced by box ItemStacks.

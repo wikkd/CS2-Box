@@ -4,7 +4,7 @@ import com.reclizer.csgobox.utils.ColorTools;
 import com.reclizer.csgobox.utils.Easing;
 import com.reclizer.csgobox.utils.OverlayColor;
 import com.reclizer.csgobox.fabric_26_1_2.utils.IconListTools;
-import com.reclizer.csgobox.fabric_26_1_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import com.reclizer.csgobox.fabric_26_1_2.utils.AnimRenderOps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,6 +24,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.reclizer.csgobox.mcshared26.gui.UiBackdrop;
 
 /**
  * Bottom-up 2D waterfall display for the rewards of a bulk box open. Items

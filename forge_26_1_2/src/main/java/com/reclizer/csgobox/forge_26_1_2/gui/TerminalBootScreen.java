@@ -7,14 +7,14 @@ import com.reclizer.csgobox.utils.GuiRegion;
 import com.reclizer.csgobox.utils.OverlayColor;
 import com.reclizer.csgobox.forge_26_1_2.CsgoBox;
 import com.reclizer.csgobox.forge_26_1_2.box.BoxDefinition;
-import com.reclizer.csgobox.forge_26_1_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import com.reclizer.csgobox.forge_26_1_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_26_1_2.sounds.ModSounds;
 import com.reclizer.csgobox.forge_26_1_2.utils.AnimRenderOps;
 import com.reclizer.csgobox.forge_26_1_2.utils.ButtonPalette;
 import com.reclizer.csgobox.forge_26_1_2.utils.GuiItemMove;
 import com.reclizer.csgobox.forge_26_1_2.utils.IconListTools;
-import com.reclizer.csgobox.forge_26_1_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -30,6 +30,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.reclizer.csgobox.mcshared26.gui.UiBackdrop;
 
 /**
  * Terminal boot screen — the pre-open step before the full terminal UI.

@@ -3,7 +3,7 @@ package com.reclizer.csgobox.forge_26_1_2.event;
 import com.reclizer.csgobox.config.ErrorChatAudience;
 import com.reclizer.csgobox.forge_26_1_2.CsgoBox;
 import com.reclizer.csgobox.forge_26_1_2.box.BoxJsonLoader;
-import com.reclizer.csgobox.forge_26_1_2.box.LoadError;
+import com.reclizer.csgobox.mcshared26.box.LoadError;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permissions;

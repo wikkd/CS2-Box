@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.LoadError;
 
 /**
  * Platform adapter over the common {@link BoxJsonCore} (2026-11-21 轮51 sink):

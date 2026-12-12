@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.v26_2.box;
+package com.reclizer.csgobox.mcshared26.box;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;

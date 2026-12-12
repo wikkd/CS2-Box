@@ -63,6 +63,9 @@ sourceSets.main.resources {
 sourceSets.main.java {
     srcDir project(':common').file('src/main/java')
     srcDir project(':common').file('src/main/mcshared')
+    // 26.x-only shared root: classes byte-identical across all five 26.x
+    // platforms, API-compatible with 26.1.2+ and free of loader imports.
+    srcDir project(':common').file('src/main/mcshared26')
     // The preview API compiles only into the three strategy-chain platforms
     // (v1_21_1 / forge_1_20_1 / fabric_1_21_1): this line has no strategy
     // chain to dispatch it (docs/PREVIEW-API.md).

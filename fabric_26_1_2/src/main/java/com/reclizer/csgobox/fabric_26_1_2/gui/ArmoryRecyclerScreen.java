@@ -4,7 +4,7 @@ import com.reclizer.csgobox.fabric_26_1_2.CsgoBox;
 import com.reclizer.csgobox.fabric_26_1_2.block.entity.ArmoryRecyclerBlockEntity;
 import com.reclizer.csgobox.fabric_26_1_2.menu.ArmoryRecyclerMenu;
 import com.reclizer.csgobox.fabric_26_1_2.utils.AnimRenderOps;
-import com.reclizer.csgobox.fabric_26_1_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
