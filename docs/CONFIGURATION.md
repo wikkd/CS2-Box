@@ -40,7 +40,6 @@
 | `bulkOpenCount` | 整数 | `0` | 单次批量开箱上限(0 = 无上限),服务端权威截断 |
 | `jsonErrorAudience` | 枚举 | `OP_ONLY` | JSON 加载错误提示受众:`OP_ONLY`(仅 OP)/ `EVERYONE`(所有玩家) |
 | `damageItemByWear` | 布尔 | `true` | 抽出的物品若有耐久,按磨损值百分比损耗耐久(不会碎裂) |
-| `enableTopBoard` | 布尔 | `true` | 启用 `/csbox top` 开箱排行榜(v2.1.1;关闭时命令提示未启用,`/csbox stats` 统计照常累积) |
 
 ## 3. 宝箱数据配置(JSON schema)
 
@@ -497,7 +496,6 @@
 
 - `enableAchievements=false` 关闭成就弹窗与 toast,但 `Stats.CUSTOM` 仍累积,重新开启后即恢复触发
 - `loadDefaultBoxes=false` 可阻止自动加载 `config/csbox/*.json`,适合纯数据包驱动的服务端
-- `enableTopBoard=false` 仅关闭 `/csbox top` 排行榜命令(调用时提示未启用),开箱统计 `/csbox stats` 仍照常累积与查询(v2.1.1)
 
 修改这些开关并 `/reload` 即可生效;JSON 改动执行 `/csbox reload`（或热重载）即可生效。
 

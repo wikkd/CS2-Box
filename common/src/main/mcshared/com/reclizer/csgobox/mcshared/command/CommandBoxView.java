@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.reclizer.csgobox.logic.PityPolicy;
 import com.reclizer.csgobox.mcshared.terminal.TerminalBoxView;
 
 import net.minecraft.network.chat.Component;
@@ -64,9 +63,4 @@ public interface CommandBoxView extends TerminalBoxView {
     String upgradeTarget();
 
     int upgradeConsume();
-
-    /** RP-09 stats readout: the optional pity (保底) policy — every platform
-     *  {@code BoxDefinition} record component {@code pity} satisfies this
-     *  accessor directly, no implementation code. */
-    Optional<PityPolicy> pity();
 }

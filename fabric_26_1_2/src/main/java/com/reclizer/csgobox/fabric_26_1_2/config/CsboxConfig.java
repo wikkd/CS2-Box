@@ -59,7 +59,6 @@ public class CsboxConfig implements CsboxConfigAccess {
     private volatile ErrorChatAudience jsonErrorAudience =
             ErrorChatAudience.valueOf(CsboxConfigDefaults.JSON_ERROR_AUDIENCE);
     private volatile boolean damageItemByWear = CsboxConfigDefaults.DAMAGE_ITEM_BY_WEAR;
-    private volatile boolean enableTopBoard = CsboxConfigDefaults.ENABLE_TOP_BOARD;
     private volatile boolean loaded;
 
     /** Loads (or re-loads) {@code config/csgobox.json}; missing file = defaults. */
@@ -101,9 +100,6 @@ public class CsboxConfig implements CsboxConfigAccess {
                 if (root.has("damageItemByWear")) {
                     this.damageItemByWear = root.get("damageItemByWear").getAsBoolean();
                 }
-                if (root.has("enableTopBoard")) {
-                    this.enableTopBoard = root.get("enableTopBoard").getAsBoolean();
-                }
             }
         } catch (Exception e) {
             LOGGER.error("Failed to read csgobox.json — keeping in-memory defaults", e);
@@ -127,7 +123,6 @@ public class CsboxConfig implements CsboxConfigAccess {
             root.addProperty("bulkOpenCount", bulkOpenCount);
             root.addProperty("jsonErrorAudience", jsonErrorAudience.name());
             root.addProperty("damageItemByWear", damageItemByWear);
-            root.addProperty("enableTopBoard", enableTopBoard);
             Path parent = file.getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
@@ -182,11 +177,6 @@ public class CsboxConfig implements CsboxConfigAccess {
         return damageItemByWear;
     }
 
-    public boolean enableTopBoard() {
-        ensureLoaded();
-        return enableTopBoard;
-    }
-
     // --- writable bindings (Cloth Config GUI) ---
     // Writes clamp to the shared ranges; call CsgoBox.saveConfig() to persist
     // (the Cloth screen's saving runnable does exactly that).
@@ -217,9 +207,5 @@ public class CsboxConfig implements CsboxConfigAccess {
 
     public void setDamageItemByWear(boolean value) {
         this.damageItemByWear = value;
-    }
-
-    public void setEnableTopBoard(boolean value) {
-        this.enableTopBoard = value;
     }
 }

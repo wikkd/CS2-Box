@@ -51,6 +51,7 @@ For installation details and per-platform requirements, see [Installation](#inst
 - **Bulk opening**: Shift+right-click opens the bulk overview screen; open a whole stack at once and scroll through the results feed
 - **Checkable odds**: crate tooltips show all 5 tier probabilities (since v2.0.1, per-item odds when in-tier weights are used; enable vanilla advanced tooltips with <kbd>F3</kbd>+<kbd>H</kbd> to see probability lines), plus JEI / REI / EMI categories and Jade / WTHIT / The One Probe crosshair info
 - **Achievements**: "A Brand New Start" (first active open) + hidden purple challenge "Salesperson" (200 active opens)
+- **Stats live on the vanilla page**: open count and terminal purchases accumulate through vanilla custom stats, visible under "Custom" on the Minecraft statistics screen ("CS Boxes Opened" / "Terminal Purchases") and persisted with vanilla player data; the mod ships no separate stats or leaderboard command
 - **5 keys**: copper / iron / gold / diamond / netherite (copper key = 3 copper ingots; netherite **only** via smithing-table upgrade of `csgo_key2`)
 
 ### Configuration Power (v2.0.1)
@@ -236,8 +237,6 @@ Key ladder: iron (key0) → gold (key1) → diamond (key2) → netherite (key3, 
 | `/csbox nbt hand` | any player | Print the held item as serialized JSON (paste-ready for crate `items`) |
 | `/csbox nbt look` | any player | v2.1.0 export the crosshair target (entity / block entity / block) as a crate `items` entry JSON |
 | `/csbox upgrade` | any player | v2.0.4 upgrade the held crate (consume N same-crate copies for the upgraded target; a 3x3 crafting form exists since v2.1.1) |
-| `/csbox stats [player]` | everyone (others: OP) | v2.1.1 open statistics: total opens / per-tier counts / pity progress / accumulated wear |
-| `/csbox top [days]` | OP | v2.1.1 top-10 open leaderboard for the last N days (default 7, capped at 90; `enableTopBoard` switch) |
 | `/csbox scope` | OP | v2.1.1 print the current save/server identity keys (paste-ready for a crate's `scope` allow/deny list) |
 | `/csbox editor` | any player | Print a clickable link to the web box editor |
 

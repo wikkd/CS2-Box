@@ -12,12 +12,8 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 
-import com.reclizer.csgobox.box.BoxGrades;
 import com.reclizer.csgobox.box.PriceTable;
 import com.reclizer.csgobox.box.ServerIdentity;
-import com.reclizer.csgobox.logic.BoxStatsTracker;
-import com.reclizer.csgobox.logic.PityPolicy;
-import com.reclizer.csgobox.logic.PityTracker;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -29,18 +25,16 @@ import net.minecraft.world.item.ItemStack;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
 /**
  * The shared {@code /csbox} command tree (2026-11-29 command-tree sink):
  * moved from the eight platform {@code CsboxCommand} copies. Tree shape,
- * help/info/reload/validate/scope/give/upgrade/stats/top and {@code nbt hand} live here
+ * help/info/reload/validate/scope/give/upgrade and {@code nbt hand} live here
  * byte-identical across all eight platforms; the era-sensitive touchpoints
  * are injected once via {@link Hooks} — the text factory (1.18.2 keeps
  * {@code new TranslatableComponent}), the {@code sendSuccess} form (supplier
@@ -96,11 +90,6 @@ public final class CsboxCommandCore {
 
         /** 26.x permissions API vs {@code hasPermission(2)}. */
         boolean isGameMaster(CommandSourceStack source);
-
-        /** RP-09 player display name (era: {@code getPlainTextName} vs
-         *  {@code getName().getString()} — the same adapter the terminal
-         *  session facade already carries per platform). */
-        String playerName(ServerPlayer player);
 
         // --- box registry & ids ---
 
@@ -168,10 +157,6 @@ public final class CsboxCommandCore {
         /** Last load errors, already rendered to chat components. */
         List<Component> loadErrors();
 
-        /** RP-09: whether {@code /csbox top} is enabled in the server config
-         *  (stat collection keeps running either way). */
-        boolean topBoardEnabled();
-
         // --- platform-owned executors ---
 
         /** The {@code /csbox nbt look} body — its entity/block
@@ -202,9 +187,6 @@ public final class CsboxCommandCore {
     }
 
     private static final int MAX_NBT_CHARS = 20000;
-
-    /** Leaderboard rows rendered by {@code /csbox top}. */
-    private static final int TOP_LIMIT = 10;
 
     /** Online tutorial mirror, kept in sync with docs/tutorials/ in the repo. */
     private static final String TUTORIAL_URL = "https://gitee.com/hou-xiangling/CS2-Box/tree/main/docs/tutorials";
@@ -265,17 +247,6 @@ public final class CsboxCommandCore {
                                                 .executes(ctx -> giveBox(ctx, IntegerArgumentType.getInteger(ctx, "count")))))))
                 .then(Commands.literal("upgrade")
                         .executes(CsboxCommandCore::upgradeBox))
-                .then(Commands.literal("stats")
-                        .executes(CsboxCommandCore::showOwnStats)
-                        .then(Commands.argument("targets", EntityArgument.players())
-                                .requires(CsboxCommandCore::isGameMaster)
-                                .executes(CsboxCommandCore::showPlayerStats)))
-                .then(Commands.literal("top")
-                        .requires(CsboxCommandCore::isGameMaster)
-                        .executes(ctx -> showTop(ctx, 7))
-                        .then(Commands.argument("days",
-                                IntegerArgumentType.integer(1, BoxStatsTracker.RETENTION_DAYS))
-                                .executes(ctx -> showTop(ctx, IntegerArgumentType.getInteger(ctx, "days")))))
                 .then(Commands.literal("nbt")
                         .then(Commands.literal("hand")
                                 .executes(CsboxCommandCore::showHandNbt))
@@ -351,104 +322,6 @@ public final class CsboxCommandCore {
         return 1;
     }
 
-    // --- RP-09 stats & leaderboard ---
-
-    /** {@code /csbox stats} — own stats; every player, no OP. */
-    private static int showOwnStats(CommandContext<CommandSourceStack> ctx)
-            throws CommandSyntaxException {
-        Hooks h = hooks();
-        ServerPlayer player = ctx.getSource().getPlayerOrException();
-        return showStatsFor(h, ctx.getSource(), player, h.playerName(player));
-    }
-
-    /** {@code /csbox stats <players>} — permission level 2; one block per target. */
-    private static int showPlayerStats(CommandContext<CommandSourceStack> ctx)
-            throws CommandSyntaxException {
-        Hooks h = hooks();
-        CommandSourceStack source = ctx.getSource();
-        for (ServerPlayer target : EntityArgument.getPlayers(ctx, "targets")) {
-            showStatsFor(h, source, target, h.playerName(target));
-        }
-        return Command.SINGLE_SUCCESS;
-    }
-
-    /** One player's stats block: lifetime opens, per-grade counts, wear
-     *  accumulation and the per-box pity progress — a read-only passthrough
-     *  of {@link PityTracker} (nothing here ever mutates tracker state). */
-    private static int showStatsFor(Hooks h, CommandSourceStack source, ServerPlayer player, String name) {
-        String key = player.getStringUUID();
-        BoxStatsTracker.PlayerSnapshot s = BoxStatsTracker.snapshot(key);
-        if (s == null) {
-            h.success(source, h.text("commands.csgobox.stats.none", name), false);
-            return 0;
-        }
-        h.success(source, h.text("commands.csgobox.stats.header", name), false);
-        h.success(source, h.text("commands.csgobox.stats.total",
-                String.valueOf(s.totalOpens())), false);
-        List<String> grades = new ArrayList<>();
-        for (int level = 1; level <= BoxGrades.MAX_GRADES; level++) {
-            int count = s.gradeCounts()[level];
-            if (count > 0) {
-                grades.add(h.text("gui.csgobox.csgo_box.grade_n", level).getString()
-                        + " × " + count);
-            }
-        }
-        if (!grades.isEmpty()) {
-            h.success(source, h.text("commands.csgobox.stats.grades", String.join(", ", grades)), false);
-        }
-        if (s.wearTotal() > 0) {
-            h.success(source, h.text("commands.csgobox.stats.wear",
-                    String.format("%.2f", s.wearTotal())), false);
-        }
-        List<Component> pityLines = new ArrayList<>();
-        for (String boxId : h.boxIds()) {
-            CommandBoxView def = h.boxView(boxId);
-            if (def == null) {
-                continue;
-            }
-            Optional<PityPolicy> pity = def.pity();
-            if (pity.isEmpty()) {
-                continue;
-            }
-            int streak = PityTracker.missStreak(key, boxId);
-            pityLines.add(h.text("commands.csgobox.stats.pity_entry", boxId,
-                    String.valueOf(streak), String.valueOf(pity.get().every()),
-                    String.valueOf(pity.get().targetLevel())));
-        }
-        if (!pityLines.isEmpty()) {
-            h.success(source, h.text("commands.csgobox.stats.pity_header"), false);
-            for (Component line : pityLines) {
-                h.success(source, line, false);
-            }
-        }
-        return Command.SINGLE_SUCCESS;
-    }
-
-    /** {@code /csbox top [days]} — permission level 2 plus the server config
-     *  switch; {@code days} defaults to 7 and is capped at the tracker
-     *  retention window. */
-    private static int showTop(CommandContext<CommandSourceStack> ctx, int days) {
-        Hooks h = hooks();
-        CommandSourceStack source = ctx.getSource();
-        if (!h.topBoardEnabled()) {
-            h.success(source, h.text("commands.csgobox.top.disabled"), false);
-            return 0;
-        }
-        List<BoxStatsTracker.TopEntry> rows = BoxStatsTracker.top(days, TOP_LIMIT);
-        if (rows.isEmpty()) {
-            h.success(source, h.text("commands.csgobox.top.empty", String.valueOf(days)), false);
-            return 0;
-        }
-        h.success(source, h.text("commands.csgobox.top.header", String.valueOf(days)), false);
-        int rank = 1;
-        for (BoxStatsTracker.TopEntry row : rows) {
-            h.success(source, h.text("commands.csgobox.top.entry", String.valueOf(rank),
-                    row.playerName(), String.valueOf(row.openCount())), false);
-            rank++;
-        }
-        return rows.size();
-    }
-
     // --- Query handlers ---
 
     /** Help is visible to everyone; carries clickable links to the web editor and the online tutorial mirror. */
@@ -463,8 +336,6 @@ public final class CsboxCommandCore {
         h.success(source, h.text("commands.csgobox.help.line.give_vanilla"), false);
         h.success(source, h.text("commands.csgobox.help.line.give"), false);
         h.success(source, h.text("commands.csgobox.help.line.upgrade"), false);
-        h.success(source, h.text("commands.csgobox.help.line.stats"), false);
-        h.success(source, h.text("commands.csgobox.help.line.top"), false);
         h.success(source, h.text("commands.csgobox.help.line.nbt"), false);
         h.success(source, h.textAppended("commands.csgobox.help.line.editor",
                 editorLink(h)), false);

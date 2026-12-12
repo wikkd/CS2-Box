@@ -3,7 +3,6 @@ package com.reclizer.csgobox.forge_1_20_1.packet;
 import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.box.BoxStripGenerator;
 import com.reclizer.csgobox.logic.BoxConstraintTracker;
-import com.reclizer.csgobox.logic.BoxStatsTracker;
 import com.reclizer.csgobox.logic.GradeMapCache;
 import com.reclizer.csgobox.logic.OddsCalculator;
 import com.reclizer.csgobox.logic.OpenBlockGuard;
@@ -359,14 +358,6 @@ public final class BoxOpenExecutor {
                     pityRollGrade, pity.targetLevel());
         }
 
-        // RP-09 stats: lifetime opens / per-grade counts / wear — recorded
-        // post-grant next to the award; `wear` above is 0 unless
-        // damage-by-wear actually applied. Fake deployers (Create-style
-        // trackerKeyOverride) never pollute the leaderboard.
-        if (trackerKeyOverride == null) {
-            BoxStatsTracker.recordOpen(player.getStringUUID(), player.getName().getString(),
-                    finalGrade, wear);
-        }
         player.awardStat(CsgoBox.OPENED_BOXES_STAT, 1);
         if (CsgoBox.CONFIG.enableAchievements() && player instanceof ServerPlayer sp) {
             OpenedBoxTrigger.INSTANCE.trigger(sp, finalGrade);
@@ -706,20 +697,13 @@ public final class BoxOpenExecutor {
         }
 
         // v2.0.1: record successful opens for max_per_player / cooldown
-        // (one entry per granted item). RP-09 stats share the loop — one
-        // record per granted item; `r.wear()` is sampled regardless of the
-        // config, so count it only when damage-by-wear actually applied
-        // (mirrors the single-open line, where `wear` stays 0 when off).
+        // (one entry per granted item).
         long now = sp.level().getGameTime();
-        boolean wearCounted = CsgoBox.CONFIG.damageItemByWear();
-        String statsName = sp.getName().getString();
         for (BulkOpenResult r : truncated) {
             if (r.resultItem().isEmpty()) {
                 continue;
             }
             BoxConstraintTracker.recordOpen(sp.getStringUUID(), snapshot.boxId().toString(), now);
-            BoxStatsTracker.recordOpen(sp.getStringUUID(), statsName, r.resultGrade(),
-                    wearCounted ? r.wear() : 0F);
         }
 
         // v2.0.1 pity: write the final streak back only after the grant

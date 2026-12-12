@@ -144,11 +144,6 @@ public final class CsboxCommand {
         }
 
         @Override
-        public String playerName(ServerPlayer player) {
-            return player.getName().getString();
-        }
-
-        @Override
         public List<String> boxIds() {
             List<String> ids = new ArrayList<>();
             for (ResourceLocation id : BoxRegistry.getIds()) {
@@ -251,11 +246,6 @@ public final class CsboxCommand {
         @Override
         public List<Component> loadErrors() {
             return BoxJsonLoader.getLastLoadErrors().stream().map(LoadError::toChatMessage).toList();
-        }
-
-        @Override
-        public boolean topBoardEnabled() {
-            return CsgoBox.CONFIG.enableTopBoard();
         }
 
         @Override

@@ -36,9 +36,6 @@ public final class CsboxConfigDefaults {
     public static final String JSON_ERROR_AUDIENCE = "OP_ONLY";
     /** Drawn durable items lose durability proportional to their wear value. */
     public static final boolean DAMAGE_ITEM_BY_WEAR = true;
-    /** RP-09: {@code /csbox top} leaderboard availability; stats collection
-     *  ({@code /csbox stats}) is unaffected. */
-    public static final boolean ENABLE_TOP_BOARD = true;
 
     private CsboxConfigDefaults() {
     }

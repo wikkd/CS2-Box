@@ -17,7 +17,6 @@ public class CsboxConfig implements CsboxConfigAccess {
     private final ModConfigSpec.IntValue globalDropRatePercentValue;
     private final ModConfigSpec.EnumValue<ErrorChatAudience> jsonErrorAudienceValue;
     private final ModConfigSpec.BooleanValue damageItemByWearValue;
-    private final ModConfigSpec.BooleanValue enableTopBoardValue;
 
     public CsboxConfig(ModConfigSpec.Builder builder) {
         builder.comment("General settings").push("general");
@@ -47,9 +46,6 @@ public class CsboxConfig implements CsboxConfigAccess {
         this.damageItemByWearValue = builder
                 .comment("Drawn items with durability lose durability by their wear value percentage (default on)")
                 .define("damageItemByWear", CsboxConfigDefaults.DAMAGE_ITEM_BY_WEAR);
-        this.enableTopBoardValue = builder
-                .comment("Enable the /csbox top leaderboard (stats collection is unaffected when off)")
-                .define("enableTopBoard", CsboxConfigDefaults.ENABLE_TOP_BOARD);
         builder.pop();
     }
 
@@ -79,10 +75,6 @@ public class CsboxConfig implements CsboxConfigAccess {
 
     public boolean damageItemByWear() {
         return damageItemByWearValue.get();
-    }
-
-    public boolean enableTopBoard() {
-        return enableTopBoardValue.get();
     }
 
     // --- writable bindings (Cloth Config GUI) ---
@@ -115,9 +107,5 @@ public class CsboxConfig implements CsboxConfigAccess {
 
     public void setDamageItemByWear(boolean value) {
         damageItemByWearValue.set(value);
-    }
-
-    public void setEnableTopBoard(boolean value) {
-        enableTopBoardValue.set(value);
     }
 }

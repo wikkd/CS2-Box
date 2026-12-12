@@ -45,10 +45,4 @@ public interface CsboxConfigAccess {
     boolean damageItemByWear();
 
     void setDamageItemByWear(boolean value);
-
-    /** RP-09: whether {@code /csbox top} is available. Data collection keeps
-     *  running when disabled; only the leaderboard command reports closed. */
-    boolean enableTopBoard();
-
-    void setEnableTopBoard(boolean value);
 }
