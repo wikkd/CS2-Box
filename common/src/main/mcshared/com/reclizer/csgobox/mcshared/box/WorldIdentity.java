@@ -1,4 +1,4 @@
-package com.reclizer.csgobox.fabric_1_21_1.box;
+package com.reclizer.csgobox.mcshared.box;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
@@ -18,6 +18,11 @@ import java.util.List;
  * </ol>
  * Nothing here may keep a server from starting: a key that cannot be derived
  * is simply missing.
+ *
+ * <p>Lives in mcshared (2026-12-13 sink): byte-identical copies existed in all
+ * nine platforms and the API surface used here ({@code getWorldPath},
+ * {@code LevelResource.ROOT}, {@code isSingleplayer}, {@code getWorldData})
+ * is stable from 1.18.2 through 26.2.</p>
  */
 public final class WorldIdentity {
 

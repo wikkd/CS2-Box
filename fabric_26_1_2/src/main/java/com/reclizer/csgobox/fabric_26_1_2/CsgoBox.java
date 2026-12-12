@@ -11,7 +11,7 @@ import com.reclizer.csgobox.fabric_26_1_2.advancement.TerminalDealTrigger;
 import com.reclizer.csgobox.fabric_26_1_2.block.ModBlocks;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxRegistry;
-import com.reclizer.csgobox.fabric_26_1_2.box.WorldIdentity;
+import com.reclizer.csgobox.mcshared.box.WorldIdentity;
 import com.reclizer.csgobox.fabric_26_1_2.command.CsboxCommand;
 import com.reclizer.csgobox.fabric_26_1_2.command.EditorCommand;
 import com.reclizer.csgobox.fabric_26_1_2.config.CsboxConfig;

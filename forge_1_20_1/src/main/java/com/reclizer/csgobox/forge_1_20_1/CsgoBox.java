@@ -10,7 +10,7 @@ import com.reclizer.csgobox.forge_1_20_1.advancement.TerminalBrokeTrigger;
 import com.reclizer.csgobox.forge_1_20_1.advancement.TerminalDealTrigger;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxJsonLoader;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxRegistry;
-import com.reclizer.csgobox.forge_1_20_1.box.WorldIdentity;
+import com.reclizer.csgobox.mcshared.box.WorldIdentity;
 import com.reclizer.csgobox.forge_1_20_1.config.ClothConfigHook;
 import com.reclizer.csgobox.forge_1_20_1.config.CsboxConfig;
 import com.reclizer.csgobox.forge_1_20_1.item.ItemCsgoBox;

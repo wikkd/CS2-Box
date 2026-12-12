@@ -5,7 +5,7 @@ import com.reclizer.csgobox.box.BoxFileWatcher;
 import com.reclizer.csgobox.box.ServerIdentity;
 import com.reclizer.csgobox.v1_21_1.box.BoxJsonLoader;
 import com.reclizer.csgobox.v1_21_1.box.BoxRegistry;
-import com.reclizer.csgobox.v1_21_1.box.WorldIdentity;
+import com.reclizer.csgobox.mcshared.box.WorldIdentity;
 import com.reclizer.csgobox.v1_21_1.config.ClothConfigHook;
 import com.reclizer.csgobox.v1_21_1.config.CsboxConfig;
 import com.reclizer.csgobox.v1_21_1.item.ItemCsgoBox;
