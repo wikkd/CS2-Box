@@ -12,7 +12,7 @@ import com.reclizer.csgobox.forge_26_2.utils.AnimRenderOps;
 import com.reclizer.csgobox.forge_26_2.utils.InspectAudio;
 import com.reclizer.csgobox.forge_26_2.utils.GuiItemMove;
 import com.reclizer.csgobox.forge_26_2.utils.HudVisibility;
-import com.reclizer.csgobox.forge_26_2.utils.RenderFontTool;
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -38,7 +38,7 @@ import com.reclizer.csgobox.box.BoxGrades;
 import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.forge_26_2.box.BoxDefinition;
 import com.reclizer.csgobox.forge_26_2.box.BoxRegistry;
-import com.reclizer.csgobox.forge_26_2.box.GradeGroup;
+import com.reclizer.csgobox.mcshared26.box.GradeGroup;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -51,6 +51,7 @@ import java.util.Comparator;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import com.reclizer.csgobox.mcshared26.gui.UiBackdrop;
 
 public class CsLookItemScreen extends Screen {
     private final Player player;
