@@ -53,11 +53,11 @@
 |---|---|---|---|---|---|
 | RP-01 | Trade Up 升级合成 | 玩法 | S–M | 无（复用 grade 印记 + 价格表） | 高：垃圾回收第二通道 + 追梦玩法 |
 | RP-03 | 限时活动箱时间窗（**窗口已落地**：2.0.4 `available_from`/`available_until`；`serverEvents` 全服加成仍开放） | 玩法/运营 | S | 无 | 高：运营抓手 |
-| RP-04 | 掉落源扩展（钓鱼/结构 loot） | 玩法 | S–M | 无（事件监听即可） | 中 |
+| RP-04 | 掉落源扩展（**钓鱼/宝箱 loot 已落地** 2.1.1；结构战利品表字面注入冻结待拍板，形态 C 数据包约定文档见 `docs/STRUCTURE-LOOT.md`） | 玩法 | S–M | 无（事件监听即可） | 中 |
 | RP-05 | KubeJS 事件扩充 | 联动 | S | 无（仿既有事件） | 中高：脚本服主 |
 | RP-06 | Create 26.x 适配 | 联动 | M | **上游 Create 26.x 构建** | 中（平台一致性） |
 | RP-07 | JEI/REI 26.x Forge 补齐 | 联动 | S | **上游 Modrinth 构建** | 中（平台一致性） |
-| RP-09 | 统计与排行榜、稀有掉落广播（**广播已落地**：2.0.4 `announce_above`；统计/排行榜仍开放） | 运营 | M | 无（复用 BoxConstraintTracker / 成就统计） | 中高：服主口碑 |
+| RP-09 | 统计与排行榜、稀有掉落广播（**全部落地**：广播 2.0.4 `announce_above`；统计/排行榜 2.1.1 `/csbox stats` + `/csbox top`） | 运营 | M | 无（新 BoxStatsTracker 持久内核） | 中高：服主口碑 |
 | RP-10 | 发布自动化（九平台 CI 矩阵已就位） | 工程 | S–M | 无（CI 矩阵已覆盖 9 平台） | 高：省人力 |
 
 ---
@@ -89,6 +89,8 @@
 
 **进度（2026-12-01，2.1.1 周期）**：钓鱼源已落地（九平台，2.1.1 交付）——箱子 JSON 新增可选 `fishing_rate`（0 = 不启用，缺省向后兼容）；钩子 = NeoForge/Forge 线的 `ItemFishedEvent`（可改 drops 列表，26.1.2 universal jar 实证存在）+ fabric 的 `FishingHook.getRandomItems` `@WrapOperation` mixin（项目已有 mixin 基建）；掷骰复用实体掉落线的 SecureRandom 静态派生，逐箱 `BoxFishedEvent`（可取消、可调率）在掷骰前触发，全局 `DropRateEvent` 倍率同样适用。**chest / structure loot 已落地（2026-12-08，2.1.1 第二部分，选路线②容器开启授予）**——钩子 = NeoForge/Forge 各线 `PlayerInteractEvent.RightClickBlock` + fabric `UseBlockCallback`（恒 PASS，不改原版行为）；守卫按时代分线：26.x/1.21.1/fabric 走 `RandomizableContainer.getLootTable() != null`（钩在原版懒填充之前，表仍非空即首开），1.18.2/1.20.1 无公开 getter，走 `RandomizableContainerBlockEntity.saveWithoutMetadata().contains("LootTable")`（javap 实证 `saveWithoutMetadata`→`saveAdditional` 虚分派→`trySaveLootTable` 写标记链，箱子/木桶/发射器全覆盖；`getUpdateTag()` 是空 tag 死路）；真开启清空 loot 表即防刷闸，潜行右键跳过；中奖箱子以 `ItemEntity` 落在容器处，逐箱 `BoxChestEvent`（可取消、可调率）。L4 运行时实测待排。
 
+**结构战利品表注入（RP-04 剩余路线，2026-12-09 决议记录）**：路线②「容器首开授予」（`chest_rate`）已随 2.1.1 落地，覆盖「地牢宝箱开出箱」玩法。**形态 B——模组直接向原版结构战利品表注入箱子物品——冻结**，待维护者拍板：注入项将由原版战利品表 RNG（世界种子派生）决定，与「全部随机入口 CSPRNG 种子派生、serverSeed 永不出服」的既有纪律冲突（见 `docs/archive/2026-09-13-随机抽奖算法审查与修复报告.md`）；`BoxLootTableEvent` 事件名预留备未来启用。本周期默认走**形态 C——零代码数据包约定**：服主用自家 loot table / loot modifier 模板把箱子物品注入结构战利品（注入时机与概率由原版 RNG 决定，模组只交付约定文档），见 `docs/STRUCTURE-LOOT.md`。
+
 **目标**：箱子掉落从「实体击杀」扩展到可配置来源：`source: entity | fishing | chest|structure_loot`（钓鱼钓到箱 / 地牢宝箱开出箱 / 结构战利品表注入）。
 
 - **复用点**：`BoxEntityDropEvent` → 新增 `BoxFishedEvent` / `BoxLootTableEvent`（或统一 `BoxDropSourceEvent`），RNG 纪律与现有实体掉落一致（CSPRNG 派生、可取消、可调概率）
@@ -119,7 +121,9 @@
 
 ### RP-09 · 统计与排行榜、稀有掉落广播
 
-**进度（2026-11）**：稀有掉落广播已随 2.0.4 落地（箱子配置 `announce_above`，开出达到指定档位全服播报）；统计命令与排行榜仍开放。
+**进度（2026-11）**：稀有掉落广播已随 2.0.4 落地（箱子配置 `announce_above`，开出达到指定档位全服播报）。
+
+**进度（2026-12-09，2.1.1 周期）**：统计与排行榜已落地（九平台）——`common/logic/BoxStatsTracker`（纯 JDK 聚合内核：按玩家 UUID 聚合、90 天保留窗口日桶、10 万条目硬上限、脏标记版本号；越界档位只计总量不进桶、磨损钳制 ≥0）+ 九平台 `stats/StatsStateStore`（服务器启动 bind / 停止 unbind / 1Hz `saveIfDirty`，`<world>/csgobox/stats.bin` 原子写，magic + 版本头 + 逐条 long）；命令树走 mcshared `CsboxCommandCore` stats/top 分支，平台壳只加两个胶水法（`playerName` / `topBoardEnabled`）：`/csbox stats` 全员查自己、OP 查他人（EntityArgument），`/csbox top [days]` OP + `enableTopBoard` 开关（默认启用），天数默认 7 上限 90、TOP 10。保底进度只读透传 `PityTracker`。L4 运行时实测待排。
 
 **目标**：
 - `/csbox stats [player]`：总开箱、各档位次数、保底进程（只读透传 `PityTracker`）、磨损累计
@@ -145,7 +149,7 @@
 | 里程碑 | 范围 | 理由 |
 |---|---|---|
 | **v2.2（玩法批次）** | RP-01 Trade Up + RP-03 活动时间窗 + RP-05 事件扩充（Pity/Grade/TradeUp） | 均为 S–M 成本、common 为主、无上游卡点；三个方向互相咬合（活动箱 + 升级 + 事件广播） |
-| **v2.3（运营批次）** | RP-09 统计/排行榜（广播已随 2.0.4 落地） | 承接 v2.2 的统计基础；面向服主 |
+| **v2.3（运营批次）** | RP-09 统计/排行榜（**已提前随 2.1.1 落地**：广播 2.0.4 + stats/top 2.1.1）——v2.3 范围待新运营方向立项 | 承接 v2.2 的统计基础；面向服主 |
 | **v2.4（生态批次）** | RP-06 / RP-07（视上游进度）+ RP-04 掉落源 + RP-10 CI 发布 | 平台一致性收尾；上游就绪即插入 |
 
 > 里程碑为建议而非承诺；任何上游发布（Create 26.x / JEI-REI 26.x）可打断插入对应项。

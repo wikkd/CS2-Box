@@ -18,6 +18,7 @@
 | 文档 | 内容 |
 |---|---|
 | [CONFIGURATION.md](CONFIGURATION.md) | TOML / JSON 配置参考（全字段） |
+| [STRUCTURE-LOOT.md](STRUCTURE-LOOT.md) | 结构战利品表注入约定（RP-04 形态 C：数据包覆盖 + 时代矩阵 + 模板） |
 | [box-schema/](box-schema/) | 箱子与价格表 JSON Schema（IDE 补全 + box-editor 内嵌） |
 | [examples/](examples/) | 箱子配置示例 |
 | [tutorials/](tutorials/) | 在线教程（`/csbox help` 可点击链接打开；v2.0.4 起包内不再内置） |

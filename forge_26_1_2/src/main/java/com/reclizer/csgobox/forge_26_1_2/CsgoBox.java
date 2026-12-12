@@ -289,6 +289,9 @@ public class CsgoBox {
             BoxJsonLoader.loadAll();
         }
         com.reclizer.csgobox.forge_26_1_2.terminal.TerminalSessionManager.bindServer(event.getServer());
+        // RP-09: bind the persisted box stats to this world (load; also clears
+        // any previous world's in-memory state — singleplayer re-entry safe).
+        com.reclizer.csgobox.forge_26_1_2.stats.StatsStateStore.bind(event.getServer());
         LOGGER.info("CS2 Box server started with {} box definitions", BoxRegistry.size());
         LOGGER.info("CS2 Box save/server identity keys: {} (configs offered to players are tagged '{}')",
                 ServerIdentity.keys(), ServerIdentity.canonicalKey());
@@ -298,6 +301,8 @@ public class CsgoBox {
     public void onServerStopping(ServerStoppingEvent event) {
         ServerIdentity.unbind();
         com.reclizer.csgobox.forge_26_1_2.terminal.TerminalSessionManager.saveNow();
+        // RP-09: final stats flush + drop the bound world server.
+        com.reclizer.csgobox.forge_26_1_2.stats.StatsStateStore.unbind();
         com.reclizer.csgobox.forge_26_1_2.terminal.TerminalSessionManager.unbindServer();
         BoxJsonLoader.clearCache();
         com.reclizer.csgobox.logic.BoxConstraintTracker.reset();

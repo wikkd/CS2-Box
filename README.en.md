@@ -236,6 +236,8 @@ Key ladder: iron (key0) → gold (key1) → diamond (key2) → netherite (key3, 
 | `/csbox nbt hand` | any player | Print the held item as serialized JSON (paste-ready for crate `items`) |
 | `/csbox nbt look` | any player | v2.1.0 export the crosshair target (entity / block entity / block) as a crate `items` entry JSON |
 | `/csbox upgrade` | any player | v2.0.4 upgrade the held crate (consume N same-crate copies for the upgraded target; a 3x3 crafting form exists since v2.1.1) |
+| `/csbox stats [player]` | everyone (others: OP) | v2.1.1 open statistics: total opens / per-tier counts / pity progress / accumulated wear |
+| `/csbox top [days]` | OP | v2.1.1 top-10 open leaderboard for the last N days (default 7, capped at 90; `enableTopBoard` switch) |
 | `/csbox scope` | OP | v2.1.1 print the current save/server identity keys (paste-ready for a crate's `scope` allow/deny list) |
 | `/csbox editor` | any player | Print a clickable link to the web box editor |
 

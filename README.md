@@ -236,6 +236,8 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 | `/csbox nbt hand` | 任意玩家 | 打印主手物品序列化后的 JSON（可直接粘贴进箱子 `items`） |
 | `/csbox nbt look` | 任意玩家 | v2.1.0 准星指向目标（生物 / 方块实体 / 方块）导出为箱子 `items` 条目 JSON |
 | `/csbox upgrade` | 任意玩家 | v2.0.4 手持箱子升档（消耗 N 件同箱换升档目标；v2.1.1 起另有 3x3 合成配方形态） |
+| `/csbox stats [玩家]` | 全员（查他人需 OP） | v2.1.1 开箱统计：总开箱 / 各档位次数 / 保底进度 / 磨损累计 |
+| `/csbox top [天数]` | OP | v2.1.1 最近 N 天开箱排行榜 TOP 10（天数默认 7、上限 90；`enableTopBoard` 开关） |
 | `/csbox scope` | OP | v2.1.1 打印当前存档 / 服务器的生效范围标识（供箱子 JSON 的 `scope` 白/黑名单照抄） |
 | `/csbox editor` | 任意玩家 | 输出可点击的网页配置工具链接 |
 

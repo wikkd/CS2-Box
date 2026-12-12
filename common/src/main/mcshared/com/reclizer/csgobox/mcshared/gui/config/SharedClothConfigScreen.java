@@ -111,6 +111,14 @@ public final class SharedClothConfigScreen {
                 .setTooltip(text.apply("gui.csgobox.config.option.damageItemByWear.tooltip"))
                 .build());
 
+        advanced.addEntry(entryBuilder.startBooleanToggle(
+                        text.apply("gui.csgobox.config.option.enableTopBoard"),
+                        config.enableTopBoard())
+                .setDefaultValue(CsboxConfigDefaults.ENABLE_TOP_BOARD)
+                .setSaveConsumer(config::setEnableTopBoard)
+                .setTooltip(text.apply("gui.csgobox.config.option.enableTopBoard.tooltip"))
+                .build());
+
         builder.setSavingRunnable(save);
         return builder.build();
     }

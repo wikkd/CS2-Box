@@ -226,6 +226,8 @@ public final class ModEvents {
         if (server.getTickCount() % 20 == 0) {
             com.reclizer.csgobox.fabric_26_1_2.terminal.TerminalSessionManager.tickSessions(
                     server, WorldClock.now(server.overworld()));
+            // RP-09: flush persisted box stats when the tracker moved (1 Hz).
+            com.reclizer.csgobox.fabric_26_1_2.stats.StatsStateStore.saveIfDirty();
         }
     }
 }
