@@ -19,7 +19,7 @@ name: Publish Stores (Modrinth / CurseForge)
 # CURSEFORGE_PROJECT_SLUG are set (slug presence is the step gate);
 # Modrinth-only releases are fine and leave the workflow green.
 #
-# The jar list mirrors docs/RELEASE.md §4 (8 assets; forge 1.18.2 / 1.20.1
+# The jar list mirrors docs/RELEASE.md §4 (9 assets; forge 1.18.2 / 1.20.1
 # ship the SRG-remapped jars). Each jar gets its own mc-publish step so its
 # declared game version is exact — a single shared call would tag the 1.21.1
 # jar with 26.x game versions and vice versa.
@@ -105,24 +105,31 @@ jobs:
 
       # Serial per-platform assembly — one MC version per Gradle call is a
       # repository constraint (NeoGradle userdev; docs/RELEASE.md §2).
+      # -Pslim strips LocalVariableTable at compile time (keeps LineNumberTable
+      # and SourceFile, so crash reports still carry line numbers): ~8% off the
+      # shipped jar on every platform, zero runtime behaviour change. Store
+      # artifacts are shipped slim; local/dev builds without the flag are
+      # untouched.
       - name: Assemble NeoForge 1.21.1
-        run: ./gradlew :v1_21_1:jar -Pactive_versions=1.21.1 --console=plain
+        run: ./gradlew :v1_21_1:jar -Pactive_versions=1.21.1 -Pslim --console=plain
       - name: Assemble NeoForge 26.1.2
-        run: ./gradlew :v26_1_2:jar -Pactive_versions=26.1.2 --console=plain
+        run: ./gradlew :v26_1_2:jar -Pactive_versions=26.1.2 -Pslim --console=plain
       - name: Assemble NeoForge 26.2
-        run: ./gradlew :v26_2:jar -Pactive_versions=26.2 --console=plain
+        run: ./gradlew :v26_2:jar -Pactive_versions=26.2 -Pslim --console=plain
       - name: Assemble Fabric 1.21.1
-        run: ./gradlew :fabric_1_21_1:remapJar -Pactive_versions=fabric-1.21.1 --console=plain
+        run: ./gradlew :fabric_1_21_1:remapJar -Pactive_versions=fabric-1.21.1 -Pslim --console=plain
+      - name: Assemble Fabric 26.1.2
+        run: ./gradlew :fabric_26_1_2:jar -Pactive_versions=fabric-26.1.2 -Pslim --console=plain
       - name: Assemble Forge 1.18.2 (SRG)
-        run: ./gradlew :forge_1_18_2:renameJar -Pactive_versions=forge-1.18.2 --console=plain
+        run: ./gradlew :forge_1_18_2:renameJar -Pactive_versions=forge-1.18.2 -Pslim --console=plain
       - name: Assemble Forge 1.20.1 (SRG)
-        run: ./gradlew :forge_1_20_1:renameJar -Pactive_versions=forge-1.20.1 --console=plain
+        run: ./gradlew :forge_1_20_1:renameJar -Pactive_versions=forge-1.20.1 -Pslim --console=plain
       - name: Assemble Forge 26.1.2
-        run: ./gradlew :forge_26_1_2:jar -Pactive_versions=forge-26.1.2 --console=plain
+        run: ./gradlew :forge_26_1_2:jar -Pactive_versions=forge-26.1.2 -Pslim --console=plain
       - name: Assemble Forge 26.2
-        run: ./gradlew :forge_26_2:jar -Pactive_versions=forge-26.2 --console=plain
+        run: ./gradlew :forge_26_2:jar -Pactive_versions=forge-26.2 -Pslim --console=plain
 
-      - name: Verify all eight artifacts exist
+      - name: Verify all nine artifacts exist
         run: |
           miss=0
           for f in \
@@ -130,6 +137,7 @@ jobs:
             "v26_1_2/build/libs/csgobox-26.1.2-${MOD_VERSION}.jar" \
             "v26_2/build/libs/csgobox-26.2-${MOD_VERSION}.jar" \
             "fabric_1_21_1/build/libs/csgobox-fabric-1.21.1-${MOD_VERSION}.jar" \
+            "fabric_26_1_2/build/libs/csgobox-fabric-26.1.2-${MOD_VERSION}.jar" \
             "forge_1_18_2/build/libs/csgobox-forge-1.18.2-${MOD_VERSION}-srg.jar" \
             "forge_1_20_1/build/libs/csgobox-forge-1.20.1-${MOD_VERSION}-srg.jar" \
             "forge_26_1_2/build/libs/csgobox-forge-26.1.2-${MOD_VERSION}.jar" \

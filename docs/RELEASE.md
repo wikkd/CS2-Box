@@ -76,10 +76,17 @@ done
 
 - CI：`.github/workflows/build.yml` 的 matrix 覆盖全部 9 平台，自动编译 + 冒烟 + 产出 jar（artifacts）
 - 手动：见上文构建矩阵脚本
-- 可选瘦身构建（仅代码层体积；每平台实测总收益 -15.4%~-16.4%，1.0.6 时代全量探索归档于 `docs/archive/SIZE-SLIM.md`）：
-  - `-Pslim` 开关（编译期剥离 LocalVariableTable，-8%，**九平台支持**）：`./gradlew :<module>:jar -Pactive_versions=<v> -Pslim`；保留 LineNumberTable/SourceFile，崩溃堆栈仍带行号
-  - `minifyJar`（ProGuard shrink-only，再省 ~-8%）：仅 v1_21_1 / v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2 五平台；`forge_1_18_2` / `forge_1_20_1` 发布产物走 `renameJar` SRG 重映射、`fabric_1_21_1` 走 Loom intermediary 重映射，ProGuard 与重映射链序未验证，**有意不设** minify 任务；`fabric_26_1_2` 同样不设（新 Loom 无重映射管线，ProGuard 链序未验证）
+- **发布产物默认瘦身（2026-12-13 起）**：`publish-stores.yml` 的全部 assemble 步骤都带 `-Pslim`，并补齐了此前缺失的 `fabric_26_1_2` 构建步与产物校验（该平台有上传步骤却从未被构建，被本批次发现并修复）。本地/CI 的非发布构建不带该开关，行为不变。
+- 瘦身开关（仅代码层体积）：
+  - `-Pslim`（编译期剥离 LocalVariableTable，保留 LineNumberTable / SourceFile，崩溃堆栈仍带行号）：**九平台支持**，实测 −9.7%（v1_21_1 同源码 A/B：1,150,945 → 1,039,404 B）/ −10.2%（fabric_1_21_1：1,083,249 → 972,813 B）。命令 `./gradlew :<module>:jar -Pactive_versions=<v> -Pslim`。**fabric 两线的例外**：Loom 的 TinyRemapper 处理 record 类时会重建类定义并还原 LocalVariableTable（fabric_1_21_1 的 325 类中有 101 个 record 保留 LVT，其余 224 个正常剥离），收益仍然完整，但不会归零。
+  - `minifyJar`（ProGuard shrink-only，再省 ~8%）：仅 v1_21_1 / v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2 五平台；`forge_1_18_2` / `forge_1_20_1` 走 `renameJar` SRG 重映射、`fabric_1_21_1` 走 Loom intermediary 重映射，ProGuard 与重映射链序未验证，**有意不设** minify 任务；`fabric_26_1_2` 同样不设。**默认不启用**——需先重做类清单门禁与 L4 回归。
   - 产物 `build/libs/csgobox-<mc>-<mod_version>-minified.jar`；发布 minified 前必须过类清单硬门禁：`python scripts/slim-audit-classes.py <orig>.jar <min>.jar --allow com/reclizer/csgobox/box/NetworkLimits.class --allow com/reclizer/csgobox/config/CsboxConfigDefaults.class`（非预期删除必须落成新 `-keep` 规则），`proguard-rules.pro` 需与新增反射面同步，并按 §3 质量门对 minified jar 跑 L4 清单
+- 资源层瘦身（已入库，默认构建即生效）：
+  - `scripts/optimize-terminal-model.py` — 终端机物品模型按体素网格消隐合并（1021→863 元素、6126→1696 面、JSON 434KB→165KB），逐面校验无损
+  - `scripts/slim-optimize-png.py` — PNG 无损重编码（Pillow `optimize=True`），当前 9 个文件合计 −11.1 KB
+  - 有损量化脚本 `scripts/slim-lossy.py` 与音效重编码 `scripts/slim-encode-sounds.sh` 仍为可选，未接入默认流程（需逐张目视验收）
+- 代码层死件清理（2026-12-13）：删掉三个零引用孤儿——`forge_1_18_2/emi/BoxEmiReload.java`（1.18.2 无 EMI 构建，`setRefresher` 永不被调用，同步包每次白算一遍注册表 hashCode）、`forge_1_18_2/create/CreatePlatformItems.java` 与 `fabric_1_21_1/create/CreatePlatformItems.java`（两个平台都没有对应 Create 构建，`DeployerBoxOpen` 未移植）。**不包含** `AnimRenderOps` 的生物预览动画内核——那是 2026-12-05 拍板保留的休眠地基（见 KEY-FILES.md），任何清理批次都不得触碰。
+- **已知残留**：`CsgoBoxGameTests` 类随主 jar 发布（每个平台约 −17 KB 的潜在收益），但 `v26_1_2` / `v26_2` 的测试类带 `@EventBusSubscriber(modid = CsgoBox.MODID)`，从 jar 剔除会让 FML 启动期扫描报缺类。要做需先把测试类移出 `main` source set，属独立批次。
 
 ## 5. 发布后收尾
 

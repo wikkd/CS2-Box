@@ -9,7 +9,9 @@
 // Known degradations vs v1_21_1 (documented in docs/PORTING-fabric.md):
 //   * Create deployer auto-open — Create has no Fabric build for 1.21.1.
 //     The recycler stays automatable through vanilla hoppers / Transfer API
-//     (WorldlyContainer is implemented by the block entity itself).
+//     (WorldlyContainer is implemented by the block entity itself). The
+//     unreferenced create/ helper left over from the v1_21_1 port was removed
+//     2026-12-13 (zero call sites).
 //   * The One Probe — no Fabric build; hover info is covered by Jade + WTHIT.
 //   * Config lives in config/csgobox.json (Gson) instead of csgobox.toml:
 //     Fabric has no ModConfigSpec; the Cloth Config screen writes the same

@@ -11,8 +11,10 @@
 // MC 1.18.2 builds — those packages are not ported and the shared-source
 // mcshared/wthit tree is excluded from this module's compile.
 // Create 1.18.2-0.5.1.i exists but the deployer-recipe API shape differs from
-// 6.0.x — the create/ package is not ported in the first pass (the recycler
-// stays automatable through vanilla hoppers via WorldlyContainer).
+// the 6.0.x line forge_1_20_1 targets, so the create/ package is not ported on
+// this platform (the recycler stays automatable through vanilla hoppers via
+// WorldlyContainer). The leftover helper files that survived the original port
+// were removed 2026-12-13: they had zero call sites.
 
 plugins {
     id 'java'

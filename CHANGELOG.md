@@ -65,9 +65,15 @@
 
 ### 工程
 
+- **发布产物默认瘦身 + `fabric_26_1_2` 构建步补齐**：`publish-stores.yml` 的全部 assemble 步骤接上既有的 `-Pslim` 开关（编译期剥离 LocalVariableTable，保留行号与源文件，崩溃堆栈可读性不变），实测同源码 A/B −9.7%~−10.2%/平台；同时修复一个既有缺陷——`fabric_26_1_2` 有两条 Modrinth/CurseForge 上传步骤、也出现在产物清单与计划打印里，但**从未被 assemble 过、也不在产物校验循环内**，发布时会因文件缺失失败，现补上构建步并把校验清单从八个改成九个。另记录 Loom 的一处例外：TinyRemapper 处理 record 类时会重建类定义并还原 LocalVariableTable（fabric_1_21_1 的 101 个 record 保留 LVT），收益仍完整。
+
+- **终端机物品模型消隐合并（九平台，无损）**：`assets/csgobox/models/item/terminal.json` 是 Bedrock 体素几何机械转换的产物——1021 个元素、6126 个面，其中 **3302 个面（54%）被相邻体素完全遮住**，永远不可见。新增 `scripts/optimize-terminal-model.py` 从同一体素网格重建模型：按面邻接做消隐、沿三轴贪心合并同色同暴露状态的相邻长方体，元素 1021→863、面 6126→1696（27%）、JSON 434KB→165KB（jar 内压缩后 18.6KB→10.4KB）；结果 5372 个可见单位面与调色板取样**逐面完全一致**（脚本内置四边形集校验，另配独立实现的交叉验证器与三个负向测试）。调色板贴图无需改动——所有面只采样 30×30 纯色块，拉伸无色差。渲染侧同时减少约 4400 个面的提交量。同批 PNG 无损重编码（`scripts/slim-optimize-png.py`）再省 11.1 KB。
+
 - **`scripts/test-scope-l4.sh` 生效范围 L4 自动化（八→九平台批次收尾）**：此前手搭的运行时验证固化为一条命令——dev 专用服（RCON 断言：标识键、外域箱过滤、零诊断噪音、validate）+ dev 客户端四腿实弹（`--quickPlay` 自动进服：首落盘日志计数与文件内容、重复进服零写入、服务器改配置 + `/csbox reload` 后刷新、单人存档拉取件惰性）；夹具随 `scripts/l4/fixtures/` 入库（含 `_server.json`、限域价格表、客户端预置件），脚本内置 dev 直连偶发握手冻结的重试策略与 trap 保护的现场还原（mods / 配置 / server.properties 暂存-还原）。测试期间抓到并修复 `WorldIdentity` 的 `.` 末段 bug（自动标识键恒失效，九平台同步）。
 
 - **下架不可达检视模式代码（九平台）**：检视钮模式循环入口移除（见上文「检视钮绑死物品 3D 模型」）后的孤儿管线清理——生物大画幅切换字段与工具栏 `specialInspect` 恒假绿边管线（九平台）、拔刀连段检视类与策略分支 / AnimRenderOps 连段预览块（v1_21_1 / forge_1_20_1，架子预览保留）、唱片开关循环（八平台，播放半区转为上文「检视音频自动播放」）；净删约 2000 行。AnimRenderOps 内的生物预览动画驱动内核（约 380 行，自含休眠）暂保留，如需彻底删除另立批次。
+
+- **三个零引用孤儿类删除（2026-12-13）**：`forge_1_18_2/emi/BoxEmiReload`（1.18.2 无 EMI 构建，`BoxEmiPlugin` 不存在故 `setRefresher` 永不被调用，而 `PacketSyncBoxDefinitions` 每个同步包仍会算一次全注册表 hashCode）、`forge_1_18_2/create/CreatePlatformItems`（1.18.2 的 Create 0.5.1 deployer API 与 6.x 不兼容，消费者 `DeployerBoxOpen` 未移植）、`fabric_1_21_1/create/CreatePlatformItems`（Create 无 Fabric 1.21.1 构建）——共 355 行，全仓零调用点，删除不改变任何行为。同批核验并**确认保留**的两处易误判件：`v1_21_1/block/entity/RecyclerAutomation`（`@EventBusSubscriber` 自动注册）、`AnimRenderOps` 生物预览动画内核（2026-12-05 拍板保留的休眠地基，`docs/AGENT-KNOWLEDGE/KEY-FILES.md` 有明文禁令）。
 
 - **`forge_1_20_1` `checkDistSafety` 隐式依赖声明**：`merge-source-sets` 使探针路径与 `processResources` 输出目录重叠，Gradle 9 严格校验下两者同调用即失败——显式 `dependsOn` 后合并调用可用（CI 分步调用不受影响）。
 - **`scripts/test-forge-1201.sh` 门禁脚本**：1.20.1 基线平台的 L0–L3 一键回归（clean 编译 / checkDistSafety / renameJar + SRG 字节码抽查 / 版本四同步 / AnimRenderOps 漂移 / 冒烟），形态对齐 2612/262 门禁脚本。

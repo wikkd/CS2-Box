@@ -3,7 +3,6 @@ package com.reclizer.csgobox.forge_1_18_2.packet;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxRegistry;
 import com.reclizer.csgobox.box.PriceTableRegistry;
-import com.reclizer.csgobox.forge_1_18_2.emi.BoxEmiReload;
 import com.reclizer.csgobox.forge_1_18_2.jei.BoxJeiSync;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
@@ -129,7 +128,6 @@ public class PacketSyncBoxDefinitions {
             }
             PriceTableRegistry.setQuoteCaps(quoteCaps);
             BoxJeiSync.onBoxRegistryChanged();
-            BoxEmiReload.onBoxRegistryChanged();
         });
         ctx.get().setPacketHandled(true);
     }
