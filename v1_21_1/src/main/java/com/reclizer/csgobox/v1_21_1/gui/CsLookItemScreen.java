@@ -239,6 +239,7 @@ public class CsLookItemScreen extends Screen {
      *  drops) walk in place while on; toggled by the inspect toolbar button
      *  (index 0, the single inspect entry), armed only when the current item
      *  renders as a living entity. */
+    private boolean mobAnimMode = false;
 
     /** CS2 agent-style inspect: show the viewer's own character (skin +
      *  worn armor + offhand) holding the inspected item. Armed by the
@@ -602,10 +603,13 @@ public class CsLookItemScreen extends Screen {
                 this.hoveredButton = i;
             }
             // Inspect (index 0) owns the default mode and keeps the white
-            // square unless person mode takes it. The EF battle inspect
-            // moved under the person button: it shares the square handover
-            // with person mode and lights the green edge on that slot.
+            // square unless person mode takes it; its green edge lights while
+            // the creature animation showcase (mobAnimMode) is on. The EF
+            // battle inspect moved under the person button: it shares the
+            // square handover with person mode and lights the green edge on
+            // that slot instead.
             boolean efInspect = EpicFightInspect.isActive();
+            boolean specialInspect = this.mobAnimMode;
             boolean active = (i == 0 && !this.personMode)
                     || (i == personSlot && (this.personMode || efInspect))
                     || (i == infoSlot && this.showInfoPanel)
@@ -616,7 +620,7 @@ public class CsLookItemScreen extends Screen {
             }
             if (active) {
                 AnimRenderOps.fill(guiGraphics, x, by, x + size, by + size, (alpha << 24) | 0xFFFFFF);
-                if (i == personSlot && efInspect) {
+                if (i == 0 && specialInspect || i == personSlot && efInspect) {
                     AnimRenderOps.fill(guiGraphics, x + 2, by + size - 2, x + size - 2, by + size,
                             (alpha << 24) | 0x54FF54);
                 }
@@ -1464,23 +1468,28 @@ public class CsLookItemScreen extends Screen {
         RenderFontTool.drawString(guiGraphics, this.font, text, textX, textY, 0, 0, scale, 0xFFFFFFFF);
     }
 
-    /** Preview frame: big and centred for person mode (CS2 agent-inspect
-     *  style); otherwise the legacy item square. */
+    /** Creature showcase (mobAnimMode): frame the model big and centred,
+     *  CS2 agent-inspect style; person mode frames its own big square;
+     *  otherwise the legacy item square. */
     private int showcaseSquareSize() {
         if (this.personMode) {
             // The entity fit chain adds SBW_FIT_BOOST (1.3): the drawn body
             // lands ~1.07x the square, so a 56%H square means a ~60%H figure.
             return clampTextSquare(Math.min(this.height * 56 / 100, this.width * 40 / 100));
         }
-        return clampTextSquare(this.width * 26 / 100);
+        return this.mobAnimMode
+                ? clampTextSquare(Math.min(this.height * 73 / 100, this.width * 50 / 100))
+                : clampTextSquare(this.width * 26 / 100);
     }
 
     private int showcasePixelX() {
-        return this.width * 37 / 100;
+        return this.mobAnimMode
+                ? (this.width - showcaseSquareSize()) / 2
+                : this.width * 37 / 100;
     }
 
     private int showcasePixelY() {
-        return this.personMode
+        return this.mobAnimMode || this.personMode
                 ? Math.round(this.height * 52F / 100F) - showcaseSquareSize() / 2
                 : this.height * 30 / 100;
     }
@@ -1606,12 +1615,16 @@ public class CsLookItemScreen extends Screen {
         int inspectX = toolbarButtonX(0);
         int inspectY = toolbarButtonY() + toolbarEnterRise(0);
         if (button == 0 && isInside(mouseX, mouseY, inspectX, inspectY, infoSize, infoSize)) {
-            // Item tab (CS2): the first button is rigidly bound to the plain
-            // item 3D drag preview — it never enters a special mode itself;
-            // clicking it only leaves the other modes.
+            // Item tab (CS2): the first button is the plain item 3D drag
+            // preview. Creature-backed items additionally toggle the
+            // mob-animation showcase (large-format walk/attack idle) here;
+            // every other item just leaves the other modes.
             this.personMode = false;
             this.agentDropdownOpen = false;
             EpicFightInspect.stop(); // EF rides the person button
+            if (AnimRenderOps.hasPreviewMobInstance()) {
+                this.mobAnimMode = !this.mobAnimMode;
+            }
             return true;
         }
         // First-person inspect (gloves slot, permanent): for TACZ weapons
@@ -1988,6 +2001,8 @@ public class CsLookItemScreen extends Screen {
             this.sceneryAnimTick = -1;
             this.sceneryAutoStarted = false;
         }
+        AnimRenderOps.resetPreviewMobAnimation();
+        this.mobAnimMode = false;
         this.personMode = false;
         this.agentDropdownOpen = false;
         EpicFightInspect.clear();
@@ -2005,7 +2020,8 @@ public class CsLookItemScreen extends Screen {
         super.tick();
         // Idle showcase spin: once untouched for a beat, keep the model
         // slowly turning (CS2 examine idle); any drag hands control back.
-        if (!this.itemDrag.isDragging()) {
+        // Suppressed while the creature animation showcase drives the model.
+        if (!this.itemDrag.isDragging() && !this.mobAnimMode) {
             if (++this.idleSpinTicks >= 50) {
                 this.itemDrag.spinYaw(0.0085F);
             }
@@ -2033,6 +2049,7 @@ public class CsLookItemScreen extends Screen {
         }
         if (this.minecraft == null || this.minecraft.player == null) return;
         this.advanceSceneryGlide();
+        AnimRenderOps.tickPreviewMobAnimations(this.mobAnimMode);
         EpicFightInspect.tick();
         if (!this.minecraft.player.isAlive() || this.minecraft.player.isRemoved()) {
             this.onClose();

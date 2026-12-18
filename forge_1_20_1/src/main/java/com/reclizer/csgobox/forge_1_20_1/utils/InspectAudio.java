@@ -78,4 +78,27 @@ public final class InspectAudio {
         playing = null;
     }
 
+    /** Inspect-button toggle: true = now playing. Stops the current record
+     *  when it is still audible, replays one that already finished on its
+     *  own, and starts the item's audio when nothing is playing. */
+    public static boolean toggle(ItemStack stack) {
+        Minecraft mc = Minecraft.getInstance();
+        if (playing != null) {
+            if (mc.getSoundManager().isActive(playing)) {
+                mc.getSoundManager().stop(playing);
+                playing = null;
+                return false;
+            }
+            playing = null; // finished on its own: fall through and replay.
+        }
+        play(stack);
+        return playing != null;
+    }
+
+    /** Green underline state for the inspect button: lit only while the
+     *  record is actually (or still) playing. */
+    public static boolean isPlaying() {
+        return playing != null && Minecraft.getInstance().getSoundManager().isActive(playing);
+    }
+
 }
