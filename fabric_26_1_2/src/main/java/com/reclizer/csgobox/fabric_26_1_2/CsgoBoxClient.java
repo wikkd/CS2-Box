@@ -4,10 +4,12 @@ import com.reclizer.csgobox.fabric_26_1_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.fabric_26_1_2.event.ClickEvent;
 import com.reclizer.csgobox.fabric_26_1_2.event.ScreenBlurBoost;
 import com.reclizer.csgobox.fabric_26_1_2.gui.ArmoryRecyclerScreen;
+import com.reclizer.csgobox.fabric_26_1_2.gui.WeaponCrateScreen;
 import com.reclizer.csgobox.fabric_26_1_2.menu.ModMenus;
 import com.reclizer.csgobox.fabric_26_1_2.net.FabricPayloadContext;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketBoxBulkResult;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketBoxOpenResult;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketStorageState;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncBoxItems;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncTextBlocks;
@@ -47,6 +49,7 @@ public final class CsgoBoxClient implements ClientModInitializer {
 
         // Map the recycler {@code MenuType} to its screen.
         MenuScreens.register(ModMenus.ARMORY_RECYCLER.get(), ArmoryRecyclerScreen::new);
+        MenuScreens.register(ModMenus.WEAPON_CRATE.get(), WeaponCrateScreen::new);
 
         registerClientReceivers();
         registerClientEvents();
@@ -87,6 +90,8 @@ public final class CsgoBoxClient implements ClientModInitializer {
                 (payload, ctx) -> PacketSyncTextBlocks.handle(payload, new FabricPayloadContext(ctx)));
         ClientPlayNetworking.registerGlobalReceiver(PacketSyncConfigFiles.TYPE,
                 (payload, ctx) -> PacketSyncConfigFiles.handle(payload, new FabricPayloadContext(ctx)));
+        ClientPlayNetworking.registerGlobalReceiver(PacketStorageState.TYPE,
+                (payload, ctx) -> PacketStorageState.handle(payload, new FabricPayloadContext(ctx)));
     }
 
     private static void registerClientEvents() {

@@ -23,6 +23,8 @@ import com.reclizer.csgobox.v1_21_1.packet.PacketBoxOpenResult;
 import com.reclizer.csgobox.v1_21_1.packet.PacketCsgoBulkProgress;
 import com.reclizer.csgobox.v1_21_1.packet.PacketCsgoProgress;
 import com.reclizer.csgobox.v1_21_1.packet.PacketRequestBoxItems;
+import com.reclizer.csgobox.v1_21_1.packet.PacketStorageState;
+import com.reclizer.csgobox.v1_21_1.packet.PacketStorageView;
 import com.reclizer.csgobox.v1_21_1.packet.PacketSyncBoxItems;
 import com.reclizer.csgobox.v1_21_1.packet.PacketTerminalBuy;
 import com.reclizer.csgobox.v1_21_1.packet.PacketTerminalBuyResult;
@@ -202,6 +204,8 @@ public class CsgoBox {
         registrar.playToClient(PacketTerminalState.TYPE, PacketTerminalState.STREAM_CODEC, PacketTerminalState::handle);
         registrar.playToServer(PacketTerminalReject.TYPE, PacketTerminalReject.STREAM_CODEC, PacketTerminalReject::handleServer);
         registrar.playToServer(PacketTerminalClose.TYPE, PacketTerminalClose.STREAM_CODEC, PacketTerminalClose::handleServer);
+        registrar.playToServer(PacketStorageView.TYPE, PacketStorageView.STREAM_CODEC, PacketStorageView::handleServer);
+        registrar.playToClient(PacketStorageState.TYPE, PacketStorageState.STREAM_CODEC, PacketStorageState::handle);
         registrar.playToClient(PacketSyncBoxDefinitions.TYPE, PacketSyncBoxDefinitions.STREAM_CODEC, PacketSyncBoxDefinitions::handle);
         registrar.playToClient(PacketSyncTextBlocks.TYPE, PacketSyncTextBlocks.STREAM_CODEC, PacketSyncTextBlocks::handle);
         registrar.playToClient(PacketSyncConfigFiles.TYPE, PacketSyncConfigFiles.STREAM_CODEC, PacketSyncConfigFiles::handle);
@@ -449,6 +453,8 @@ public class CsgoBox {
         public static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
             event.register(com.reclizer.csgobox.v1_21_1.menu.ModMenus.ARMORY_RECYCLER.get(),
                     com.reclizer.csgobox.v1_21_1.gui.ArmoryRecyclerScreen::new);
+            event.register(com.reclizer.csgobox.v1_21_1.menu.ModMenus.WEAPON_CRATE.get(),
+                    com.reclizer.csgobox.v1_21_1.gui.WeaponCrateScreen::new);
         }
     }
 }

@@ -2,6 +2,7 @@ package com.reclizer.csgobox.v1_21_1.block;
 
 import com.reclizer.csgobox.v1_21_1.CsgoBox;
 import com.reclizer.csgobox.v1_21_1.block.entity.ArmoryRecyclerBlockEntity;
+import com.reclizer.csgobox.v1_21_1.block.entity.WeaponCrateBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -37,6 +38,21 @@ public final class ModBlocks {
     public static final Supplier<BlockEntityType<ArmoryRecyclerBlockEntity>> ARMORY_RECYCLER_BE =
             BLOCK_ENTITY_TYPES.register("armory_recycler",
                     () -> BlockEntityType.Builder.of(ArmoryRecyclerBlockEntity::new, ARMORY_RECYCLER.get())
+                            .build(null));
+
+    /**
+     * The inventory storage component: stores boxes and terminals only, 1000
+     * pieces in total, unlimited per same-kind cell.
+     */
+    public static final Supplier<WeaponCrateBlock> WEAPON_CRATE = BLOCKS.register("weapon_crate",
+            WeaponCrateBlock::new);
+
+    public static final Supplier<Item> WEAPON_CRATE_ITEM = BLOCK_ITEMS.register("weapon_crate",
+            () -> new BlockItem(WEAPON_CRATE.get(), new Item.Properties()));
+
+    public static final Supplier<BlockEntityType<WeaponCrateBlockEntity>> WEAPON_CRATE_BE =
+            BLOCK_ENTITY_TYPES.register("weapon_crate",
+                    () -> BlockEntityType.Builder.of(WeaponCrateBlockEntity::new, WEAPON_CRATE.get())
                             .build(null));
 
     public static void register(IEventBus eventBus) {

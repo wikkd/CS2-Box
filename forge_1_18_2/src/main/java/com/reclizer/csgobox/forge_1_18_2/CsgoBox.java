@@ -314,6 +314,9 @@ public class CsgoBox {
                 net.minecraft.client.gui.screens.MenuScreens.register(
                         ModMenus.ARMORY_RECYCLER.get(),
                         com.reclizer.csgobox.forge_1_18_2.gui.ArmoryRecyclerScreen::new);
+                net.minecraft.client.gui.screens.MenuScreens.register(
+                        ModMenus.WEAPON_CRATE.get(),
+                        com.reclizer.csgobox.forge_1_18_2.gui.WeaponCrateScreen::new);
             });
         }
 

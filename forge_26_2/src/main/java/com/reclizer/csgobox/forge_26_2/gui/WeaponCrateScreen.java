@@ -1,0 +1,267 @@
+package com.reclizer.csgobox.forge_26_2.gui;
+
+import com.reclizer.csgobox.mcshared26.utils.RenderFontTool;
+import com.reclizer.csgobox.storage.StorageCountFormat;
+import com.reclizer.csgobox.storage.StorageRules;
+import com.reclizer.csgobox.forge_26_2.menu.WeaponCrateMenu;
+import com.reclizer.csgobox.forge_26_2.packet.PacketStorageState;
+import com.reclizer.csgobox.forge_26_2.packet.PacketStorageView;
+import com.reclizer.csgobox.forge_26_2.packet.Networking;
+import com.reclizer.csgobox.forge_26_2.utils.AnimRenderOps;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Large-chest style page for the inventory storage component: 6x9 grid,
+ * search box, page arrows and wheel paging, abbreviated counts with
+ * auto-shrink. 26.x screen: textures draw in {@link #extractBackground},
+ * labels in {@link #extractLabels}, overlays in {@link #extractContents};
+ * input arrives as {@link MouseButtonEvent}/{@link KeyEvent} records.
+ */
+public class WeaponCrateScreen extends AbstractContainerScreen<WeaponCrateMenu> {
+
+    private static final Identifier CONTAINER_BACKGROUND =
+            Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
+    private static final int TEXTURE_WIDTH = 256;
+    private static final int TEXTURE_HEIGHT = 256;
+    private static final int LABEL_COLOR = 0xFF404040;
+
+    private static final int TITLE_MAX_W = 54;
+    private static final int SEARCH_X = 66;
+    private static final int SEARCH_Y = 2;
+    private static final int SEARCH_W = 106;
+    private static final int SEARCH_H = 13;
+
+    private static final int BAND_Y = 128;
+    private static final int PREV_X = 84;
+    private static final int NEXT_X = 114;
+    private static final int PAGE_BTN_W = 12;
+    private static final int PAGE_BTN_H = 12;
+    private static final int PAGE_TEXT_CX = 105;
+    private static final int CAP_RIGHT = 168;
+
+    private EditBox searchBox;
+    private String query = "";
+    private int page = 0;
+    private boolean suppressResponder;
+
+    public WeaponCrateScreen(WeaponCrateMenu menu, Inventory inventory, Component title) {
+        super(menu, inventory, title, 176, 222);
+        this.inventoryLabelY = this.imageHeight - 94;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        searchBox = new EditBox(this.font, leftPos + SEARCH_X, topPos + SEARCH_Y, SEARCH_W, SEARCH_H,
+                Component.translatable("gui.csgobox.weapon_crate.search"));
+        searchBox.setMaxLength(64);
+        searchBox.setBordered(true);
+        searchBox.setTextColor(LABEL_COLOR);
+        searchBox.setHint(Component.translatable("gui.csgobox.weapon_crate.search"));
+        suppressResponder = true;
+        searchBox.setValue(query);
+        suppressResponder = false;
+        searchBox.setResponder(text -> {
+            if (suppressResponder || text.equals(query)) {
+                return;
+            }
+            query = text;
+            sendToServer(new PacketStorageView(query, 0));
+        });
+        addRenderableWidget(searchBox);
+    }
+
+    /** Called client-side by {@link PacketStorageState}. */
+    public static void applyState(PacketStorageState packet) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.gui.screen() instanceof WeaponCrateScreen screen
+                && screen.getMenu().containerId == packet.containerId()) {
+            screen.onState(packet);
+        }
+    }
+
+    private void onState(PacketStorageState packet) {
+        menu.applyClientState(packet.query(), packet.page(), packet.pageCount(),
+                packet.totalStored(), packet.stacks(), packet.counts());
+        query = packet.query();
+        page = packet.page();
+        if (searchBox != null && !query.equals(searchBox.getValue())) {
+            suppressResponder = true;
+            searchBox.setValue(query);
+            suppressResponder = false;
+        }
+    }
+
+    private static void sendToServer(PacketStorageView packet) {
+        Networking.sendToServer(packet);
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(gg, mouseX, mouseY, partialTicks);
+        AnimRenderOps.blitTextured(gg, CONTAINER_BACKGROUND, leftPos, topPos,
+                imageWidth, 125, 0, 0, 176, 125, TEXTURE_WIDTH, TEXTURE_HEIGHT, 0xFFFFFFFF);
+        AnimRenderOps.blitTextured(gg, CONTAINER_BACKGROUND, leftPos, topPos + 125,
+                imageWidth, 96, 0, 126, 176, 96, TEXTURE_WIDTH, TEXTURE_HEIGHT, 0xFFFFFFFF);
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+        RenderFontTool.drawStringClamped(gg, font, title.getString(), 8, 6, 0, 0, 1.0F, TITLE_MAX_W, LABEL_COLOR);
+        RenderFontTool.drawString(gg, font, fcs(playerInventoryTitle.getString()),
+                8, imageHeight - 94, 0, 0, 1.0F, LABEL_COLOR);
+    }
+
+    @Override
+    public void extractContents(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTicks) {
+        super.extractContents(gg, mouseX, mouseY, partialTicks);
+        // Overlays sit above the slot items (drawn by super) and below the
+        // carried item / tooltip, which AbstractContainerScreen renders after
+        // extractContents.
+        renderCountOverlay(gg);
+        renderPageRow(gg, mouseX, mouseY);
+    }
+
+    /** Abbreviated stored count on each occupied grid cell. */
+    private void renderCountOverlay(GuiGraphicsExtractor gg) {
+        gg.pose().pushMatrix();
+        gg.pose().translate((float) leftPos, (float) topPos);
+        for (int cell = 0; cell < WeaponCrateMenu.GRID_SIZE; cell++) {
+            int count = menu.storedCount(cell);
+            if (count <= 0) {
+                continue;
+            }
+            String text = StorageCountFormat.format(count);
+            int col = cell % WeaponCrateMenu.GRID_COLS;
+            int row = cell / WeaponCrateMenu.GRID_COLS;
+            int sx = WeaponCrateMenu.GRID_X + col * WeaponCrateMenu.CELL_PITCH;
+            int sy = WeaponCrateMenu.GRID_Y + row * WeaponCrateMenu.CELL_PITCH;
+            int w = font.width(text);
+            float scale = w > 15 ? 15.0F / w : 1.0F;
+            int tx = sx + 17 - Math.round(w * scale);
+            int ty = sy + 9 + Math.round(8.0F * (1.0F - scale));
+            RenderFontTool.drawString(gg, font, fcs(text), tx + 1, ty + 1, 0, 0, scale, 0xFF404040);
+            RenderFontTool.drawString(gg, font, fcs(text), tx, ty, 0, 0, scale, 0xFFFFFFFF);
+        }
+        gg.pose().popMatrix();
+    }
+
+    /** Page arrows, page indicator and total capacity usage. */
+    private void renderPageRow(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+        int bandY = topPos + BAND_Y;
+        int pages = Math.max(1, menu.pageCount());
+        int current = Math.max(0, Math.min(page, pages - 1));
+
+        boolean prevHover = isInside(mouseX, mouseY, leftPos + PREV_X, bandY - 1, PAGE_BTN_W, PAGE_BTN_H);
+        boolean nextHover = isInside(mouseX, mouseY, leftPos + NEXT_X, bandY - 1, PAGE_BTN_W, PAGE_BTN_H);
+        boolean canPrev = current > 0;
+        boolean canNext = current + 1 < pages;
+
+        RenderFontTool.drawString(gg, font, fcs("<"), leftPos + PREV_X + 4, bandY + 1, 0, 0, 1.0F,
+                canPrev ? (prevHover ? 0xFF101010 : LABEL_COLOR) : 0xFF9A9A9A);
+        RenderFontTool.drawString(gg, font, fcs(">"), leftPos + NEXT_X + 4, bandY + 1, 0, 0, 1.0F,
+                canNext ? (nextHover ? 0xFF101010 : LABEL_COLOR) : 0xFF9A9A9A);
+
+        String pageText = (current + 1) + "/" + pages;
+        int pw = font.width(pageText);
+        float ps = Math.min(0.85F, 16.0F / Math.max(1, pw));
+        RenderFontTool.drawString(gg, font, fcs(pageText),
+                leftPos + PAGE_TEXT_CX - Math.round(pw * ps) / 2.0F, bandY + 1, 0, 0, ps, LABEL_COLOR);
+
+        String cap = menu.totalStored() + "/" + StorageRules.MAX_TOTAL;
+        int cw = font.width(cap);
+        float cs = Math.min(0.85F, 36.0F / Math.max(1, cw));
+        RenderFontTool.drawString(gg, font, fcs(cap),
+                leftPos + CAP_RIGHT - Math.round(cw * cs), bandY + 1, 0, 0, cs, LABEL_COLOR);
+    }
+
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
+        if (hoveredSlot != null && WeaponCrateMenu.isGridSlot(hoveredSlot.index)) {
+            int count = menu.storedCount(hoveredSlot.index);
+            if (count > 0) {
+                lines.add(Component.translatable("gui.csgobox.weapon_crate.stored", String.valueOf(count))
+                        .withStyle(ChatFormatting.GRAY));
+            }
+        }
+        return lines;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0) {
+            int bandY = topPos + BAND_Y;
+            if (isInside(event.x(), event.y(), leftPos + PREV_X, bandY - 1, PAGE_BTN_W, PAGE_BTN_H)) {
+                requestPage(page - 1);
+                return true;
+            }
+            if (isInside(event.x(), event.y(), leftPos + NEXT_X, bandY - 1, PAGE_BTN_W, PAGE_BTN_H)) {
+                requestPage(page + 1);
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (isOverGrid(mouseX, mouseY)) {
+            requestPage(page + (scrollY < 0 ? 1 : -1));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (searchBox != null) {
+            if (searchBox.keyPressed(event)) {
+                return true;
+            }
+            if (searchBox.isFocused() && event.key() != 256) {
+                return true;
+            }
+        }
+        return super.keyPressed(event);
+    }
+
+    private void requestPage(int requested) {
+        int pages = Math.max(1, menu.pageCount());
+        int clamped = Math.max(0, Math.min(requested, pages - 1));
+        if (clamped == page) {
+            return;
+        }
+        sendToServer(new PacketStorageView(query, clamped));
+    }
+
+    private boolean isOverGrid(double mouseX, double mouseY) {
+        return mouseX >= leftPos + WeaponCrateMenu.GRID_X
+                && mouseX < leftPos + WeaponCrateMenu.GRID_X + 9 * WeaponCrateMenu.CELL_PITCH
+                && mouseY >= topPos + WeaponCrateMenu.GRID_Y
+                && mouseY < topPos + WeaponCrateMenu.GRID_Y + 6 * WeaponCrateMenu.CELL_PITCH;
+    }
+
+    private static boolean isInside(double mouseX, double mouseY, int x, int y, int w, int h) {
+        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+    }
+
+    private static FormattedCharSequence fcs(String text) {
+        return FormattedCharSequence.forward(text, Style.EMPTY);
+    }
+}

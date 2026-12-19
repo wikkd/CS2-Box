@@ -1,0 +1,276 @@
+package com.reclizer.csgobox.fabric_26_1_2.block.entity;
+
+import com.reclizer.csgobox.storage.StorageRules;
+import com.reclizer.csgobox.fabric_26_1_2.block.ModBlocks;
+import com.reclizer.csgobox.fabric_26_1_2.box.BoxDefinition;
+import com.reclizer.csgobox.fabric_26_1_2.item.ItemCsgoBox;
+import com.reclizer.csgobox.fabric_26_1_2.item.ItemTerminal;
+import com.reclizer.csgobox.fabric_26_1_2.menu.WeaponCrateMenu;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The inventory storage component's block entity: an ordered list of stored
+ * box / terminal kinds, each holding an unlimited count of ONE kind (same
+ * item, same box id, same components; terminals merge per box definition with
+ * their uid/owner components stripped). Total capped at 1000.
+ *
+ * <p>26.x: block entities are not Containers (no vanilla container drop
+ * helper), so block removal calls {@link #preRemoveSideEffects} which drops
+ * every stored entry; persistence uses {@link ValueOutput}/{@link ValueInput}
+ * with a children list of {Stack (ItemStack.CODEC), Count} records — manual
+ * so counts above 99 survive.</p>
+ */
+public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider {
+
+    public static final class Entry {
+        private final ItemStack stack;
+        private int count;
+
+        Entry(ItemStack stack, int count) {
+            this.stack = stack;
+            this.count = count;
+        }
+
+        /** Representative stack, always count 1. */
+        public ItemStack stack() {
+            return stack;
+        }
+
+        public int count() {
+            return count;
+        }
+    }
+
+    private final List<Entry> entries = new ArrayList<>();
+
+    public WeaponCrateBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlocks.WEAPON_CRATE_BE.get(), pos, state);
+    }
+
+    // ---- kind rules -------------------------------------------------------
+
+    public static boolean isStorable(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getItem() instanceof ItemCsgoBox;
+    }
+
+    public static boolean isTerminal(ItemStack stack) {
+        if (stack.getItem() instanceof ItemTerminal) {
+            return true;
+        }
+        return ItemCsgoBox.getDefinition(stack).map(BoxDefinition::isTerminal).orElse(false);
+    }
+
+    public static ItemStack normalize(ItemStack stack) {
+        ItemStack copy = stack.copy();
+        copy.setCount(1);
+        if (isTerminal(copy)) {
+            copy.remove(ItemCsgoBox.TERMINAL_UID.get());
+            copy.remove(ItemCsgoBox.TERMINAL_OWNER.get());
+        }
+        return copy;
+    }
+
+    public static boolean sameKind(ItemStack normalizedA, ItemStack normalizedB) {
+        return ItemStack.isSameItemSameComponents(normalizedA, normalizedB);
+    }
+
+    // ---- reads ------------------------------------------------------------
+
+    public List<Entry> entries() {
+        return Collections.unmodifiableList(entries);
+    }
+
+    public int totalCount() {
+        int total = 0;
+        for (Entry e : entries) {
+            total += e.count;
+        }
+        return total;
+    }
+
+    public int findEntry(ItemStack normalized) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (sameKind(entries.get(i).stack, normalized)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public boolean stillValid(Player player) {
+        if (level == null || level.getBlockEntity(worldPosition) != this) {
+            return false;
+        }
+        return player.distanceToSqr(worldPosition.getX() + 0.5D,
+                worldPosition.getY() + 0.5D, worldPosition.getZ() + 0.5D) <= 64.0D;
+    }
+
+    // ---- mutations --------------------------------------------------------
+
+    public int insert(ItemStack carried, int requested, int insertIndex) {
+        if (!isStorable(carried) || requested <= 0) {
+            return 0;
+        }
+        int room = StorageRules.remaining(totalCount());
+        int moved = Math.min(requested, room);
+        if (moved <= 0) {
+            return 0;
+        }
+        ItemStack norm = normalize(carried);
+        int match = findEntry(norm);
+        if (match >= 0) {
+            entries.get(match).count += moved;
+        } else if (insertIndex >= 0) {
+            int at = Math.min(insertIndex, entries.size());
+            entries.add(at, new Entry(norm, moved));
+        } else {
+            return 0;
+        }
+        carried.shrink(moved);
+        setChanged();
+        return moved;
+    }
+
+    public ItemStack take(int entryIndex, int requested) {
+        if (entryIndex < 0 || entryIndex >= entries.size() || requested <= 0) {
+            return ItemStack.EMPTY;
+        }
+        Entry entry = entries.get(entryIndex);
+        int amount = Math.min(requested, entry.count);
+        if (amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack out = entry.stack.copy();
+        out.setCount(amount);
+        entry.count -= amount;
+        if (entry.count <= 0) {
+            entries.remove(entryIndex);
+        }
+        setChanged();
+        return out;
+    }
+
+    public int withdrawToInventory(int entryIndex, Inventory inventory) {
+        if (entryIndex < 0 || entryIndex >= entries.size()) {
+            return 0;
+        }
+        Entry entry = entries.get(entryIndex);
+        int maxStack = Math.max(1, entry.stack.getMaxStackSize());
+        int movedTotal = 0;
+        while (entry.count > 0) {
+            ItemStack out = entry.stack.copy();
+            out.setCount(Math.min(entry.count, maxStack));
+            int before = out.getCount();
+            inventory.add(out);
+            int added = before - out.getCount();
+            if (added <= 0) {
+                break;
+            }
+            entry.count -= added;
+            movedTotal += added;
+        }
+        if (movedTotal > 0) {
+            if (entry.count <= 0) {
+                entries.remove(entryIndex);
+            }
+            setChanged();
+        }
+        return movedTotal;
+    }
+
+    public void dropAllContents(Level level, BlockPos pos) {
+        if (level == null || level.isClientSide() || entries.isEmpty()) {
+            return;
+        }
+        for (Entry e : entries) {
+            int maxStack = Math.max(1, e.stack.getMaxStackSize());
+            int remaining = e.count;
+            while (remaining > 0) {
+                ItemStack out = e.stack.copy();
+                out.setCount(Math.min(remaining, maxStack));
+                Block.popResource(level, pos, out);
+                remaining -= out.getCount();
+            }
+        }
+        entries.clear();
+        setChanged();
+    }
+
+    /** 26.x block-removal hook: no Block.onRemove exists, the chunk calls this. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        dropAllContents(level, pos);
+    }
+
+    // ---- MenuProvider ------------------------------------------------------
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("block.csgobox.weapon_crate");
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
+        return new WeaponCrateMenu(containerId, inventory, this);
+    }
+
+    // ---- Persistence (ValueOutput/Input children list; counts up to 1000) --
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        ValueOutput.ValueOutputList list = output.childrenList("Entries");
+        for (Entry e : entries) {
+            ValueOutput child = list.addChild();
+            ItemStack stack = e.stack.copy();
+            stack.setCount(1);
+            child.store("Stack", ItemStack.CODEC, stack);
+            child.putInt("Count", e.count);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        entries.clear();
+        for (ValueInput child : input.childrenListOrEmpty("Entries")) {
+            int count = child.getIntOr("Count", 0);
+            if (count <= 0) {
+                continue;
+            }
+            ItemStack stack = child.read("Stack", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+            if (!isStorable(stack)) {
+                continue;
+            }
+            ItemStack norm = normalize(stack);
+            int room = StorageRules.remaining(totalCount());
+            int amount = Math.min(count, room);
+            if (amount <= 0) {
+                continue;
+            }
+            int match = findEntry(norm);
+            if (match >= 0) {
+                entries.get(match).count += amount;
+            } else {
+                entries.add(new Entry(norm, amount));
+            }
+        }
+    }
+}

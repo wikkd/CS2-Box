@@ -49,6 +49,12 @@ public final class Networking {
         INSTANCE.registerMessage(id++, PacketTerminalClose.class,
                 PacketTerminalClose::encode, PacketTerminalClose::new, PacketTerminalClose::handle,
                 Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, PacketStorageView.class,
+                PacketStorageView::encode, PacketStorageView::new, PacketStorageView::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        INSTANCE.registerMessage(id++, PacketStorageState.class,
+                PacketStorageState::encode, PacketStorageState::new, PacketStorageState::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         // Clientbound packets (server -> client)
         INSTANCE.registerMessage(id++, PacketBoxOpenResult.class,

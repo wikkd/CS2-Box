@@ -53,6 +53,7 @@ public final class ModItems {
             items.add(new ItemStack(ModItems.ITEM_ARMORY_POINT.get()));
             items.add(new ItemStack(ModItems.ITEM_TERMINAL.get()));
             items.add(new ItemStack(ModBlocks.ARMORY_RECYCLER_ITEM.get()));
+            items.add(new ItemStack(ModBlocks.WEAPON_CRATE_ITEM.get()));
 
             for (BoxDefinition def : BoxRegistry.getAll()) {
                 // Fixed item when the box id ships with the mod, generic

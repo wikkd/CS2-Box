@@ -24,7 +24,13 @@ public final class ModMenus {
                     ResourceLocation.fromNamespaceAndPath(CsgoBox.MODID, "armory_recycler"),
                     new MenuType<>(ArmoryRecyclerMenu::new, FeatureFlags.VANILLA_SET)));
 
+    public static final Supplier<MenuType<WeaponCrateMenu>> WEAPON_CRATE = Suppliers.memoize(() ->
+            Registry.register(BuiltInRegistries.MENU,
+                    ResourceLocation.fromNamespaceAndPath(CsgoBox.MODID, "weapon_crate"),
+                    new MenuType<>(WeaponCrateMenu::new, FeatureFlags.VANILLA_SET)));
+
     public static void register() {
         ARMORY_RECYCLER.get();
+        WEAPON_CRATE.get();
     }
 }

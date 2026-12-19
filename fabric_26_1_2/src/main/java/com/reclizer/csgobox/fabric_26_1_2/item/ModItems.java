@@ -130,6 +130,7 @@ public final class ModItems {
                     entries.accept(ITEM_ARMORY_POINT.get());
                     entries.accept(ITEM_TERMINAL.get());
                     entries.accept(ModBlocks.ARMORY_RECYCLER_ITEM.get());
+                    entries.accept(ModBlocks.WEAPON_CRATE_ITEM.get());
 
                     for (BoxDefinition def : BoxRegistry.getAll()) {
                         // Fixed item when the box id ships with the mod, generic

@@ -14,6 +14,8 @@ import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalClose;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalOpen;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalReject;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketTerminalState;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketStorageState;
+import com.reclizer.csgobox.fabric_26_1_2.packet.PacketStorageView;
 import com.reclizer.csgobox.fabric_26_1_2.packet.PacketSyncConfigFiles;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -42,6 +44,8 @@ public final class Networking {
         PayloadTypeRegistry.serverboundPlay().register(PacketTerminalOpen.TYPE, PacketTerminalOpen.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PacketTerminalReject.TYPE, PacketTerminalReject.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PacketTerminalClose.TYPE, PacketTerminalClose.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PacketStorageView.TYPE, PacketStorageView.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PacketStorageState.TYPE, PacketStorageState.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketBoxOpenResult.TYPE, PacketBoxOpenResult.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketBoxBulkResult.TYPE, PacketBoxBulkResult.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PacketSyncBoxItems.TYPE, PacketSyncBoxItems.STREAM_CODEC);
@@ -66,5 +70,7 @@ public final class Networking {
                 (payload, ctx) -> PacketTerminalReject.handleServer(payload, new FabricPayloadContext(ctx)));
         ServerPlayNetworking.registerGlobalReceiver(PacketTerminalClose.TYPE,
                 (payload, ctx) -> PacketTerminalClose.handleServer(payload, new FabricPayloadContext(ctx)));
+        ServerPlayNetworking.registerGlobalReceiver(PacketStorageView.TYPE,
+                (payload, ctx) -> PacketStorageView.handleServer(payload, new FabricPayloadContext(ctx)));
     }
 }

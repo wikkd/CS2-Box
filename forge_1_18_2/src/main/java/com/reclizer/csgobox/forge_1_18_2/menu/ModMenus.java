@@ -21,6 +21,10 @@ public final class ModMenus {
             MENUS.register("armory_recycler", () ->
                     new MenuType<>(ArmoryRecyclerMenu::new));
 
+    public static final RegistryObject<MenuType<WeaponCrateMenu>> WEAPON_CRATE =
+            MENUS.register("weapon_crate", () ->
+                    new MenuType<>(WeaponCrateMenu::new));
+
     public static void register(IEventBus eventBus) {
         MENUS.register(eventBus);
     }

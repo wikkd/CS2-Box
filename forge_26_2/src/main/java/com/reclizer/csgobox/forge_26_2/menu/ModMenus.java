@@ -10,8 +10,8 @@ import net.minecraftforge.registries.DeferredRegister;
 import java.util.function.Supplier;
 
 /**
- * Registers the mod's {@code MenuType}s. The single menu so far backs the
- * armory recycler GUI (see {@code ArmoryRecyclerMenu}).
+ * Registers the mod's {@code MenuType}s: the armory recycler GUI and the
+ * inventory storage component page.
  */
 public final class ModMenus {
 
@@ -24,6 +24,10 @@ public final class ModMenus {
     public static final Supplier<MenuType<ArmoryRecyclerMenu>> ARMORY_RECYCLER =
             MENUS.register("armory_recycler", () ->
                     new MenuType<>(ArmoryRecyclerMenu::new, FeatureFlags.VANILLA_SET));
+
+    public static final Supplier<MenuType<WeaponCrateMenu>> WEAPON_CRATE =
+            MENUS.register("weapon_crate", () ->
+                    new MenuType<>(WeaponCrateMenu::new, FeatureFlags.VANILLA_SET));
 
     public static void register(BusGroup eventBus) {
         MENUS.register(eventBus);

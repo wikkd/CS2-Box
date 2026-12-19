@@ -1,0 +1,59 @@
+package com.reclizer.csgobox.forge_1_20_1.block;
+
+import com.reclizer.csgobox.forge_1_20_1.block.entity.WeaponCrateBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The inventory storage component: right-clicking opens the large-chest style
+ * storage page over the block entity's box/terminal entries. No facing state:
+ * the model is a full cube and the page opens from any side.
+ */
+public class WeaponCrateBlock extends BaseEntityBlock {
+
+    public WeaponCrateBlock() {
+        super(Properties.of()
+                .strength(3.5f, 6.0f)
+                .sound(SoundType.METAL));
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new WeaponCrateBlockEntity(pos, state);
+    }
+
+    @Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos,
+                                 Player player, InteractionHand hand, BlockHitResult hit) {
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be) {
+            player.openMenu(be);
+            if (player.containerMenu instanceof com.reclizer.csgobox.forge_1_20_1.menu.WeaponCrateMenu menu) {
+                menu.syncTo(player);
+            }
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos,
+                         BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be) {
+            be.dropAllContents(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+}

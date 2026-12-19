@@ -1,0 +1,308 @@
+package com.reclizer.csgobox.forge_1_20_1.block.entity;
+
+import com.reclizer.csgobox.forge_1_20_1.block.ModBlocks;
+import com.reclizer.csgobox.forge_1_20_1.box.BoxDefinition;
+import com.reclizer.csgobox.forge_1_20_1.item.ItemCsgoBox;
+import com.reclizer.csgobox.forge_1_20_1.item.ItemTerminal;
+import com.reclizer.csgobox.forge_1_20_1.menu.WeaponCrateMenu;
+import com.reclizer.csgobox.storage.StorageRules;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The inventory storage component's block entity: an ordered list of stored
+ * box / terminal kinds, each holding an unlimited count of ONE kind (same
+ * item, same box id, same components; terminals merge per box definition with
+ * their uid/owner tags stripped). The sum of every entry's count is capped at
+ * {@link StorageRules#MAX_TOTAL} (1000).
+ *
+ * <p>Persistence is manual on purpose: vanilla container helpers would encode
+ * counts as NBT bytes / codec intRange(1, 99) and lose everything above 99.
+ * Each entry is stored as its representative {@code Stack} (count 1) plus an
+ * int {@code Count}.</p>
+ */
+public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider {
+
+    public static final class Entry {
+        private final ItemStack stack;
+        private int count;
+
+        Entry(ItemStack stack, int count) {
+            this.stack = stack;
+            this.count = count;
+        }
+
+        /** Representative stack, always count 1. */
+        public ItemStack stack() {
+            return stack;
+        }
+
+        public int count() {
+            return count;
+        }
+    }
+
+    private final List<Entry> entries = new ArrayList<>();
+
+    public WeaponCrateBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlocks.WEAPON_CRATE_BE.get(), pos, state);
+    }
+
+    // ---- kind rules -------------------------------------------------------
+
+    /** Anything that is a box or terminal item can be stored. */
+    public static boolean isStorable(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getItem() instanceof ItemCsgoBox;
+    }
+
+    /** Whether the stack is a terminal-type box (per definition or item class). */
+    public static boolean isTerminal(ItemStack stack) {
+        if (stack.getItem() instanceof ItemTerminal) {
+            return true;
+        }
+        return ItemCsgoBox.getDefinition(stack).map(BoxDefinition::isTerminal).orElse(false);
+    }
+
+    /**
+     * Storage identity of a stack: a count-1 copy with a terminal's uid and
+     * owner tags removed so terminals of the same box definition merge.
+     */
+    public static ItemStack normalize(ItemStack stack) {
+        ItemStack copy = stack.copy();
+        copy.setCount(1);
+        if (isTerminal(copy)) {
+            CompoundTag tag = copy.getTag();
+            if (tag != null) {
+                tag.remove(ItemCsgoBox.TAG_TERMINAL_UID);
+                tag.remove(ItemCsgoBox.TAG_TERMINAL_OWNER);
+                if (tag.isEmpty()) {
+                    copy.setTag(null);
+                }
+            }
+        }
+        return copy;
+    }
+
+    /** Same stored kind: item + components/tags of the normalized stack. */
+    public static boolean sameKind(ItemStack normalizedA, ItemStack normalizedB) {
+        return ItemStack.isSameItemSameTags(normalizedA, normalizedB);
+    }
+
+    // ---- reads ------------------------------------------------------------
+
+    public List<Entry> entries() {
+        return Collections.unmodifiableList(entries);
+    }
+
+    public int totalCount() {
+        int total = 0;
+        for (Entry e : entries) {
+            total += e.count;
+        }
+        return total;
+    }
+
+    public int findEntry(ItemStack normalized) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (sameKind(entries.get(i).stack, normalized)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public boolean stillValid(Player player) {
+        if (level == null || level.getBlockEntity(worldPosition) != this) {
+            return false;
+        }
+        return player.distanceToSqr(worldPosition.getX() + 0.5D,
+                worldPosition.getY() + 0.5D, worldPosition.getZ() + 0.5D) <= 64.0D;
+    }
+
+    // ---- mutations --------------------------------------------------------
+
+    /**
+     * Inserts up to {@code requested} items taken from {@code carried} (which
+     * is shrunk by the amount stored). Merges into an existing same-kind
+     * entry; a brand new kind is inserted at {@code insertIndex} (clamped to
+     * the entry list) when {@code insertIndex >= 0}, or refused when it is -1
+     * (clicking an occupied cell of another kind). Respects the 1000-item
+     * total capacity.
+     *
+     * @return number of items actually stored
+     */
+    public int insert(ItemStack carried, int requested, int insertIndex) {
+        if (!isStorable(carried) || requested <= 0) {
+            return 0;
+        }
+        int room = StorageRules.remaining(totalCount());
+        int moved = Math.min(requested, room);
+        if (moved <= 0) {
+            return 0;
+        }
+        ItemStack norm = normalize(carried);
+        int match = findEntry(norm);
+        if (match >= 0) {
+            entries.get(match).count += moved;
+        } else if (insertIndex >= 0) {
+            int at = Math.min(insertIndex, entries.size());
+            entries.add(at, new Entry(norm, moved));
+        } else {
+            return 0;
+        }
+        carried.shrink(moved);
+        setChanged();
+        return moved;
+    }
+
+    /**
+     * Removes up to {@code requested} items of the entry at {@code entryIndex}
+     * and returns them as a new stack.
+     */
+    public ItemStack take(int entryIndex, int requested) {
+        if (entryIndex < 0 || entryIndex >= entries.size() || requested <= 0) {
+            return ItemStack.EMPTY;
+        }
+        Entry entry = entries.get(entryIndex);
+        int amount = Math.min(requested, entry.count);
+        if (amount <= 0) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack out = entry.stack.copy();
+        out.setCount(amount);
+        entry.count -= amount;
+        if (entry.count <= 0) {
+            entries.remove(entryIndex);
+        }
+        setChanged();
+        return out;
+    }
+
+    /**
+     * Moves as many items of the entry into the player inventory as fit,
+     * splitting into stack-sized chunks. Returns the total moved.
+     */
+    public int withdrawToInventory(int entryIndex, Inventory inventory) {
+        if (entryIndex < 0 || entryIndex >= entries.size()) {
+            return 0;
+        }
+        Entry entry = entries.get(entryIndex);
+        int maxStack = Math.max(1, entry.stack.getMaxStackSize());
+        int movedTotal = 0;
+        while (entry.count > 0) {
+            ItemStack out = entry.stack.copy();
+            out.setCount(Math.min(entry.count, maxStack));
+            int before = out.getCount();
+            inventory.add(out);
+            int added = before - out.getCount();
+            if (added <= 0) {
+                break;
+            }
+            entry.count -= added;
+            movedTotal += added;
+        }
+        if (movedTotal > 0) {
+            if (entry.count <= 0) {
+                entries.remove(entryIndex);
+            }
+            setChanged();
+        }
+        return movedTotal;
+    }
+
+    /** Drops all stored contents into the world (full stacks at a time). */
+    public void dropAllContents(Level level, BlockPos pos) {
+        if (level == null || level.isClientSide() || entries.isEmpty()) {
+            return;
+        }
+        for (Entry e : entries) {
+            int maxStack = Math.max(1, e.stack.getMaxStackSize());
+            int remaining = e.count;
+            while (remaining > 0) {
+                ItemStack out = e.stack.copy();
+                out.setCount(Math.min(remaining, maxStack));
+                Block.popResource(level, pos, out);
+                remaining -= out.getCount();
+            }
+        }
+        entries.clear();
+        setChanged();
+    }
+
+    // ---- MenuProvider ------------------------------------------------------
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("block.csgobox.weapon_crate");
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
+        return new WeaponCrateMenu(containerId, inventory, this);
+    }
+
+    // ---- Persistence (counts up to 1000; never vanilla item helpers) -------
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        ListTag list = new ListTag();
+        for (Entry e : entries) {
+            CompoundTag itemTag = new CompoundTag();
+            ItemStack stack = e.stack.copy();
+            stack.setCount(1);
+            stack.save(itemTag);
+            CompoundTag entry = new CompoundTag();
+            entry.put("Stack", itemTag);
+            entry.putInt("Count", e.count);
+            list.add(entry);
+        }
+        tag.put("Entries", list);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        entries.clear();
+        ListTag list = tag.getList("Entries", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag entryTag = list.getCompound(i);
+            int count = entryTag.getInt("Count");
+            if (count <= 0 || !entryTag.contains("Stack", Tag.TAG_COMPOUND)) {
+                continue;
+            }
+            ItemStack stack = ItemStack.of(entryTag.getCompound("Stack"));
+            if (!isStorable(stack)) {
+                continue;
+            }
+            ItemStack norm = normalize(stack);
+            int room = StorageRules.remaining(totalCount());
+            int amount = Math.min(count, room);
+            if (amount <= 0) {
+                continue;
+            }
+            int match = findEntry(norm);
+            if (match >= 0) {
+                entries.get(match).count += amount;
+            } else {
+                entries.add(new Entry(norm, amount));
+            }
+        }
+    }
+}

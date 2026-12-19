@@ -3,6 +3,8 @@ package com.reclizer.csgobox.forge_1_20_1.gametest;
 import com.reclizer.csgobox.logic.BoxConstraintTracker;
 import com.reclizer.csgobox.logic.PityPolicy;
 import com.reclizer.csgobox.terminal.NegotiationModel;
+import com.reclizer.csgobox.forge_1_20_1.block.ModBlocks;
+import com.reclizer.csgobox.forge_1_20_1.block.entity.WeaponCrateBlockEntity;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxJsonLoader;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxRegistry;
@@ -10,7 +12,9 @@ import com.reclizer.csgobox.forge_1_20_1.box.GradeGroup;
 import com.reclizer.csgobox.forge_1_20_1.box.LoadError;
 import com.reclizer.csgobox.forge_1_20_1.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_1_20_1.item.ModItems;
+import com.reclizer.csgobox.forge_1_20_1.menu.WeaponCrateMenu;
 import com.reclizer.csgobox.forge_1_20_1.packet.BoxOpenExecutor;
+import com.reclizer.csgobox.forge_1_20_1.packet.PacketStorageState;
 import com.reclizer.csgobox.forge_1_20_1.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.forge_1_20_1.terminal.TerminalSession;
 import com.reclizer.csgobox.forge_1_20_1.terminal.TerminalSessionManager;
@@ -21,6 +25,7 @@ import com.reclizer.csgobox.villager.VillagerTradePool;
 import com.mojang.brigadier.tree.CommandNode;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -28,12 +33,15 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -679,6 +687,147 @@ public final class CsgoBoxGameTests {
                         && secondPass.containsAll(firstPass),
                 "re-resolving the same trader must gate the identical offer set: "
                         + firstPass + " vs " + secondPass);
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------
+    // Inventory storage component (weapon_crate) storage rules
+    // ------------------------------------------------------------------
+
+    /**
+     * The inventory storage component stores only boxes/terminals: same-kind
+     * deposits merge into one unlimited entry (total capped at 1000),
+     * terminals merge per box definition with uid/owner stripped, name search
+     * filters entries, clicking withdraws a stack/half stack, and removing
+     * the block drops everything stored. Drives the block entity and menu
+     * directly on a real placed block at the test origin.
+     */
+    @GameTest(batch = "gt13", template = "empty5x5", timeoutTicks = 400)
+    public static void gametestWeaponCrateStorageRules(GameTestHelper helper) throws IOException {
+        deployFixtures();
+        BlockPos pos = BlockPos.ZERO;
+        helper.setBlock(pos, ModBlocks.WEAPON_CRATE.get());
+        BlockEntity raw = helper.getBlockEntity(pos);
+        helper.assertTrue(raw instanceof WeaponCrateBlockEntity, "weapon crate must create its block entity");
+        WeaponCrateBlockEntity crate = (WeaponCrateBlockEntity) raw;
+
+        // Search a box id by its display name (defined in the fixture json).
+        BoxDefinition plainDef = BoxRegistry.get(PLAIN_ID);
+        helper.assertTrue(plainDef != null, "plain fixture box must be registered");
+
+        // Deposit: one plain stack of 16, one partial stack, and an unrelated
+        // (non-box) item that must be refused.
+        ItemStack stone = new ItemStack(Items.STONE, 5);
+        helper.assertTrue(!WeaponCrateBlockEntity.isStorable(stone), "plain items are not storable");
+        helper.assertTrue(crate.insert(stone, 5, 0) == 0, "non-box items must be refused");
+
+        ItemStack plain = boxStack(PLAIN_ID);
+        plain.setCount(16);
+        helper.assertTrue(crate.insert(plain, 16, 0) == 16, "a new kind deposits fully");
+        helper.assertTrue(plain.isEmpty(), "deposited stack shrinks to empty");
+        ItemStack plain2 = boxStack(PLAIN_ID);
+        plain2.setCount(3);
+        helper.assertTrue(crate.insert(plain2, 3, -1) == 3, "same kind merges into the existing entry");
+        helper.assertTrue(crate.entries().size() == 1, "same-kind deposits share one entry");
+        helper.assertTrue(crate.entries().get(0).count() == 19, "merged count is 16+3=19");
+        helper.assertTrue(crate.totalCount() == 19, "total stored count is 19");
+
+        // Terminal merging: two terminals of the same box definition carrying
+        // different uid/owner tags normalize to the same kind and share one cell.
+        ItemStack t1 = boxStack(TERMINAL_ID);
+        t1.setCount(1);
+        ItemCsgoBox.ensureTerminalUid(t1);
+        ItemCsgoBox.stampTerminalOwner(t1, "alice");
+        ItemStack t2 = boxStack(TERMINAL_ID);
+        t2.setCount(1);
+        ItemCsgoBox.ensureTerminalUid(t2);
+        ItemCsgoBox.stampTerminalOwner(t2, "bob");
+        helper.assertTrue(!ItemCsgoBox.getTerminalUid(t1).equals(ItemCsgoBox.getTerminalUid(t2)),
+                "the two terminals start with distinct uids");
+        helper.assertTrue(crate.insert(t1, 1, 1) == 1, "first terminal deposits as a new kind");
+        helper.assertTrue(crate.insert(t2, 1, -1) == 1, "second same-definition terminal merges");
+        helper.assertTrue(crate.entries().size() == 2, "plain box + terminal kinds only");
+        helper.assertTrue(crate.entries().get(1).count() == 2, "two terminals share one entry");
+        helper.assertTrue(crate.entries().get(1).stack().getTag() == null
+                        || ItemCsgoBox.getTerminalUid(crate.entries().get(1).stack()) == null,
+                "stored terminal representative must have its uid/owner stripped");
+
+        // Capacity rule: fill to 1000, then every further insert is refused.
+        ItemStack bulk = boxStack(PLAIN_ID);
+        bulk.setCount(1000);
+        // insert takes at most the carried stack's count, and only 1000-21=979 fits.
+        int moved = crate.insert(bulk, bulk.getCount(), -1);
+        helper.assertTrue(moved == 979, "only the remaining 979 of the 1000 capacity fits, got " + moved);
+        helper.assertTrue(crate.totalCount() == 1000, "total count is capped at 1000");
+        helper.assertTrue(bulk.getCount() == 21, "unfitted 21 remain on the carried stack");
+        ItemStack extra = boxStack(PLAIN_ID);
+        extra.setCount(1);
+        helper.assertTrue(crate.insert(extra, 1, -1) == 0, "no deposit once the total is 1000");
+        helper.assertTrue(crate.totalCount() == 1000, "total count stays 1000");
+
+        // Search filter + paging over the block entity through a server menu.
+        Player player = freshPlayer(helper);
+        WeaponCrateMenu menu = new WeaponCrateMenu(1, player.getInventory(), crate);
+        helper.assertTrue(menu.pageCount() == 1, "two entries fit one page");
+        helper.assertTrue(menu.storedCount(0) == 1000 - 2, "cell 0 is the merged plain entry");
+        helper.assertTrue(!menu.storedStack(0).isEmpty(), "cell 0 has a representative stack");
+        menu.applyRemoteView(plainDef.name().getString(), 0);
+        helper.assertTrue(menu.filteredEntries().size() == 1, "search by name narrows to the plain box entry");
+        menu.applyRemoteView("zzz-no-such-box", 0);
+        helper.assertTrue(menu.filteredEntries().isEmpty(), "non-matching search hides every entry");
+        menu.applyRemoteView("", 0);
+        helper.assertTrue(menu.filteredEntries().size() == 2, "empty query restores both entries");
+
+        // Packet state round trip: server snapshot encodes/decodes with the
+        // full count (1000-ish, above vanilla's 99 display limit).
+        PacketStorageState snapshot = PacketStorageState.of(menu);
+        FriendlyByteBuf buf = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        snapshot.encode(buf);
+        PacketStorageState decoded = new PacketStorageState(buf);
+        helper.assertTrue(decoded.containerId() == snapshot.containerId(), "packet container id survives");
+        helper.assertTrue(decoded.totalStored() == 1000, "packet carries the full 1000 total");
+        helper.assertTrue(decoded.counts().size() == 54, "packet carries all 54 display cells");
+        helper.assertTrue(decoded.counts().get(0) == 1000 - 2, "cell 0 carries the real high count");
+
+        // Left click with an empty cursor withdraws one max stack (16 for the
+        // generic box item) into the carried stack.
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        helper.assertTrue(menu.getCarried().getCount() == 16,
+                "left-click withdraw takes one max stack, got " + menu.getCarried().getCount());
+        helper.assertTrue(crate.totalCount() == 984, "withdraw reduces the total by 16, got " + crate.totalCount());
+        menu.setCarried(ItemStack.EMPTY);
+
+        // Quick-move a storable player inventory slot (index 54 = first
+        // player slot, inventory slot 9) deposits it into the crate.
+        ItemStack invBox = boxStack(PLAIN_ID);
+        invBox.setCount(4);
+        player.getInventory().items.set(9, invBox);
+        menu.quickMoveStack(player, 54);
+        helper.assertTrue(crate.totalCount() == 988,
+                "quick-move deposits the 4 boxes into the merged entry, got " + crate.totalCount());
+
+        // Drop-on-break: removing the block pops everything stored as item entities.
+        int expectedTotal = crate.totalCount();
+        helper.destroyBlock(pos);
+        List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                new AABB(helper.absolutePos(pos)).inflate(4.0D));
+        int droppedBoxes = 0;
+        int droppedTerminals = 0;
+        for (ItemEntity e : drops) {
+            ItemStack s = e.getItem();
+            if (s.getItem() instanceof ItemCsgoBox) {
+                if (TERMINAL_ID.equals(ItemCsgoBox.getBoxId(s))) {
+                    droppedTerminals += s.getCount();
+                } else {
+                    droppedBoxes += s.getCount();
+                }
+            }
+        }
+        helper.assertTrue(droppedBoxes + droppedTerminals == expectedTotal,
+                "removing the crate drops everything stored: got " + droppedBoxes + "+" + droppedTerminals
+                        + " of " + expectedTotal);
+        helper.assertTrue(droppedTerminals == 2, "both stored terminals drop back, got " + droppedTerminals);
         helper.succeed();
     }
 

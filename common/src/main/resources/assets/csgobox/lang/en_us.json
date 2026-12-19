@@ -226,6 +226,8 @@
   "csgobox.terminal.sys.invalid": "Trade failed - please try again.",
   "block.csgobox.armory_recycler": "Armory Recycler",
   "item.csgobox.armory_recycler": "Armory Recycler",
+  "block.csgobox.weapon_crate": "Inventory Storage Component",
+  "item.csgobox.weapon_crate": "Inventory Storage Component",
   "entity.csgobox.arms_dealer": "Arms Dealer",
   "entity.minecraft.villager.arms_dealer": "Arms Dealer",
   "entity.minecraft.villager.csgobox.arms_dealer": "Arms Dealer",
@@ -339,5 +341,8 @@
   "commands.csgobox.upgrade.target_missing": "Upgrade target %s does not exist (is its JSON loaded?)",
   "commands.csgobox.upgrade.need_copies": "Need %s copies (found %s in the inventory; the held one does not count)",
   "commands.csgobox.upgrade.done": "Upgraded %s x '%s' into '%s'",
-  "emi.category.csgobox.box_open": "Box Drop Chances"
+  "emi.category.csgobox.box_open": "Box Drop Chances",
+  "gui.csgobox.weapon_crate.search": "Search box name",
+  "gui.csgobox.weapon_crate.stored": "Stored: %s",
+  "gui.csgobox.weapon_crate.page": "%s / %s"
 }

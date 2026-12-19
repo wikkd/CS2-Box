@@ -60,6 +60,11 @@ public final class Networking {
                 .codec(PacketTerminalClose.STREAM_CODEC)
                 .consumer(PacketTerminalClose::handleServer)
                 .add();
+        INSTANCE.messageBuilder(PacketStorageView.class, NetworkProtocol.PLAY)
+                .direction(PacketFlow.SERVERBOUND)
+                .codec(PacketStorageView.STREAM_CODEC)
+                .consumer(PacketStorageView::handleServer)
+                .add();
 
         // Clientbound packets (server → client)
         INSTANCE.messageBuilder(PacketBoxOpenResult.class, NetworkProtocol.PLAY)
@@ -103,6 +108,11 @@ public final class Networking {
                 .direction(PacketFlow.CLIENTBOUND)
                 .codec(PacketSyncConfigFiles.STREAM_CODEC)
                 .consumer(PacketSyncConfigFiles::handle)
+                .add();
+        INSTANCE.messageBuilder(PacketStorageState.class, NetworkProtocol.PLAY)
+                .direction(PacketFlow.CLIENTBOUND)
+                .codec(PacketStorageState.STREAM_CODEC)
+                .consumer(PacketStorageState::handle)
                 .add();
 
         INSTANCE.build();
