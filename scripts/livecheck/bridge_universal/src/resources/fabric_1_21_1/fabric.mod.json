@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "csbox_livebridge",
+  "version": "0.1.0",
+  "name": "CS2 Box LiveBridge (Universal)",
+  "description": "Client-side-only test observation/control bridge for the livecheck harness. It exposes a localhost HTTP API (GET /state, GET /health, POST /action) and has no gameplay effect.",
+  "authors": [
+    "CS2 Box livecheck"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.csbox.livebridge.universal.bootstrap.fabric_1_21_1.BridgeBootstrap"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  }
+}

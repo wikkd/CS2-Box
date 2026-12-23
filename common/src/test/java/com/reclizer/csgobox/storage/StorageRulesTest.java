@@ -57,4 +57,43 @@ final class StorageRulesTest {
         assertFalse(StorageRules.matchesName("Weapon Crate", StorageRules.normalizeQuery("ak47")));
         assertFalse(StorageRules.matchesName(null, "x"));
     }
+
+    @Test
+    @DisplayName("negative and extreme counts never abbreviate or overflow")
+    void negativeAndOverflowCounts() {
+        assertEquals("-1", StorageCountFormat.format(-1));
+        assertEquals("-999", StorageCountFormat.format(-999));
+        assertEquals("2147.4m", StorageCountFormat.format(Integer.MAX_VALUE));
+    }
+
+    @Test
+    @DisplayName("abbreviation truncates instead of rounding up")
+    void abbreviationTruncates() {
+        // 1999 / 1000.0 = 1.999 -> truncated 1.9, never 2.0
+        assertEquals("1.9k", StorageCountFormat.format(1999));
+        assertEquals("10w", StorageCountFormat.format(100000));
+        assertEquals("15w", StorageCountFormat.format(150000));
+        // 1_234_567 / 1e6 = 1.234567 -> truncated 1.2
+        assertEquals("1.2m", StorageCountFormat.format(1234567));
+    }
+
+    @Test
+    @DisplayName("capacity math clamps negative totals and non-positive requests")
+    void capacityEdgeCases() {
+        assertEquals(1000, StorageRules.remaining(-5));
+        assertEquals(1000, StorageRules.remaining(Integer.MIN_VALUE));
+        assertEquals(10, StorageRules.clampInsert(-5, 10));
+        assertEquals(0, StorageRules.clampInsert(0, -1));
+        assertEquals(0, StorageRules.clampInsert(StorageRules.MAX_TOTAL, Integer.MAX_VALUE));
+        assertEquals(1000, StorageRules.clampInsert(0, Integer.MAX_VALUE));
+    }
+
+    @Test
+    @DisplayName("search treats null query as match-all and null name as no-match")
+    void searchNullHandling() {
+        assertEquals("", StorageRules.normalizeQuery(null));
+        assertTrue(StorageRules.matchesName("x", null));
+        assertTrue(StorageRules.matchesName(null, ""));
+        assertFalse(StorageRules.matchesName(null, "x"));
+    }
 }

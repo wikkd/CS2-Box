@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="csbox_livebridge"
+version="0.1.0"
+displayName="CS2 Box LiveBridge (Universal)"
+authors="CS2 Box livecheck"
+description='''Client-side-only test observation/control bridge for the livecheck harness. It exposes a localhost HTTP API (GET /state, GET /health, POST /action) and has no gameplay effect.'''
+
+[[dependencies.csbox_livebridge]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.csbox_livebridge]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.20.2)"
+    ordering="NONE"
+    side="BOTH"

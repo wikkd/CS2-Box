@@ -1,6 +1,6 @@
 # CS2-Box Configuration Reference
 
-> Auto-generated reference for the box JSON files in `config/csbox/`. The companion Simplified Chinese version is at [`_tutorial_v2.0.0_zh_cn.md`](./_tutorial_v2.0.0_zh_cn.md).
+> Auto-generated reference for the box JSON files in `config/csbox/`. The companion Simplified Chinese version is at [`_tutorial_v2.0.1_zh_cn.md`](./_tutorial_v2.0.1_zh_cn.md).
 
 ## Overview
 

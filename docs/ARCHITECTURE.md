@@ -52,20 +52,20 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 
 依赖关系：九个平台 → `common`；`common` 不依赖任何平台。`active_versions` 决定单次构建哪个平台。
 
-### 2.1 平台规模（2026-12-06 实测）
+### 2.1 平台规模（2026-12-21 实测）
 
 | 模块 | main Java 文件 | main LOC | 平台测试 | 备注 |
 |---|---:|---:|---:|---|
-| `common/` | 63 | 11790 | 57 个测试类 / 554 用例 | 纯 JDK，无 MC 依赖（mcshared 另有 27 类 + 1 package-info 跨平台直编） |
-| `v1_21_1/` | 121 | 27951 | `PlatformSmokeTest` | TACZ compat + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
-| `v26_1_2/` | 115 | 21092 | `PlatformSmokeTest` | **跨平台改动基准模块**；JEI/REI + Jade/WTHIT/TOP |
-| `v26_2/` | 116 | 21072 | `PlatformSmokeTest` | decoupled API 适配（`HudVisibility`）；同 v26_1_2 查看看器套件 |
-| `forge_26_1_2/` | 102 | 19296 | `PlatformSmokeTest` | Forge 侧基准；WTHIT（唯一信息显示） |
-| `forge_26_2/` | 103 | 19299 | `PlatformSmokeTest` | 以 `forge_26_1_2` 为基准迁移；WTHIT |
-| `forge_1_20_1/` | 126 | 28367 | `PlatformSmokeTest` | 三大重写区；TACZ + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
-| `fabric_1_21_1/` | 116 | 23388 | `PlatformSmokeTest` | Loom 1.17.21；TaCZ: Refabricated + JEI/REI/EMI + Jade/WTHIT + SBW 门控 |
-| `forge_1_18_2/` | 105 | 21276 | `PlatformSmokeTest` | 无 GuiGraphics（GUI 全 PoseStack 重写）；TACZ 数据级联动（编译期签名桩） |
-| `fabric_26_1_2/` | 118 | 21355 | `PlatformSmokeTest` | 非混淆时代（fabric-loom 1.15.5 无重映射）；JEI/REI + Jade/WTHIT + Cloth；无 EMI/TACZ/TOP/Create（生态无 26.x fabric 构建） |
+| `common/` | 65 | 11889 | 58 个测试类 / 562 用例 | 纯 JDK，无 MC 依赖（mcshared 另有 28 类 + 1 package-info、mcshared26 另有 5 类，跨平台直编） |
+| `v1_21_1/` | 127 | 29792 | `PlatformSmokeTest` | TACZ compat + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
+| `v26_1_2/` | 116 | 22417 | `PlatformSmokeTest` | **跨平台改动基准模块**；JEI/REI + Jade/WTHIT/TOP |
+| `v26_2/` | 117 | 22397 | `PlatformSmokeTest` | decoupled API 适配（`HudVisibility`）；同 v26_1_2 查看看器套件 |
+| `forge_26_1_2/` | 103 | 20642 | `PlatformSmokeTest` | Forge 侧基准；WTHIT（唯一信息显示） |
+| `forge_26_2/` | 104 | 20645 | `PlatformSmokeTest` | 以 `forge_26_1_2` 为基准迁移；WTHIT |
+| `forge_1_20_1/` | 132 | 30412 | `PlatformSmokeTest` | 三大重写区；TACZ + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
+| `fabric_1_21_1/` | 121 | 25004 | `PlatformSmokeTest` | Loom 1.17.21；TaCZ: Refabricated + JEI/REI/EMI + Jade/WTHIT + SBW 门控 |
+| `forge_1_18_2/` | 109 | 22898 | `PlatformSmokeTest` | 无 GuiGraphics（GUI 全 PoseStack 重写）；TACZ 数据级联动（编译期签名桩） |
+| `fabric_26_1_2/` | 119 | 22705 | `PlatformSmokeTest` | 非混淆时代（fabric-loom 1.15.5 无重映射）；JEI/REI + Jade/WTHIT + Cloth；无 EMI/TACZ/TOP/Create（生态无 26.x fabric 构建） |
 
 ### 2.2 文件存在性差异矩阵
 
@@ -76,12 +76,13 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 | `HudVisibility`（26.2 无 `Options.hideGui`） | — | — | ✅ | — | ✅ | — | — | — | — |
 | JEI（4 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
 | REI（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
-| EMI | ✅ | — | — | — | — | ✅ | ✅ | ⚠️ `BoxEmiReload` 守卫桩 | — |
+| EMI（3 文件） | ✅ | — | — | — | — | ✅ | ✅ | ❌ | — |
 | Jade（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
 | WTHIT（3 文件 + `waila_plugins.json`） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | TOP（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | — |
 | `gui/pip/`（PIP 3D 渲染器） | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ |
-| Create（拆解台自动化 + 机械手开箱） | ✅ 4 文件 | — | — | — | — | ✅ 4 文件 | ⚠️ `CreatePlatformItems` 反射降级 | ⚠️ 同左 | — |
+| Create（拆解台自动化 + 机械手开箱） | ✅ 4 文件 | — | — | — | — | ✅ 4 文件 | ❌ | ❌ | — |
+| 库存存储组件（`weapon_crate`，6 文件） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | SBW FIXED 3D 门控（`isSuperbWarfareItem`） | ✅ | —（SBW mc 范围外） | — | — | — | ✅ | ✅ | —（SBW mc 范围外） | —（SBW mc 范围外） |
 | `PacketSyncBoxDefinitions` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -89,7 +90,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 
 ## 3. 核心抽象（common/）
 
-`common/` 共 63 个主类，按职责分为 10 个包（`box` / `box/loader` / `box/text` / `config` / `inspectaudio` / `logic` / `preview` / `terminal` / `utils` / `villager`）。
+`common/` 共 65 个主类，按职责分为 11 个包（`box` / `box/loader` / `box/text` / `config` / `inspectaudio` / `logic` / `preview` / `storage` / `terminal` / `utils` / `villager`）。
 
 ### 3.1 箱子数据模型（`common/box/`）
 
@@ -204,8 +205,8 @@ common 无 `platform/` 接口层（2026-08 重构中移除），平台模块直�
 **`common/src/main/mcshared/`（2026-09-27 新增）— 跨时代共享的 MC 绑定源码根**：各平台副本逐字节一致
 （包名归一化后哈希相同）、只依赖 1.18.2~26.2 全线稳定 MC API 与 loader 中立第三方 API（WTHIT/Cloth）
 的类，经各平台 `srcDir project(':common').file('src/main/mcshared')` 直编（`fabric_1_21_1` 同样接入；
-`forge_1_18_2` 排除 `mcshared/wthit/**`，1.18.2 无 WTHIT 构建）。当前 27 类 + 1 package-info
-（2026-11-29 终端内核 / 命令树 / 终端 GUI 三批下沉后）：`BulkOpenResult` /
+`forge_1_18_2` 排除 `mcshared/wthit/**`，1.18.2 无 WTHIT 构建）。当前 28 类 + 1 package-info
+（2026-11-29 终端内核 / 命令树 / 终端 GUI 三批下沉后；2026-12-13 再下沉 `WorldIdentity`）：`BulkOpenResult` /
 `PacketValidation` / `TerminalOfferItems` / `TerminalRoundData` / `TerminalSessionCore` +
 `TerminalSessionManagerCore`（+ `TerminalBoxView` / `TerminalGradeView` 视图接口）/
 `WorldClock`（世界钟，game ticks × 50 → ms 唯一换算点）/ `CsboxCommandCore`（`/csbox` 命令树共用内核，
@@ -329,7 +330,7 @@ sequenceDiagram
 
 ## 6. 网络包
 
-**15 个自定义数据包**（`PacketValidation` 校验模型已下沉 mcshared 公共类，随同步包携带）。
+**17 个自定义数据包**（`PacketValidation` 校验模型已下沉 mcshared 公共类，随同步包携带）。
 NeoForge 三平台用 `CustomPacketPayload`（`RegisterPayloadHandlersEvent`
 统一注册）；fabric 两平台（`fabric_1_21_1` / `fabric_26_1_2`）用 Fabric networking API（`net/` 包，
 26.x 线走 PlayNetworking）；Forge 四平台用 `SimpleChannel`
@@ -354,6 +355,8 @@ NeoForge 三平台用 `CustomPacketPayload`（`RegisterPayloadHandlersEvent`
 | `PacketTerminalBuy` | C → S | 购买（按服务端当轮实际物品逐字段校验 + 扣军械库点数） |
 | `PacketTerminalBuyResult` | S → C | 购买结果展示 |
 | `PacketTerminalClose` | C → S | 关屏钉住轮次 / 状态 / 倒计时（倒计时服务端权威，不上报） |
+| `PacketStorageState` | S → C | 库存存储组件快照（超出原版 99 槽同步上限的总量计数，v2.1.1） |
+| `PacketStorageView` | C → S | 库存存储组件视图操作（存入 / 取出 / 翻页 / 搜索，服务端权威整形，v2.1.1） |
 
 每个包都有 `Codec`（持久化）与 `StreamCodec`（网络流）。开箱防双击冷却由 common `OpenBlockGuard`
 统一提供（10 tick 窗口），packet record 本体与 StreamCodec 保留在平台。
@@ -364,7 +367,7 @@ JEI 概率）**始终以服务端为准**，与本地 JSON 是否一致无关；
 
 ## 7. 事件订阅
 
-`event/` 包 17 个类（下为代表性条目；另有 `BlockOutlineSuppressHandler`（开箱屏屏蔽原版方块选中框）、
+`event/` 包 19 个类（下为代表性条目；另有 `BlockOutlineSuppressHandler`（开箱屏屏蔽原版方块选中框）、
 `PanoramaPlayerHideHandler`、`TerminalBuyAttemptEvent` 等）：
 
 - **`ClickEvent`** — `@EventBusSubscriber(value = Dist.CLIENT)`，处理右键开箱、Screen 按钮点击
@@ -536,7 +539,7 @@ Forge / Fabric 侧的机械移植脚本：`scripts/port-forge-2612.py`（`v26_1_
 | 门禁 | 脚本 / 任务 | 覆盖 |
 |---|---|---|
 | common 架构约束 | `:common:checkCommonArchitecture` | 九平台编译均触发 |
-| common 单元测试 | `./gradlew :common:test` | 57 个测试类 / 554 用例（JUnit 5） |
+| common 单元测试 | `./gradlew :common:test` | 58 个测试类 / 562 用例（JUnit 5） |
 | AnimRenderOps 漂移 | `scripts/check-animops-drift.sh` | `v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2`，以 `v1_21_1` 为签名基准 |
 | 平台镜像漂移 | `scripts/check-platform-drift.py` + `drift-baseline.json` | 镜像文件对差异基线（历史漂移显式登记） |
 | 版本四同步 | `scripts/check-version.sh` | `gradle.properties` + `mods.toml` + `CHANGELOG.md` + `README.md` / `README.en.md` |

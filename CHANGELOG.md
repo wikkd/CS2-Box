@@ -45,11 +45,17 @@
 - **Trade Up 升级合成（RP-01，九平台）**：CS:GO「N 换 1」——N 件同档盖章物品合成 1 件高一档物品，产出从来源箱的目标档物品池按权重掷取（保底不参与），磨损/随机附魔照常掷取，产出携带档位与来源箱印记（`csgobox:grade` / `csgobox:box_id`，开箱、批量、终端购买三路奖励现已盖来源箱章）。原版合成格交付：3x3 满格 9 件（数量可配 5 或 9，受合成格上限约束）；专属配方序列化器按四代 API 各自实现（26.x 的 `RecipeSerializer` 是 `(codec, streamCodec)` record、1.18.2 用 `SimpleRecipeSerializer`）。规则文件 `config/csbox/_tradeups.json`（可选，缺省 = 全档开启、目标 +1、同箱池内、数量 9；支持逐档开关/目标覆盖/跨箱开关），随 `/csbox reload` 热重载。loot_table 占位条目不进升级池（合成上下文无 Level，掷到即重掷）。合成预览独立掷骰、确认时服务端权威重掷。
 - **掉落源扩展：钓鱼（RP-04 第一部分，九平台）**：箱子 JSON 新增可选 `fishing_rate`（0.0–1.0，缺省/0 = 不启用，向后兼容）——收竿时按箱独立掷骰，中奖箱子直接加入本次渔获；掷骰复用实体掉落线的 CSPRNG 静态随机源与全服掉率倍率。钩子逐平台实现：NeoForge 1.21.1/26.x 与 Forge 1.18.2/1.20.1/26.x 走各自的 `ItemFishedEvent`（追加 `getDrops()`），Fabric 无对应事件，经 `FishingHook.retrieve` 内 `LootTable.getRandomItems` 的 `@Redirect` 包裹追加（项目第二个 mixin）。逐箱 `BoxFishedEvent`（可取消 / 可改率）在掷骰前触发。结构/宝箱战利品源（RP-04 第二部分）随后落地，见下条。
 - **掉落源扩展：宝箱/结构战利品（RP-04 第二部分，九平台）**：箱子 JSON 新增可选 `chest_rate`（0.0–1.0，缺省/0 = 不启用，向后兼容）——右键点击**尚未开启过**的原版随机容器（地牢/村庄箱子、木桶、发射器等）时逐箱掷骰，中奖箱子以掉落物形式生成在容器方块处；容器真被打开（原版填充并清空战利品表）后不再触发，即天然防刷闸（潜行右键同样跳过）。掷骰复用实体掉落线的 CSPRNG 静态随机源与全服掉率倍率。钩子逐平台实现：NeoForge/Forge 各线走 `PlayerInteractEvent.RightClickBlock`（1.18.2 线 `getWorld()` 且 `getEntity()` 返回 `Entity` 需收窄），Fabric 走 `UseBlockCallback`（恒 PASS）。首开守卫按时代分线：26.x / 1.21.1 / fabric 用 `RandomizableContainer.getLootTable() != null` 接口判定；1.18.2 / 1.20.1 无公开 getter，改查持久化 NBT——`RandomizableContainerBlockEntity.saveWithoutMetadata().contains("LootTable")`（javap 实证 `saveWithoutMetadata` → `saveAdditional` 虚分派 → `trySaveLootTable` 写标记，箱子 / 木桶 / 发射器全覆盖）。逐箱 `BoxChestEvent`（可取消 / 可改率）在掷骰前触发。网站编辑器：基本信息卡同步新增「宝箱掉率（chest_rate）」字段与范围校验（版本耦合，随本版本上线）。
+- **库存存储组件 `csgobox:weapon_crate`（九平台）**：新增「库存存储组件」方块与物品（创造栏可见，拆块掉落内容物；2026-12-19 维护者指示建模并接入游戏，是「不新增方块」决议的唯一例外）——**只存箱子与终端机**，全格合计上限 1000 件，同种条目无限叠加；终端按所属箱定义归一（uid / 所有者剥离）后同叠。大箱子 54 格分页（通用 54 型）、箱名搜索（大小写不敏感子串）、页码箭头 + 滚轮翻页、容量读数、缩写自缩放计数（`<1000` 原样，k/w/m 保留一位小数）与每格「已存储：N 个」tooltip。**服务端权威**：计数快照走 `PacketStorageState`（突破原版 99 槽同步上限）、视图操作走 `PacketStorageView`，格子点击由服务端整形，计数经 NBT / ValueOutput 手写持久化。规则内核在 `common/storage/`（`StorageRules` / `StorageCountFormat` + 单测），`forge_1_20_1` 有 GameTest 覆盖（同种合并 / 终端归一 / 上限 / 搜索 / 包往返 / 点击 / 拆块掉落）。
+
 - **KubeJS 事件扩充（RP-05，九平台四套总线形态）**：`GradeRolledEvent`（档位落定通知，单开 + 批量逐件）、`PityTriggerEvent`（保底到期强制掷骰的离散时刻：单开保底 + 批量 first_open；批量中途连击算术不触发）、`DropRateEvent`（每次实体死亡掉落评估的全局倍率钩，缺省 = 配置值零行为变化，`setRate(0)` 即全局关闭；逐箱 `BoxEntityDropEvent` 覆盖槽保持叠加）、`TradeUpAttemptEvent`（升级合成服务端否决钩，配方无玩家上下文已注明）。`docs/KUBEJS-EVENTS.md` 事件表与脚本示例同步。
 
 - **箱子 / 价格的存档·服务器生效范围（九平台）**：箱子 JSON（终端机同用）新增可选顶层字段 `scope`——`"only"` 白名单、`"except"` 黑名单，不写即全局生效，**旧配置无需任何改动**。当前存档 / 服务器的标识 = 可选的 `config/csbox/_server.json` 显式 `id`（样例 `docs/examples/_server.json`）+ 自动识别（世界文件夹名，单人另加存档显示名），`/csbox scope`（权限同 `info`）打印全部标识供照抄。带 `scope` 且不在此范围的箱子在读取阶段直接跳过：不注册、不进解析缓存、不产生缺模组 / 未定价噪音，`/csbox validate` 提示「本服不在生效范围」；写坏的 `scope`（`only` 与 `except` 并存、空列表、空串、非字符串）按校验错误拒载，不会被放宽成全局。`_prices.json` 新增**多档价 / 限域价**：同一物品可写多条价格，`{"price": 120, "scope": {"only": ["skyblock-1"]}}` 只在命中的存档 / 服务器生效，不带 `scope` 的档是其余情况的默认价（首个命中 > 默认 > 未定价）；两个数字的数组仍是范围价，旧写法的解析结果与哈希不变。联机**进服自动落盘**：进入专用服务器时客户端把服务器生效的箱子文件与价格表存进本地 `config/csbox/`——箱子副本与拉取来的价格条目全部标记为仅该服生效（回到单机不生效），本地同名文件永不覆盖、本地已有的价格键不改动、只追加本地缺失的键，确有写入时聊天栏提示一行。网站编辑器：基本信息卡新增「生效范围」，价格页每行新增「多档/限域」高级 JSON 编辑框（带新写法的文件导入后原样往返）；`scripts/check-ids.py` 与 `scripts/merge-prices.py` 认新形态。**老版本模组不认识这些写法**（`scope` 报未知字段并按全局生效、多档价当非法条目丢弃），带新写法的配置请勿交给老版本读取。说明见 `docs/CONFIGURATION.md` §3.9。
 
 ### 修复
+
+- **无 TACZ 环境开拆解台崩溃（v1_21_1 / forge_1_20_1 / fabric_1_21_1）**：2.1.0 起 `AnimRenderOps` 与 `ItemPreviewStrategies` 直接持有 `com.tacz.*` 类型签名（`BedrockModel` / `BedrockGunModel` / `GunDisplayInstance` 等），JVM 在类验证阶段就解析 `BedrockAmmoModel`→`BedrockModel` 等跨类型可赋值性，未装 TACZ 的客户端一碰`AnimRenderOps`（含 `ArmoryRecyclerScreen.renderBg` 的 `blitTextured`）即 `NoClassDefFoundError: com/tacz/guns/client/model/bedrock/BedrockModel` 崩溃。修法：TACZ 预览代码整体移入 `utils/TaczPreviewImpl`（唯一含 `com.tacz` 引用的类），`utils/TaczPreview` 中立门面按 `ModList`/`FabricLoader` 闸门延迟加载；`AnimRenderOps` / `ItemPreviewStrategies` 的字节码现为 0 个 `com/tacz` 引用。（源码曾声称「TACZ 引用都在 gate 之后」，但类验证期的可赋值性解析发生在方法执行之前，旧 gate 无效。）
+
+- **Curios 类型从热类 `AnimRenderOps` 中隔离（v1_21_1 / forge_1_20_1）**：全平台可选依赖审计（九平台 compileOnly/modCompileOnly × import + 全量引用扫描 + javap 字节码参数位扫描 + JVM 验证器形状实验）确认：除 TACZ 外，唯一挂在热类签名上的可选模组类型是 Curios——`AnimRenderOps` 的 Curios 穿戴预览直接持有 `CuriosApi`/`CuriosRendererRegistry`/`ISlotType`/`ICuriosItemHandler`/`ICurioStacksHandler`/`IDynamicStackHandler` 六个类型。它目前不会崩（全部是可验证期安全形状：缺失 owner 调用、同类型 receiver、泛型擦除；2.1.0 崩溃 jar 的 javap 显示 Curios 方法排在触发 TACZ 崩溃的方法之前、已先通过类验证），但违反「热类不得带可选模组类型」的纪律。现按 TACZ 同款模式整体移入 `utils/CuriosPreviewImpl`（唯一含 `top.theillusivec4` 引用的类），经中立门面 `utils/CuriosPreview` 的 `ModList.isLoaded("curios")` 闸门调用；`AnimRenderOps` / `ItemPreviewStrategies` / `CuriosPreview` 的编译产物现为 0 个 `top/theillusivec4` 常量池引用（javap 验证，两平台各 60 个引用全部落在 `CuriosPreviewImpl`）。armor/person-held 两条玩家载体路径经 `CuriosPreview.playerCarrier` 共享载体（无 Curios 时照常建载体、仅跳过 Curios 槽装配），槽位清理经 `CuriosPreview.clearWearables`（无 Curios 时空操作），行为与改前逐字等价。
 
 - **检视状态泄漏两处（检视批）**：浏览翻页不再遗留 EF 战斗检视——EF 检视组件绑定开页时的武器，翻页切件后旧武器姿态残留在检视区，现翻页即停战斗检视（forge_1_20_1 / v1_21_1）；TACZ 第一人称检视动画结束后回到检视页**原浏览位置**——第一人称会话携带检视页快照（浏览列表 / 序号 / 来源箱 id），动画结束按快照复原，不再退回第一件（forge_1_20_1 / v1_21_1 / fabric_1_21_1 / forge_1_18_2）。
 
@@ -65,8 +71,44 @@
 
 ### 工程
 
+- **测试管线加固（静态门禁批）**：新增 `scripts/preflight.sh` 一键门禁（默认 9 道，
+  秒级；`--with-gradle` 追加单测与架构约束）与四个新门禁——
+  ① **热类可选模组引用**（`check-hot-class-refs.py`：源码白名单 + 字节码常量池
+  斜杠形态；固化 2.1.0「未装 TACZ 开拆解台崩溃」类，反射字符串显式放行）；
+  ② **语言键集与占位符**（`check-lang-parity.py`：缺键/重复键/`%s` 数量漂移）；
+  ③ **时代副本**（`check-era-resources.py`：common 单数 / 旧 Forge 复数 /
+  fabric 26.x 裸串，固化武器箱「四份副本」要求）；
+  ④ **发布 jar 内容与陈旧**（`check-jar-contents.py`：元数据/版本注入/关键资源/
+  jar 旧于源码，固化 2026-12-23 fabric 陈旧 jar 缺资源事故）；
+  ⑤ **物品模型定义与贴图引用**（`check-item-definitions.py`：26.x 五平台
+  `assets/<ns>/items/` 集合一致、模型与贴图引用必须解析，固化「紫黑图标」类）。
+  配套 `scripts/check-gates-selftest.py` 负向自测（23 用例：每道门禁必须拒绝
+  它的坏夹具），并接入 CI（`common-test` 五道 + `build` 矩阵 assemble 后
+  jar 内容与字节码热类检查）。common 单测补 4 例（计数缩写截断/负数/容量边界/
+  搜索空值）。LiveCheck 武器箱 E2E 扩为短 soak（默认 3 轮存取 + 5 次开关屏，
+  `CSBOX_SOAK_ROUNDS` / `CSBOX_SOAK_REOPENS` 可调）。
+
+- **测试管线第二批（运行时探针 + 缓存自检）**：`forge_1_20_1` GameTest 增
+  **gt15 存储包负向边界**（超长 query 解码拒绝 / 负页号拒绝 / 55 格页在分配前
+  拒绝 / 54 格与 >99 计数往返保真，**15/15 绿**）；common 增**属性测试**
+  （概率内核 1000 轮、存储上限 5000 轮随机输入，固定种子）；LiveCheck sync 增
+  **`S13 perf`**（服务端 MSPT/TPS、客户端 FPS、桥接读取延迟、武器箱开屏耗时）
+  与 **`S15 视觉截图`**（真机帧缓冲抓图，存在 `scripts/livecheck/baselines/`
+  基线时做像素差分；GDI `PrintWindow` 对 GL 窗口只返回白帧已实测排除，改由
+  bridge 新增 `screenshot` 动作调用原版 `Screenshot.grab` 取真实帧）；新增
+  `scripts/check-dev-cache.py`（launch classpath / mavenizer 仓库逐 zip 条目
+  CRC 自检）——上线当天即抓出 `forge-1.20.1-47.4.22.jar` 的
+  `DropperBlockEntity.class` CRC 损坏（GameTest 崩在 vanilla
+  `FireBlock.bootStrap` 的假象根因），按 sources jar 重编译该类修复后
+  GameTest 恢复全绿。顺带修复 `run_all_versions.py` 的 `--skip-1.21.1`
+  argparse dest 拼写 bug（脚本此前一启动就 `AttributeError`，九平台矩阵
+  实际上从未跑通）。gt13 补**旧/敌对存档 NBT 容错**断言（无 `Entries` 键、
+  count≤0 / 缺 Stack / 非可存物品、超上限 count 夹到 1000、重复 kind 合并），
+  GameTest 15/15 保持绿。
+
 - **发布产物默认瘦身 + `fabric_26_1_2` 构建步补齐**：`publish-stores.yml` 的全部 assemble 步骤接上既有的 `-Pslim` 开关（编译期剥离 LocalVariableTable，保留行号与源文件，崩溃堆栈可读性不变），实测同源码 A/B −9.7%~−10.2%/平台；同时修复一个既有缺陷——`fabric_26_1_2` 有两条 Modrinth/CurseForge 上传步骤、也出现在产物清单与计划打印里，但**从未被 assemble 过、也不在产物校验循环内**，发布时会因文件缺失失败，现补上构建步并把校验清单从八个改成九个。另记录 Loom 的一处例外：TinyRemapper 处理 record 类时会重建类定义并还原 LocalVariableTable（fabric_1_21_1 的 101 个 record 保留 LVT），收益仍完整。
 
+- **终端机物品模型重制（九平台，2026-12-22）**：以 CS2「Dead Hand Terminal」官方图标为基准重做 `assets/csgobox/models/item/terminal.json` 与 `textures/item/terminal_palette.png`——七部件薄卡片结构（底盘 + 蓝面板上盖 + 深靛后侧导航带 + 左侧导轨 + 卡扣 + 黄铜铰链 + 琥珀色芯片），256×256 图集（16 texel/单位），新手绘内容：官方比例手印圆徽（40×54 像素稿）、两组刻线、右下芯片凹框、奶油色侧壁 + 蓝色饰条 + 深色端口槽，以及官方「平视斜俯」GUI 姿态（`display.gui` = `[40, 327, 0]`，露出上/南/东三面）。模型从 863 元素 / 1696 面 / 165 KB 压到 **7 元素 / 32 面 / 2.9 KB**（索引调色板图集 160 色 3.5 KB，合计 6.4 KB；2026-12-22 再压缩：JSON 去元素名/credit/默认 display 字段并把 `particle` 引用改成 `#0`、面纹理键用裸 `0`、UV 整数端点输出为整数；图集 160 色 MAXCOVERAGE+kmeans 量化，通道误差 ≤2/255），零重叠、零隐藏面、零浮点噪音。新增 `scripts/terminal-model/` 工具链（`spec.py` 单一几何来源、`paint_atlas.py` 图集绘制、`check_model.py` 校验、`render_preview.py` 软件渲染预览，纯 Python 无 MC 依赖）；旧的体素消隐脚本 `scripts/optimize-terminal-model.py` 与 `scripts/slim-trim-model-precision.py` 仅作历史留存，不再用于本模型。
 - **终端机物品模型消隐合并（九平台，无损）**：`assets/csgobox/models/item/terminal.json` 是 Bedrock 体素几何机械转换的产物——1021 个元素、6126 个面，其中 **3302 个面（54%）被相邻体素完全遮住**，永远不可见。新增 `scripts/optimize-terminal-model.py` 从同一体素网格重建模型：按面邻接做消隐、沿三轴贪心合并同色同暴露状态的相邻长方体，元素 1021→863、面 6126→1696（27%）、JSON 434KB→165KB（jar 内压缩后 18.6KB→10.4KB）；结果 5372 个可见单位面与调色板取样**逐面完全一致**（脚本内置四边形集校验，另配独立实现的交叉验证器与三个负向测试）。调色板贴图无需改动——所有面只采样 30×30 纯色块，拉伸无色差。渲染侧同时减少约 4400 个面的提交量。同批 PNG 无损重编码（`scripts/slim-optimize-png.py`）再省 11.1 KB。
 
 - **`scripts/test-scope-l4.sh` 生效范围 L4 自动化（八→九平台批次收尾）**：此前手搭的运行时验证固化为一条命令——dev 专用服（RCON 断言：标识键、外域箱过滤、零诊断噪音、validate）+ dev 客户端四腿实弹（`--quickPlay` 自动进服：首落盘日志计数与文件内容、重复进服零写入、服务器改配置 + `/csbox reload` 后刷新、单人存档拉取件惰性）；夹具随 `scripts/l4/fixtures/` 入库（含 `_server.json`、限域价格表、客户端预置件），脚本内置 dev 直连偶发握手冻结的重试策略与 trap 保护的现场还原（mods / 配置 / server.properties 暂存-还原）。测试期间抓到并修复 `WorldIdentity` 的 `.` 末段 bug（自动标识键恒失效，九平台同步）。
@@ -918,7 +960,7 @@
 
 - **AnimRenderOps 渲染门面（三平台渲染收口重构）**：每平台一份 `utils/AnimRenderOps.java` 作为**唯一渲染原语适配点**（文件头 `// era: legacy|decoupled` 标注时代，26.x 同代整文件镜像），6 屏（CsboxScreen / CsboxProgressScreen / CsboxBulkOverviewScreen / CsboxBulkResultScreen / CsboxLookItemScreen / CsboxConfirmScreen）+ 3 助手（IconListTools / GuiItemMove / ButtonPalette）的全部原始 draw 调用（`blitTextured` / `fill` / `fillGradient` / `scissor` / `flush` / `renderBlurredBackground` / `renderItem2D` / `renderItem3D`，共 13 个公开 op）收口到门面，全仓零原始 draw 调用残留（grep 审计）。关键点：legacy 门面内部强制 SRC_ALPHA blend、decoupled 走 RenderPipelines（自带 blend 状态，`setBlendNormal`/`flush` 空操作）；26.x `renderItem2D` per-item bounding box 居中、`renderItem3D` PIP 路径的 radians→degrees 转换内聚于门面；新增 UV+tint 雪碧图变体（CsLookItemScreen 工具栏，legacy 经 `RenderSystem.setShaderColor`、decoupled 传 blit 末参 tint）。同步清除 3 屏的帧首三连（`setShaderColor(1,1,1,1)`+`enableBlend`+`defaultBlendFunc`），1.21.1 残留 RenderSystem 仅深度开关与工具栏 tint 循环（有意保留）。跨平台签名一致性由 `scripts/check-animops-drift.sh` 守护（3 平台全 OK，CI `common-test` job 已接线），三平台 clean 编译验证通过。
 
-- **Blur 模组背景模糊软适配**（`blur` 可选集成，不强制加载、无依赖声明）：主屏 / 出货屏 / 批量总览屏 / 批量结果屏 / 确认屏背景由不透明 `0xFF2a2a33` 改为半透明主题灰 `0x8C2a2a33`（新增 `backgroundStyle` 配置，`TRANSLUCENT` 默认 / `OPAQUE` 恢复旧观感；`common/OverlayColor#getBackgroundTranslucent()`），模糊世界透过背景显示；屏幕回归 vanilla 背景管线（26.x 删除 `CsboxScreen.extractBackground` override、全屏 fill 移入 `renderBg`，三平台共用一个 `gui/UiBackdrop#fill()` 取值助手），安装 Blur 模组后其淡入动画与模糊半径/渐变自动生效；进度屏 26.x `extractBlurredBackground` 在 `ModList.isLoaded("blur")` 时改走 vanilla 实现（Blur 动画生效），未装时维持"无视选项强制模糊"现状；终端机屏保持不透明（设计决策）。未装 Blur 时半透明背景遵循原版 `menuBackgroundBlurriness` 选项。设计文档：`docs/superpowers/specs/2026-08-10-blur-mod-adaptation-design.md`
+- **Blur 模组背景模糊软适配**（`blur` 可选集成，不强制加载、无依赖声明）：主屏 / 出货屏 / 批量总览屏 / 批量结果屏 / 确认屏背景由不透明 `0xFF2a2a33` 改为半透明主题灰 `0x8C2a2a33`（新增 `backgroundStyle` 配置，`TRANSLUCENT` 默认 / `OPAQUE` 恢复旧观感；`common/OverlayColor#getBackgroundTranslucent()`），模糊世界透过背景显示；屏幕回归 vanilla 背景管线（26.x 删除 `CsboxScreen.extractBackground` override、全屏 fill 移入 `renderBg`，三平台共用一个 `gui/UiBackdrop#fill()` 取值助手），安装 Blur 模组后其淡入动画与模糊半径/渐变自动生效；进度屏 26.x `extractBlurredBackground` 在 `ModList.isLoaded("blur")` 时改走 vanilla 实现（Blur 动画生效），未装时维持"无视选项强制模糊"现状；终端机屏保持不透明（设计决策）。未装 Blur 时半透明背景遵循原版 `menuBackgroundBlurriness` 选项。设计文档：`docs/archive/superpowers/specs/2026-08-10-blur-mod-adaptation-design.md`
 
 - **开箱屏背景模糊增强（`blurRadius` 配置）**：模组半透明屏（主屏 / 出货屏 / 批量总览 / 批量结果 / 确认屏 / 进度屏）打开期间，临时把原版 `menuBackgroundBlurriness` 提升到新配置 `blurRadius`（默认 `8`，原版默认 5；`0` = 不干预跟随原版），屏幕关闭后恢复原值——未装 Blur 模组时背景模糊感更强；安装 Blur 模组时仍由其自身半径接管（该路径用户在 Blur 配置里调）。实现为 `ScreenEvent.Opening` 客户端事件单点挂钩（四平台新增 `event/ScreenBlurBoost`，v26_2 经 `mirror.sh new` 镜像），`common/CsboxConfigDefaults` 新增 `BLUR_RADIUS` / MIN / MAX 常量，四平台 `clean compileJava` 通过、`:common:test` 152 用例全绿。
 

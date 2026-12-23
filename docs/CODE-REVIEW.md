@@ -116,7 +116,7 @@ Forge 三平台（`forge_1_20_1` / `forge_26_1_2` / `forge_26_2`）自 **2.0.0 �
 
 - 同步链路：`v26_1_2` → `forge_26_1_2`（`scripts/port-forge-2612.py` 机械转换 + 手工适配）→ `forge_26_2`（`scripts/port-forge-262.py`）；`forge_1_20_1` 为向 MC 1.20.1 的回移，以 `forge_26_1_2` 为基准。
 - 门禁：`scripts/test-forge-2612.sh` / `scripts/test-forge-262.sh`（各 7 项）；5 个平台模块均有 `PlatformSmokeTest`。
-- 审查点：Forge 模块是否被误当「非正式平台」而降低审查标准？**不在 CI 矩阵**不等于可以不编译——改动涉及 Forge 时必须 `clean compileJava` 并跑对应门禁脚本。同时注意 Forge 三模块**不参与** NeoForge 三平台的镜像纪律（`v26_1_2` → `v26_2`）与 `AnimRenderOps` 漂移门禁，不要用这两项要求它们。
+- 审查点：Forge 模块是否被误当「非正式平台」而降低审查标准？CI 矩阵已覆盖九平台（`build.yml`），但本地改动仍必须 `clean compileJava` 并跑对应门禁脚本。同时注意 Forge 三模块**不参与** NeoForge 三平台的镜像纪律（`v26_1_2` → `v26_2`）与 `AnimRenderOps` 漂移门禁，不要用这两项要求它们；GameTest 仅 `forge_1_18_2` / `forge_1_20_1` 有覆盖（26.x Forge 上游无注册路径）。
 - 参考：`AGENTS.md`「forge_26_1_2 同步」节、`docs/TESTING-FORGE-2612.md` / `TESTING-FORGE-262.md` / `TESTING-FORGE-1201.md`。
 
 ### 4.10 专用服务器 dist 安全（入口类客户端类型隔离）🔴

@@ -1,0 +1,41 @@
+{
+  "name": "LiveCheck Terminal",
+  "type": "terminal",
+  "random": [
+    10,
+    20,
+    40,
+    80,
+    160
+  ],
+  "grade1": [
+    {
+      "id": "minecraft:stone",
+      "count": 1
+    }
+  ],
+  "grade2": [
+    {
+      "id": "minecraft:iron_ingot",
+      "count": 1
+    }
+  ],
+  "grade3": [
+    {
+      "id": "minecraft:diamond",
+      "count": 1
+    }
+  ],
+  "grade4": [
+    {
+      "id": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "grade5": [
+    {
+      "id": "minecraft:diamond_block",
+      "count": 1
+    }
+  ]
+}

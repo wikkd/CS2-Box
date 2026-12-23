@@ -3,9 +3,8 @@
 > 适用范围：`forge_1_20_1` 平台模块——2.0.0 线功能向 MC 1.20.1 / MinecraftForge
 > 47.x 的回移模块（2026-08-18 首建，计划见
 > `.opencode/plans/2026-08-18-forge-1-20-1-port.md`）。
-> **不在 CI 矩阵**，不参与 3 平台镜像纪律与 AnimRenderOps 漂移门禁
-> （与 `forge_26_1_2` / `forge_26_2` 同策略）；自 **2.0.0 起纳入正式发布**，与其余
-> 五平台同步发行。
+> **已接入 `build.yml` 九平台构建矩阵与 `gametest.yml`（GameTest forge-1.20.1 job）**，
+> 不参与 AnimRenderOps 漂移门禁（与 `forge_26_1_2` / `forge_26_2` 同策略）；自 **2.0.0 起纳入正式发布**。
 
 ## 1. 模块定位
 

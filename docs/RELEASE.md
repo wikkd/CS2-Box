@@ -43,16 +43,21 @@ done
 > + L4 运行时 E2E；`forge_1_18_2` / `fabric_1_21_1` 已随 2.0.4 首发，运行时回归按各自
 > `docs/PORTING-forge-1182.md` / `docs/PORTING-fabric.md` 的限制说明做运行时回归。
 
-产物命名：NeoForge `<module>/build/libs/csgobox-<mc>-<mod_version>.jar`、Forge `<module>/build/libs/csgobox-forge-<mc>-<mod_version>.jar`、Fabric `fabric_*/build/libs/csgobox-fabric-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.0.4.jar` / `csgobox-forge-26.1.2-2.0.4.jar`）。**例外：`forge_1_20_1` / `forge_1_18_2` 的发布产物是 `build/libs/csgobox-forge-<mc>-<mod_version>-srg.jar`**（SRG 重映射版，`renameJar` 任务产出）；`jar` 直出产物只用于 dev/内部，进生产会因 SRG 命名域不匹配而崩溃（如 2.0.0-beta 的 `NoSuchMethodError: CriteriaTriggers.register`）。
+产物命名：NeoForge `<module>/build/libs/csgobox-<mc>-<mod_version>.jar`、Forge `<module>/build/libs/csgobox-forge-<mc>-<mod_version>.jar`、Fabric `fabric_*/build/libs/csgobox-fabric-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.1.1.jar` / `csgobox-forge-26.1.2-2.1.1.jar`）。**例外：`forge_1_20_1` / `forge_1_18_2` 的发布产物是 `build/libs/csgobox-forge-<mc>-<mod_version>-srg.jar`**（SRG 重映射版，`renameJar` 任务产出）；`jar` 直出产物只用于 dev/内部，进生产会因 SRG 命名域不匹配而崩溃（如 2.0.0-beta 的 `NoSuchMethodError: CriteriaTriggers.register`）。
 
 ## 3. 质量门（发布前必须全绿）
 
-1. **8 平台 clean 编译**：`./gradlew :<module>:clean compileJava -Pactive_versions=<v>`（防止增量缓存假象——曾有模块因 build 产物残留而"假通过"）
-2. **common 单元测试 + GameTest**：`./gradlew :common:test`（426 用例，含成就资源、
-   终端 3 小时边界、村民价格配置、坏箱子诊断）；五平台 `gameTestServer`（每平台
-   11 用例：6 条开箱主链 + 终端超时销毁 / 坏配置优雅报错 / 指令树全量 /
-   item-spec count+NBT·组件 / 同步包全注册表 wire 往返，命令见
-   `docs/TESTING-PIPELINE.md` §L3）
+0. **静态门禁一键全绿**：`scripts/preflight.sh --strict-jar --require-jars`
+   （版本四同步 / 漂移 / compat id / 热类可选模组引用 / 语言键集与占位符 /
+   时代副本 / 物品模型定义 / jar 内容 + 陈旧 / dev 缓存完整性 / 门禁自测；
+   `--with-gradle` 追加单测与架构约束）。九平台 jar 未齐时该步会红——这正是
+   发布前该看到的。
+1. **9 平台 clean 编译**：`./gradlew :<module>:clean compileJava -Pactive_versions=<v>`（防止增量缓存假象——曾有模块因 build 产物残留而"假通过"）
+2. **common 单元测试 + GameTest**：`./gradlew :common:test`（562 用例，含成就资源、
+   终端 3 小时边界、村民价格配置、坏箱子诊断、库存存储规则）；六平台 `gameTestServer`
+   （12–13 用例：6 条开箱主链 + 终端超时销毁 / 坏配置优雅报错 / 指令树全量 /
+   item-spec count+NBT·组件 / 同步包全注册表 wire 往返 / 军火商报价解析，
+   forge_1_20_1 另有库存存储组件用例，命令见 `docs/TESTING-PIPELINE.md` §L3）
 3. **运行时回归**（至少 26.1.2 + 1.21.1 两个代表平台）：
    - 开箱动画 + 3D 拖拽旋转（PIP）
    - 批量开箱（Shift+右键 → 总览屏点「开启」直接开箱 → 流水结果屏；「显示全部」网格滚轮 / ↑↓ 滚动浏览，不被收集按钮遮挡）
@@ -82,7 +87,7 @@ done
   - `minifyJar`（ProGuard shrink-only，再省 ~8%）：仅 v1_21_1 / v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2 五平台；`forge_1_18_2` / `forge_1_20_1` 走 `renameJar` SRG 重映射、`fabric_1_21_1` 走 Loom intermediary 重映射，ProGuard 与重映射链序未验证，**有意不设** minify 任务；`fabric_26_1_2` 同样不设。**默认不启用**——需先重做类清单门禁与 L4 回归。
   - 产物 `build/libs/csgobox-<mc>-<mod_version>-minified.jar`；发布 minified 前必须过类清单硬门禁：`python scripts/slim-audit-classes.py <orig>.jar <min>.jar --allow com/reclizer/csgobox/box/NetworkLimits.class --allow com/reclizer/csgobox/config/CsboxConfigDefaults.class`（非预期删除必须落成新 `-keep` 规则），`proguard-rules.pro` 需与新增反射面同步，并按 §3 质量门对 minified jar 跑 L4 清单
 - 资源层瘦身（已入库，默认构建即生效）：
-  - `scripts/optimize-terminal-model.py` — 终端机物品模型按体素网格消隐合并（1021→863 元素、6126→1696 面、JSON 434KB→165KB），逐面校验无损
+  - `scripts/terminal-model/` — 终端机物品模型重制工具链（`spec.py` 几何 + `paint_atlas.py` 256² 图集 + `check_model.py` 校验 + `render_preview.py` 软件渲染）：模型 7 元素 / 32 面 / 2.9 KB（紧凑 JSON + 160 色索引图集 3.5 KB；原 863 元素 / 1696 面 / 165 KB；2026-12-22 再压：去元素名/credit/默认 display 字段、裸 `0` 纹理键、`particle: #0`、整数 UV、MAXCOVERAGE 160 色，通道误差 ≤2/255）；旧体素脚本 `scripts/optimize-terminal-model.py` 仅作历史留存
   - `scripts/slim-optimize-png.py` — PNG 无损重编码（Pillow `optimize=True`），当前 9 个文件合计 −11.1 KB
   - 有损量化脚本 `scripts/slim-lossy.py` 与音效重编码 `scripts/slim-encode-sounds.sh` 仍为可选，未接入默认流程（需逐张目视验收）
 - 代码层死件清理（2026-12-13）：删掉三个零引用孤儿——`forge_1_18_2/emi/BoxEmiReload.java`（1.18.2 无 EMI 构建，`setRefresher` 永不被调用，同步包每次白算一遍注册表 hashCode）、`forge_1_18_2/create/CreatePlatformItems.java` 与 `fabric_1_21_1/create/CreatePlatformItems.java`（两个平台都没有对应 Create 构建，`DeployerBoxOpen` 未移植）。**不包含** `AnimRenderOps` 的生物预览动画内核——那是 2026-12-05 拍板保留的休眠地基（见 KEY-FILES.md），任何清理批次都不得触碰。

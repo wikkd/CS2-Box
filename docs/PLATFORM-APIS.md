@@ -376,9 +376,9 @@ TagParser.parseTag(tagStr) → TagParser.parseCompoundFully(tagStr);
 
 **文件指引**：`utils/HudVisibility.java`（仅 v26_2）、`gui/CsboxScreen.java`、`gui/CsboxProgressScreen.java`、`gui/pip/Icon3DRenderer.java`、`gui/pip/Icon3DRenderState.java`、`CsgoBox.java`、`gui/CsboxBulkResultScreen.java`
 
-### 10. forge_26_1_2 实验模块
+### 10. forge_26_1_2（正式发布平台）
 
-- **不是**正式平台：源码未提交、不在 CI 矩阵、不参与 mirror/镜像纪律
+- **正式平台**（自 2.0.0 起与 `v26_1_2` 同步发行）：源码入库、已接入 `build.yml` 九平台构建矩阵；不参与 `v26_1_2 → v26_2` 镜像纪律与 `AnimRenderOps` 漂移门禁
 - 由 `scripts/port-forge-2612.py` 从 v26_1_2 **机械转换** + 手工适配（MinecraftForge 64.1.0，Java 25）
 - 与 v26_1_2 差异集中在 **ForgeGradle 7.0.31 + Forge 事件总线**，MC 侧 API 与 v26_1_2 相同（`Identifier`、extract、PIP 等）
 - 开发时以 v26_1_2 为基准，跑 `scripts/port-forge-2612.py` 再手工修

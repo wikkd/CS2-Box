@@ -13,7 +13,7 @@
 | Gradle | 9.5.1(wrapper 自动下载) | 同左 | 同左 | 同左 |
 | NeoGradle / ForgeGradle / Loom | 7.1.38 | 7.1.38 | ForgeGradle 7.0.31 | Loom 1.17.21 |
 
-Java 版本必须与平台对应。Gradle Wrapper 自动下载对应 Gradle 版本。
+另有 `forge_26_1_2` / `forge_26_2`（Java 25）与 `fabric_26_1_2`（Java 25，**无** `--enable-preview`）两个 26.x 平台，版本要求同 26.x 线。Java 版本必须与平台对应。Gradle Wrapper 自动下载对应 Gradle 版本。
 
 验证 Java:
 
@@ -35,7 +35,7 @@ cd CS2-Box
 编辑 `gradle.properties`:
 
 ```properties
-active_versions=1.21.1  # 可选:1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
+active_versions=1.21.1  # 可选:1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / forge-1.18.2 / fabric-1.21.1 / fabric-26.1.2
 ```
 
 3. **验证 Gradle Wrapper**:
@@ -50,18 +50,18 @@ active_versions=1.21.1  # 可选:1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-2
 ./gradlew build
 ```
 
-成功构建后,JAR 位于 `v1_21_1/build/libs/csgobox-1.21.1-2.0.4.jar` 或 `v26_1_2/build/libs/csgobox-26.1.2-2.0.4.jar`（Forge 平台为 `csgobox-forge-<mc>-2.0.4.jar`,1.20.1 / 1.18.2 发布产物为 `-srg.jar` 重映射版;Fabric 平台为 `csgobox-fabric-1.21.1-2.0.4.jar`,见 [DEVELOPMENT.md](./DEVELOPMENT.md)）。
+成功构建后,JAR 位于 `v1_21_1/build/libs/csgobox-1.21.1-2.1.1.jar` 或 `v26_1_2/build/libs/csgobox-26.1.2-2.1.1.jar`（Forge 平台为 `csgobox-forge-<mc>-2.1.1.jar`,1.20.1 / 1.18.2 发布产物为 `-srg.jar` 重映射版;Fabric 平台为 `csgobox-fabric-<mc>-2.1.1.jar`,见 [DEVELOPMENT.md](./DEVELOPMENT.md)）。
 
 ## 首次运行
 
 ### 启动开发客户端
 
 ```bash
-# v26_1_2(默认)
-./gradlew :v26_1_2:runClient
-
-# v1_21_1
+# v1_21_1(默认，与 gradle.properties 的 active_versions 一致)
 ./gradlew :v1_21_1:runClient
+
+# v26_1_2
+./gradlew :v26_1_2:runClient
 ```
 
 启动后:
@@ -75,7 +75,7 @@ active_versions=1.21.1  # 可选:1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-2
 ### 启动专用服务端
 
 ```bash
-./gradlew :v26_1_2:runServer   # 或 :v1_21_1:runServer
+./gradlew :v1_21_1:runServer   # 或 :v26_1_2:runServer
 ```
 
 服务端启动后,从客户端连接 `localhost:25565` 即可加入带模组的世界。

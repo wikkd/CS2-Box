@@ -278,6 +278,10 @@ tasks.register('checkDistSafety') {
     group = 'verification'
     description = 'Issue #2 guard: entry class must not reference client-only types (dedicated-server dist crash).'
     dependsOn tasks.named('compileJava')
+    // ForgeGradle merge-source-sets folds resources into build/sourceSets/main,
+    // which is also the candidate path scanned below; declare the dependency so
+    // Gradle 9 does not reject the implicit task-output use.
+    dependsOn tasks.named('processResources')
     // NeoGradle emits build/classes/java/main; ForgeGradle/slime emits
     // build/sourceSets/main — probe both so the task works on all six
     // platforms.

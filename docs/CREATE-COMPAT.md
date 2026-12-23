@@ -69,6 +69,30 @@
   - `create/CreatePlatformItems.java` —— Create 台上物品读写反射层
   - `create/DeployerBoxOpen.java` —— `RightClickBlock` 监听器
 
+## 库存存储组件的自动化接入（2026-12-21）
+
+库存存储组件（`csgobox:weapon_crate`）除手动页面外，把存储视图以标准物品栏能力对外暴露，
+机械臂 / 漏斗 / 滑槽 / 管道可直接存取箱子与终端机：
+
+| 平台 | 接入方式 | 覆盖能力 |
+|---|---|---|
+| `forge_1_20_1` / `forge_1_18_2` | `BlockEntity#getCapability` + `LazyOptional`（1.20.1 `ForgeCapabilities.ITEM_HANDLER`，1.18.2 `CapabilityItemHandler.ITEM_HANDLER_CAPABILITY`） | 机械臂 / 漏斗 / 滑槽 / 管道存取 |
+| `forge_26_1_2` / `forge_26_2` | 同 Forge 线（`LazyOptional.of(...)` 内联注册） | 管道 / 漏斗存取（该时代无 Create 构建） |
+| `v1_21_1` | `block/entity/CrateAutomation`：`RegisterCapabilitiesEvent` + `Capabilities.ItemHandler.BLOCK` | 机械臂 / 漏斗 / 滑槽 / 管道存取 |
+| `v26_1_2` / `v26_2` / `fabric_1_21_1` / `fabric_26_1_2` | 漏斗/投掷器（`WorldlyContainer`）+ 比较器 | 无加载器物品栏能力（NeoForge 26.x 新 Transfer API / Fabric `ItemStorage` 未接），故机械臂/管道不可用；这些平台无 Create 构建 |
+
+- 槽位 = 存储条目索引（同种箱子/终端合占一格，和界面一致）；插入只接受 `ItemCsgoBox` 物品，
+  按箱定义合并、受 1000 件总上限裁剪，**溢出原样返还**——`simulate` 语义完整，
+  管道/机械臂探测不会吞物品。
+- **原版漏斗/投掷器（九平台全支持）**：方块实体同时实现 `WorldlyContainer`，走原版
+  `Container` 路径（不依赖加载器能力），六面都可存可取。两处防丢设计：
+  - 每格只上报**一份堆叠**（箱子 16 个），原版「整格取出」一次最多搬一份，不会把 1000 件的条目整格端走；
+  - `setItem` 按**上报计数做增量**（漏斗合并时会写回「上报数 + 1」，等价于加 1 件），
+    不会用显示值覆盖真实计数。
+- 红石：比较器输出存储饱满度 `ceil(总数 × 15 / 1000)`，空箱 0、满箱 15（九平台一致）。
+- 回归用例：`forge_1_20_1` GameTest `gt14 gametestWeaponCrateAutomationAndComparator`
+  （能力可达 / 模拟不落盘 / 满仓溢出返还 / 抽取计数 / 比较器 0-8-15 / 漏斗增量语义）。
+
 ## 已知边界
 
 - 传送带上的物品在移动：机械手激活瞬间物品需处于被点击 segment 的中心 ±0.75 格内
@@ -76,3 +100,4 @@
 - 机械手不产生动画回放（无 GUI），开箱直接完成；产物替换台位。
 - 批量的「一次开 N 箱」不适用于本联动（每次机械手动作开 1 箱）。
 - 26.x 平台待 Create 发布对应构建后，可用同一套反射层平移接入。
+- `fabric_1_21_1` / `forge_1_18_2` 没有对应 Create 构建，且原有零引用降级件 `create/CreatePlatformItems` 已于 2026-12-18 删除（本联动只在 `v1_21_1` / `forge_1_20_1` 两个平台存在）。

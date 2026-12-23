@@ -1,0 +1,17 @@
+{
+  "name": "LiveCheck Client Only",
+  "key": "minecraft:air",
+  "random": [
+    100,
+    0,
+    0,
+    0,
+    0
+  ],
+  "grade1": [
+    {
+      "id": "minecraft:stick",
+      "count": 1
+    }
+  ]
+}

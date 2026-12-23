@@ -1,0 +1,31 @@
+"""Bring a Java client window (by PID) to the foreground on Windows."""
+from __future__ import annotations
+import sys, time
+
+def focus_pid(pid: int) -> int:
+    if sys.platform != 'win32': return 0
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    proto = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    found = []
+    def cb(hwnd, _):
+        p = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+        if p.value == int(pid) and user32.IsWindowVisible(hwnd):
+            found.append(hwnd)
+        return True
+    user32.EnumWindows(proto(cb), 0)
+    n = 0
+    for h in found:
+        try:
+            user32.ShowWindow(h, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(h)
+            user32.BringWindowToTop(h)
+            n += 1
+        except Exception:
+            pass
+    return n
+
+if __name__ == '__main__':
+    print(focus_pid(int(sys.argv[1])))

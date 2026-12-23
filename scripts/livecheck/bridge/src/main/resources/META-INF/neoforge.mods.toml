@@ -1,0 +1,31 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="csbox_livebridge"
+version="0.1.0"
+displayName="CS2 Box LiveBridge (Test Harness)"
+authors="CS2-Box livecheck"
+description='''Client-side-only local HTTP observation/control bridge used by the livecheck test harness. It exposes GET /state and POST /action on 127.0.0.1:41521 (override with -Dcsbox.livebridge.port=...) so black-box tests can inspect screens and drive real clicks/keys against CS2 Box. Not a player-facing mod; never started on a dedicated server.'''
+
+[[dependencies.csbox_livebridge]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.csbox_livebridge]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.csbox_livebridge]]
+modId="csgobox"
+type="optional"
+versionRange="[2.0,)"
+ordering="NONE"
+side="CLIENT"

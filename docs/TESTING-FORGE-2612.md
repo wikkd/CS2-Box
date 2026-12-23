@@ -177,8 +177,8 @@ MCP_PORT=41502 python3 scripts/test_csbox_ext.py --skip-enter --port 41502
 > `csgobox-forge-26.1.2-1.0.6.jar` 校验通过（`assets/csgobox/items/` 5 个 1.0.6
 > 基线物品定义、无 2.0.0 线资产泄漏）。模块随 **1.0.6** 纳入 git 管理并发行。
 
-forge **不参与** 3 平台镜像纪律与 `build.yml` 构建矩阵（保持实验模块定位，
-直到 §7 路线落地并决定转正）。
+forge **不参与** AnimRenderOps 漂移门禁；`build.yml` 九平台构建矩阵自 2026-12 起
+包含本模块（实验模块定位已结束，2.0.0 起正式发布）。
 
 > **同步记录（2026-08-12，2.0.0 线首轮）**：机械移植 19 文件 + 手工适配
 > （ModItems / ModBlocks / CsboxConfig / AnimRenderOps / IconListTools /
@@ -221,11 +221,11 @@ forge **不参与** 3 平台镜像纪律与 `build.yml` 构建矩阵（保持实
   `src/main/java-forge`），forge 客户端内可加载 MCP server；`test_csbox.sh` /
   `test_csbox_ext.py` 已直接用于 forge L4（见 §5.3）。测试设施侧仍有一处已修复的
   启动竞态（config 异步加载导致 `startOnFirstTick` 崩溃），见报告 §2。
-- 不在 CI：`build.yml` / `pr-checks.yml` 矩阵均未含 `forge_26_1_2`；本流程的
-  脚本可先本地跑，接入 CI 时把 `scripts/test-forge-2612.sh` 挂进独立 job 即可。
+- CI：`build.yml` 九平台矩阵自 2026-12 起含 `forge_26_1_2`（编译 + 冒烟 + 打包）；
+  `pr-checks.yml` 仍不含。`scripts/test-forge-2612.sh` 仍可本地独立跑（L0–L3 门禁）。
 - GameTest：`build.gradle` 已配置 `gameTestServer` run 且开启
-  `forge.enabledGameTestNamespaces=csgobox`，但当前无 `@GameTest` 用例
-  （与仓库其余平台一致）；开箱主流程是客户端 GUI + 服务端包，GameTest 覆盖价值有限。
+  `forge.enabledGameTestNamespaces=csgobox`，但上游 26.x Forge 无测试注册路径，
+  代码注册的用例进不了运行时（见 `docs/TESTING-PIPELINE.md` §L3 已知平台限制）。
 
 **TestHelper 移植到 MinecraftForge — 已落地（2026-08-11）**
 

@@ -1,6 +1,6 @@
 # 平台差异矩阵（自 AGENTS.md 迁出 · 2026-11-29）
 
-### 平台 Java 文件差异矩阵（2026-12-01 重数：含 2.1.1 线的 Trade Up 配方/掉落源事件/KubeJS 事件扩充等）
+### 平台 Java 文件差异矩阵（2026-12-21 重数：含 2.1.1 线的 Trade Up 配方/掉落源事件/KubeJS 事件扩充/库存存储组件等）
 
 | 文件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 |
 |------|:-------:|:-------:|:-----:|:------------:|:----------:|:------------:|
@@ -16,21 +16,23 @@
 | `PacketSyncBoxDefinitions` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Networking`（Forge 专用） | — | — | — | ✅ | ✅ | ✅ |
 | Create 集成 | 4 文件 | ❌ | ❌ | — | — | 4 文件 |
-| **文件数** | **118** | **111** | **112** | **98** | **99** | **123** |
+| 库存存储组件（`WeaponCrate*` + `PacketStorageState/View`，6 文件） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **文件数** | **127** | **116** | **117** | **103** | **104** | **132** |
 
 - **刷新纪律**：文件数格子易过期（上一次「刷新」只改了标题没改数字），改矩阵必须实际 `find <module>/src/main/java -name '*.java' | wc -l` 重数后再填。
 
-### 新平台补充矩阵（2026-12-01 重数，`fabric_1_21_1` / `forge_1_18_2`，文件数实数）
+### 新平台补充矩阵（2026-12-21 重数，`fabric_1_21_1` / `forge_1_18_2` / `fabric_26_1_2`，文件数实数）
 
 | 项目 | fabric_1_21_1 | forge_1_18_2 | fabric_26_1_2 |
 |---|---|---|---|
 | TACZ compat | ✅ 2 文件（`compat/TaczInspectViewport(Impl)`，TaCZ: Refabricated，FP 检视 + 3D 枪械渲染） | ✅ 2 文件（`compat/TaczInspectViewport(Impl)`，**FP 检视接入**（2026-11-27，见「1.18.2 TACZ 检视接入」条）；数据级联动：物品校验，编译对**包内签名桩**——`scripts/tacz-stub-1182-src/` 由 Gradle `taczStubJar` 任务在构建内编译，fresh clone 零准备） | ❌（Refabricated 无 26.1.2 线，同 v26_1_2） |
-| JEI / REI / EMI | ✅ 4 / ✅ 3 / ✅ 3 | ✅ 4 / ✅ 3 / ⚠️ 1（`emi/BoxEmiReload` 守卫桩，1.18.2 无 EMI 构建） | ✅ 4（JEI 29.x）/ ✅ 3（REI 26.1.819，rei_client entrypoint+architectury compileOnly）/ ❌（26.x 无 EMI，同 v26_1_2） |
+| JEI / REI / EMI | ✅ 4 / ✅ 3 / ✅ 3 | ✅ 4 / ✅ 3 / ❌（1.18.2 无 EMI 构建；旧 `BoxEmiReload` 守卫桩已于 2026-12-18 删除） | ✅ 4（JEI 29.x）/ ✅ 3（REI 26.1.819，rei_client entrypoint+architectury compileOnly）/ ❌（26.x 无 EMI，同 v26_1_2） |
 | Jade / TOP / WTHIT | ✅ 3 / ❌ / ✅ 2（+mcshared 1） | ✅ 3 / ❌ / ❌（1.18.2 无 WTHIT 构建，mcshared/wthit 排除编译） | ✅ 3（Jade 26.1.11+fabric）/ ❌（无 fabric 构建）/ ✅ 3（WTHIT fabric-19.0.2） |
-| Create | ⚠️ 1（`create/CreatePlatformItems` 反射降级，无 Fabric 构建） | ⚠️ 1（同左，1.18.2 API 差异未移植 deployer） | ❌（无 26.1.2 fabric 构建，同 v26_1_2 降级集） |
+| Create | ❌（无 Fabric 构建；旧 `CreatePlatformItems` 反射降级件已于 2026-12-18 删除） | ❌（1.18.2 API 差异未移植 deployer；旧件同日删除） | ❌（无 26.1.2 fabric 构建，同 v26_1_2 降级集） |
 | `PacketSyncBoxDefinitions` / Networking | ✅ / —（Fabric custom payload） | ✅ / `Networking`（SimpleChannel，FG5） | ✅ / `net/Networking`+`FabricPayloadContext`（26.x fabric: PayloadTypeRegistry.serverboundPlay/clientboundPlay） |
+| 库存存储组件（6 文件） | ✅ | ✅ | ✅ |
 | 3D 检视/预览 | `utils/CsboxPreviewManager`+`ItemPreviewStrategies`（FIXED 上下文直渲） | 同左（1.21.1 镜像） | **PIP 六件+AnimRenderOps 整体平移**（fabric rendering-v1 `PictureInPictureRendererRegistry` 等价 NeoForge 注册事件；AW 放开 GuiGraphicsExtractor.guiRenderState 字段提交） |
-| **文件数** | **113** | **102** | **115（2026-12-05 首建实数：79 机械+胶水/事件/注册/配置手工件+gametest；未计 test）** |
+| **文件数** | **121** | **109** | **119（2026-12-21 重数）** |
 
 - **fabric_26_1_2 首建要点（2026-12-05，非混淆时代）**：MC 26.1+ 无混淆 → Fabric 原生 mojmap 运行、新 Loom 插件 `net.fabricmc.fabric-loom`（无 mappings 行、无 mod* 配置、plain jar 即产物）；AW 头 `accessWidener v1 official`；compile 用 `release=25` 无 `--enable-preview`（NeoForge 线专属）；dev loader 0.20.1（0.18.4 内置 MixinExtras 0.5.4 与 Fabric Mixin 0.17.4 编译的 @Redirect 不兼容→FishingHook 变换崩，jar 内嵌 0.5.5 兜底旧 loader，artifact 从 loader jar 提取入 local-repo——maven.llamalad7.dev 校园网不可达）；gametest API 不在 fat jar、显式钉 4.0.19+867b87624c（fabric 自带 @GameTest 注解，vanilla 注解已删）；26.x 专属坑（javap 实证）：`GuiGraphicsExtractor.submitPictureInPictureRenderState`/`MenuScreens.register`/`BlockEntityType` 构造器+BlockEntitySupplier/`PoiTypes.registerBlockStates` 均 NeoForge 补丁或已私有化（AW 四条解决）、`CreativeModeTab.builder` 需 (Row,int) 且无 withTabsBefore、`Item.Properties` 必须 `setId(ResourceKey)`、配方材料=裸字符串（时代副本见 RECIPE-AND-TESTING.md）、`PayloadTypeRegistry.playC2S/S2C→serverboundPlay/clientboundPlay`、`UseItemCallback` 返回 InteractionResult。GameTest **在跑且绿**（All 13 required tests passed，无 1.21.1 fabric 的 LanguageMixin 阻断）。
 

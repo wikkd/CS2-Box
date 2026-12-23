@@ -7,8 +7,10 @@ import com.reclizer.csgobox.fabric_26_1_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.fabric_26_1_2.item.ItemTerminal;
 import com.reclizer.csgobox.fabric_26_1_2.menu.WeaponCrateMenu;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -36,7 +38,7 @@ import java.util.List;
  * with a children list of {Stack (ItemStack.CODEC), Count} records — manual
  * so counts above 99 survive.</p>
  */
-public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider {
+public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider, WorldlyContainer {
 
     public static final class Entry {
         private final ItemStack stack;
@@ -113,6 +115,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider 
         return -1;
     }
 
+    @Override
     public boolean stillValid(Player player) {
         if (level == null || level.getBlockEntity(worldPosition) != this) {
             return false;
@@ -217,6 +220,108 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider 
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         super.preRemoveSideEffects(pos, state);
         dropAllContents(level, pos);
+    }
+
+    // ---- Container / hopper compat ----------------------------------------
+
+    /**
+     * Vanilla automation (hoppers, droppers, dispensers) reaches the crate
+     * through {@link WorldlyContainer}: 54 slots = entry indices, each one
+     * reporting at most a single stack so a vanilla "take the whole slot" move
+     * can never swallow a 1000-item entry. {@link #setItem} is a delta against
+     * the reported count — the hopper's merge path writes "reported + 1" back,
+     * which must add exactly one item instead of replacing the entry.
+     */
+    private static final int[] ALL_SLOTS = allSlots();
+
+    private static int[] allSlots() {
+        int[] slots = new int[WeaponCrateMenu.GRID_SIZE];
+        for (int i = 0; i < slots.length; i++) {
+            slots[i] = i;
+        }
+        return slots;
+    }
+
+    @Override
+    public int getContainerSize() {
+        return WeaponCrateMenu.GRID_SIZE;
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return totalCount() == 0;
+    }
+
+    @Override
+    public ItemStack getItem(int slot) {
+        if (slot < 0 || slot >= entries.size()) {
+            return ItemStack.EMPTY;
+        }
+        Entry entry = entries.get(slot);
+        ItemStack out = entry.stack.copy();
+        out.setCount(Math.min(entry.count, Math.max(1, out.getMaxStackSize())));
+        return out;
+    }
+
+    @Override
+    public ItemStack removeItem(int slot, int amount) {
+        return take(slot, amount);
+    }
+
+    @Override
+    public ItemStack removeItemNoUpdate(int slot) {
+        return take(slot, getItem(slot).getCount());
+    }
+
+    @Override
+    public void setItem(int slot, ItemStack stack) {
+        int reported = getItem(slot).getCount();
+        int incoming = stack.isEmpty() ? 0 : stack.getCount();
+        int delta = incoming - reported;
+        if (delta > 0) {
+            if (!isStorable(stack)) {
+                return;
+            }
+            int room = StorageRules.remaining(totalCount());
+            if (room <= 0) {
+                return;
+            }
+            if (findEntry(normalize(stack)) < 0 && entries.size() >= WeaponCrateMenu.GRID_SIZE) {
+                return;
+            }
+            insert(stack.copy(), Math.min(delta, room), entries.size());
+        } else if (delta < 0 && slot >= 0 && slot < entries.size()) {
+            take(slot, -delta);
+        }
+    }
+
+    @Override
+    public void clearContent() {
+        entries.clear();
+        setChanged();
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        if (!isStorable(stack) || StorageRules.remaining(totalCount()) <= 0) {
+            return false;
+        }
+        return findEntry(normalize(stack)) >= 0 || entries.size() < WeaponCrateMenu.GRID_SIZE;
+    }
+
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        return ALL_SLOTS;
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return canPlaceItem(slot, stack);
+    }
+
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return slot >= 0 && slot < entries.size();
     }
 
     // ---- MenuProvider ------------------------------------------------------

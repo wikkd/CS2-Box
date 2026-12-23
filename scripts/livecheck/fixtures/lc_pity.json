@@ -1,0 +1,46 @@
+{
+  "name": "LiveCheck Pity",
+  "key": "minecraft:air",
+  "random": [
+    50,
+    20,
+    15,
+    10,
+    5
+  ],
+  "pity": {
+    "grade": "classified",
+    "every": 100,
+    "first_open": true
+  },
+  "grade1": [
+    {
+      "id": "minecraft:stone",
+      "count": 1
+    }
+  ],
+  "grade2": [
+    {
+      "id": "minecraft:iron_ingot",
+      "count": 1
+    }
+  ],
+  "grade3": [
+    {
+      "id": "minecraft:diamond",
+      "count": 1
+    }
+  ],
+  "grade4": [
+    {
+      "id": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "grade5": [
+    {
+      "id": "minecraft:diamond_block",
+      "count": 1
+    }
+  ]
+}

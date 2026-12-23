@@ -1,0 +1,45 @@
+{
+  "name": "LiveCheck Wear",
+  "key": "minecraft:air",
+  "random": [
+    100,
+    0,
+    0,
+    0,
+    0
+  ],
+  "grade1": [
+    {
+      "id": "minecraft:diamond_sword",
+      "count": 1
+    }
+  ],
+  "grade2": [
+    {
+      "id": "minecraft:iron_sword",
+      "count": 1
+    }
+  ],
+  "grade3": [
+    {
+      "id": "minecraft:diamond",
+      "count": 1
+    }
+  ],
+  "grade4": [
+    {
+      "id": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "grade5": [
+    {
+      "id": "minecraft:diamond_block",
+      "count": 1
+    }
+  ],
+  "wear": [
+    0.15,
+    0.55
+  ]
+}

@@ -137,7 +137,12 @@ public class WeaponCrateScreen extends AbstractContainerScreen<WeaponCrateMenu> 
     /** Abbreviated stored count on each occupied grid cell. */
     private void renderCountOverlay(GuiGraphics gg) {
         gg.pose().pushPose();
-        gg.pose().translate(0.0F, 0.0F, 200.0F);
+        // Vanilla draws slot items at z 150 on top of the slot's own +100
+        // (GuiGraphics.renderItem), and draws its stack counts at +300. A
+        // lower overlay depth put the digits *inside* the 3D box model, which
+        // occluded them down to a few stray pixels ("quantity display looks
+        // broken", 2026-12-21).
+        gg.pose().translate(0.0F, 0.0F, 300.0F);
         for (int cell = 0; cell < WeaponCrateMenu.GRID_SIZE; cell++) {
             int count = menu.storedCount(cell);
             if (count <= 0) {

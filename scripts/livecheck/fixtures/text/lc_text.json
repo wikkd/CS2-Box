@@ -1,0 +1,26 @@
+{
+  "priority": 0,
+  "styles": {
+    "lc_orange": {
+      "color": "#DB8845",
+      "bold": true
+    }
+  },
+  "blocks": [
+    {
+      "when": {
+        "boxes": [
+          "lc_plain"
+        ]
+      },
+      "base": "blue",
+      "lines": [
+        "LiveCheck examine text v1",
+        {
+          "text": "SERVER-TEXT-MARKER-V1",
+          "style": "lc_orange"
+        }
+      ]
+    }
+  ]
+}

@@ -21,7 +21,7 @@
 | [STRUCTURE-LOOT.md](STRUCTURE-LOOT.md) | 结构战利品表注入约定（RP-04 形态 C：数据包覆盖 + 时代矩阵 + 模板） |
 | [box-schema/](box-schema/) | 箱子与价格表 JSON Schema（IDE 补全 + box-editor 内嵌） |
 | [examples/](examples/) | 箱子配置示例 |
-| [tutorials/](tutorials/) | 在线教程（`/csbox help` 可点击链接打开；v2.0.4 起包内不再内置） |
+| [tutorials/](tutorials/) | 在线教程（`/csbox help` 可点击链接打开；v2.0.4 起包内不再内置）。文件名带版本号仅为归档习惯（现含 v1.0.6 ~ v2.0.3 历史版本），最新版 = `_tutorial_v2.0.3*.md` |
 
 ## 开发流程
 
@@ -50,6 +50,8 @@
 | [TESTING.md](TESTING.md) | 测试总览 |
 | [TESTING-PIPELINE.md](TESTING-PIPELINE.md) | 测试分层（L1–L5）与 GameTest 编写须知 |
 | [RUNTIME-UI-TESTING.md](RUNTIME-UI-TESTING.md) | 运行时 UI 回归清单 |
+| [LIVECHECK.md](LIVECHECK.md) | 真实客户端 `D:\minceraft` + 专用服务端 LiveCheck（随机联动模组排列、收包/同步） |
+| [LIVECHECK-REPORT.md](LIVECHECK-REPORT.md) | LiveCheck 首轮结果（2026-12-23，83 PASS / 0 FAIL / 1 WARN） |
 | [TEST-HELPER-MOD-SPEC.md](TEST-HELPER-MOD-SPEC.md) | TestHelper dev 模组（全输入日志） |
 
 ## 兼容与公开 API

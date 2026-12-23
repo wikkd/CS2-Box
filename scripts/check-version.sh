@@ -55,8 +55,11 @@ while IFS= read -r toml; do
   TOMLS+=("$toml")
 # Prune build/runtime artifact dirs (build/neoForm etc. can be hundreds of MB
 # and make a full-tree find take minutes; manifests only live under src/).
+# scripts/ is pruned as well: the livecheck test harness ships its own
+# standalone mod manifest with its own version, it is not a platform module
+# and Gradle never injects ${mod_version} into it.
 done < <(find . \
-  \( -type d \( -name build -o -name run -o -name runs -o -name bin -o -name dist \) -prune \) -o \
+  \( -type d \( -name build -o -name run -o -name runs -o -name bin -o -name dist -o -name scripts \) -prune \) -o \
   \( -type f -path '*/src/main/resources/META-INF/*.toml' -print \) 2>/dev/null \
   | sed 's#^\./##' | sort)
 

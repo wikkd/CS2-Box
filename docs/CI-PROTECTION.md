@@ -17,19 +17,21 @@
 | `26.1.2 (Java 25)` | `build.yml` → `build` job（matrix 行 26.1.2） | 26.1.2 编译 + 冒烟测试 + 打包 |
 | `26.2 (Java 25)` | `build.yml` → `build` job（matrix 行 26.2） | 26.2 编译 + 冒烟测试 + 打包 |
 | `fabric-1.21.1 (Java 21)` | `build.yml` → `build` job（matrix 行 fabric-1.21.1） | Fabric 1.21.1 编译 + 冒烟 + `remapJar` |
+| `fabric-26.1.2 (Java 25)` | `build.yml` → `build` job（matrix 行 fabric-26.1.2） | Fabric 26.1.2 编译 + 冒烟 + 打包 |
 | `forge-1.18.2 (Java 17)` | `build.yml` → `build` job（matrix 行 forge-1.18.2） | Forge 1.18.2 编译 + 冒烟测试 + 打包 |
 | `forge-1.20.1 (Java 17)` | `build.yml` → `build` job（matrix 行 forge-1.20.1） | Forge 1.20.1 编译 + 冒烟测试 + 打包 |
 | `forge-26.1.2 (Java 25)` | `build.yml` → `build` job（matrix 行 forge-26.1.2） | Forge 26.1.2 编译 + 冒烟测试 + 打包 |
 | `forge-26.2 (Java 25)` | `build.yml` → `build` job（matrix 行 forge-26.2） | Forge 26.2 编译 + 冒烟测试 + 打包 |
-| `common unit tests + checks` | `build.yml` → `common-test` job | 版本同步 / AnimRenderOps 漂移 / 平台镜像漂移 / CONSTRAINT-001 / compat-pack id 核查 / common 单测 |
-| `GameTest 1.21.1` | `gametest.yml` → `gametest` job（matrix 行 1.21.1） | GameTest 集成测试（6 用例，exit 码 = 失败用例数） |
-| `GameTest 26.1.2` | `gametest.yml` → `gametest` job（matrix 行 26.1.2） | GameTest 集成测试（6 用例 + vanilla always_pass） |
-| `GameTest 26.2` | `gametest.yml` → `gametest` job（matrix 行 26.2） | GameTest 集成测试（6 用例 + vanilla always_pass） |
-| `GameTest forge-1.18.2` | `gametest.yml` → `gametest` job（matrix 行 forge-1.18.2） | GameTest 集成测试（6 用例） |
-| `GameTest forge-1.20.1` | `gametest.yml` → `gametest` job（matrix 行 forge-1.20.1） | GameTest 集成测试（6 用例） |
+| `common unit tests + checks` | `build.yml` → `common-test` job | 版本同步 / AnimRenderOps 漂移 / 平台镜像漂移 / CONSTRAINT-001 / compat-pack id 核查 / 热类可选模组引用 / 语言键集与占位符 / 时代副本 / 物品模型定义 / 门禁自测 / common 单测 |
+| `GameTest 1.21.1` | `gametest.yml` → `gametest` job（matrix 行 1.21.1） | GameTest 集成测试（12 用例，exit 码 = 失败用例数） |
+| `GameTest 26.1.2` | `gametest.yml` → `gametest` job（matrix 行 26.1.2） | GameTest 集成测试（12 用例 + vanilla always_pass） |
+| `GameTest 26.2` | `gametest.yml` → `gametest` job（matrix 行 26.2） | GameTest 集成测试（12 用例 + vanilla always_pass） |
+| `GameTest forge-1.18.2` | `gametest.yml` → `gametest` job（matrix 行 forge-1.18.2） | GameTest 集成测试（12 用例） |
+| `GameTest forge-1.20.1` | `gametest.yml` → `gametest` job（matrix 行 forge-1.20.1） | GameTest 集成测试（13 用例） |
+| `GameTest fabric-26.1.2` | `gametest.yml` → `gametest` job（matrix 行 fabric-26.1.2） | GameTest 集成测试（12 用例 + vanilla always_pass） |
 | `PR description check` | `pr-checks.yml` → `description` job | PR 描述模板与自查勾选校验 |
 
-> 注：全部 15 个 check 均为真实执行（GameTest 自 2026-11-07 起五平台各 6 用例全绿）。
+> 注：全部 17 个 check 均为真实执行（GameTest 自 2026-11-07 起五平台各 6 用例全绿，2026-11-27 扩到 11 用例、2026-12 起 12–13 用例、2026-12-05 接入 fabric_26_1_2）。
 > `fabric_1_21_1` 的 GameTest 套件已就位但 dev 运行被上游 Loom bug 阻断（见 `docs/PORTING-fabric.md`），
 > 未入矩阵；`box-editor-smoke.yml`（Playwright 冒烟）为独立工作流，可选加入 Required。
 

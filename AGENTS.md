@@ -31,6 +31,11 @@
 ./gradlew :common:test                                 # common 单元测试 (JUnit 5)
 ```
 
+- **提交前静态门禁**：`scripts/preflight.sh`（默认 10 道，秒级，不调 Gradle；
+  `--with-gradle` 追加 `:common:test` + 架构约束；发布前用 `--strict-jar
+  --require-jars`）。新增检查项时必须同步在 `scripts/check-gates-selftest.py`
+  里补一条「坏夹具必须失败」的用例——否则门禁可能悄悄退化成 no-op。
+
 - **Java**: 21（legacy 平台）/ 25 + `--enable-preview`（v26_1_2/v26_2）/ 25 **无** preview（fabric_26_1_2：fabric-api 不带 preview 类，我们的 jar 不能要求玩家 JVM 开 preview）。toolchain 由各模块 build.gradle 指定。
 - **每次 Gradle 调用只能构建一个 MC 版本**（NeoGradle userdev IDEA 扩展冲突，历史限制）。用 `-Pactive_versions=<v>` 覆盖 `gradle.properties` 的默认值（当前默认 1.21.1，便于 IDEA 直接导入 v1_21_1 模块；CI 与各 run 配置均显式传 `-P`，不受默认影响）。
 - **NeoGradle 全平台统一 7.1.38**（含 v1_21_1/3/4/5——曾用 7.0.171，与 Gradle wrapper 9.5.1 配置阶段不兼容已升级）。wrapper 9.5.1 满足全部模块（forge_26_1_2 的 ForgeGradle 7 要求 ≥9.3）。

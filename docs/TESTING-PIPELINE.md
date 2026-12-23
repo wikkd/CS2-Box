@@ -23,8 +23,29 @@
 | 镜像漂移门禁 | `scripts/check-platform-drift.py --baseline …` | 26 系镜像家族越界改动 |
 | 架构约束 | `:common:checkCommonArchitecture` | CONSTRAINT-001（common 禁 import MC） |
 | compat-pack id 核查 | `scripts/check-ids.py` | 联动包 JSON 语法/结构/id 合法性 |
+| 热类可选模组引用 | `scripts/check-hot-class-refs.py` | 2.1.0 崩溃类：热类带 TACZ/Curios 类型，未装即 `NoClassDefFoundError`（类验证期） |
+| 语言键集/占位符 | `scripts/check-lang-parity.py` | 缺键回落原始键名、`%s` 数量不一致导致 `String.format` 运行时抛错、重复键静默覆盖 |
+| 时代副本 | `scripts/check-era-resources.py` | common 加了配方/战利品/成就却漏补 1.18.2/1.20.1 复数副本或 26.x 裸串副本 |
+| 物品模型定义 | `scripts/check-item-definitions.py` | 26.x `assets/<ns>/items/` 家族集合漂移、模型/贴图引用悬空（紫黑图标，dev 不可见） |
+| 发布 jar 内容 | `scripts/check-jar-contents.py` | 元数据/版本注入/关键资源缺失、jar 比源码旧（2026-12-23 陈旧 jar 事故） |
+| dev 缓存完整性 | `scripts/check-dev-cache.py` | launch classpath 里的 jar 坏一个条目就报 vanilla 类 ASM 错（2026-12-23 Forge 1.20.1 `DropperBlockEntity.class` CRC 事故） |
+| 门禁自测（meta） | `scripts/check-gates-selftest.py` | 门禁本身退化成 no-op：每个门禁必须拒绝它的坏夹具 |
 
-本地等价入口：`./gradlew :common:test` + 上述脚本逐个跑。
+本地等价入口：`scripts/preflight.sh`（默认十一道静态门禁，秒级；`--with-gradle`
+追加单测与架构约束；`--strict-jar --require-jars` 为发布前口径）。
+
+**三条门禁对应的历史事故**（新增检查时优先补同类门禁，而不是只修当时那一处）：
+
+- `check-hot-class-refs.py` ← 2.1.0 拆解台崩溃：`AnimRenderOps` 直接持有
+  `BedrockModel` 等 TACZ 类型，未装 TACZ 的客户端一碰就崩。门禁在**源码**
+  （白名单外的 import）与**字节码**（常量池斜杠形态类型引用）两层拦；
+  反射字符串（`resolveTaczClass("com.tacz...")`）不参与类验证，显式放行。
+- `check-jar-contents.py` ← 2026-12-23 `fabric_1_21_1` 发布 jar 停留在旧构建：
+  Loom 的 `jar` 只写 `build/devlibs/`，`build/libs` 是陈旧产物，武器箱资源整体缺失。
+- `check-era-resources.py` ← 武器箱批次要求「四份时代副本」（common 单数 /
+  旧 Forge 复数 / fabric 26.x 裸串），漏一份就是某个平台静默缺配方。
+- `check-item-definitions.py` ← 26.x 把物品模型挪到 `assets/<ns>/items/`，五个平台
+  各写一份，漏写或贴图引用悬空就是紫黑图标——dev 环境里模型目录不同，永远看不出。
 
 ## L2 — 平台编译矩阵（`build.yml` → `build` job）
 
@@ -32,28 +53,35 @@
 本地全量验证用 `local-tmp/grade-build.sh` 的串行链（构建互斥探测规则见
 AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 
+每个平台 assemble 之后追加两道**产物门禁**（dev 运行永远覆盖不到的层）：
+
+- `scripts/check-jar-contents.py --module <m> --strict --require-all`——
+  元数据/版本注入/关键资源进包、jar 不旧于源码；
+- `scripts/check-hot-class-refs.py --bytecode-only`——热类编译产物常量池零
+  可选模组引用（这是权威检查，源码检查只是早期防线）。
+
 ## L3 — GameTest 集成测试（`gametest.yml`）
 
 在真实专用服务器内（flat world、无 GPU、headless）跑服务端权威链路，
 跑完 `System.exit(失败用例数)`，CI 拿退出码当门禁。
 
-**6 平台矩阵**（2026-11-07 扩展并实跑全绿，2026-11-27 扩到 11 用例，2026-12-05 接入 fabric_26_1_2）：同一套
-11 用例（6 条开箱主链 + 终端机 3 小时超时销毁、坏箱子配置优雅报错、指令树全量、
-item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 wire 往返）
-在六个代表平台上跑——每个平台的开箱执行器、GRADE 印记、mock 玩家 API、模板时代
-都不一样，平台移植本身就是回归面（Inventory.add 消耗语义 bug 只在 packet 族四平台
-修、26.x OpenService 家族本来就不经同一代码）。26.x 平台上 vanilla 数据包自带 1 个
-`always_pass` 示例用例，所以总数显示 12——本模组贡献 11。
+**6 平台矩阵**（2026-11-07 扩展并实跑全绿，2026-11-27 扩到 11 用例，2026-12-05 接入 fabric_26_1_2，
+2026-12-19 起 12–13 用例）：同一套用例（6 条开箱主链 + 终端机 3 小时超时销毁、坏箱子配置优雅报错、
+指令树全量、item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 wire 往返、
+军火商报价解析）在六个代表平台上跑，`forge_1_20_1` 另有库存存储组件用例（gt13）——每个平台的
+开箱执行器、GRADE 印记、mock 玩家 API、模板时代都不一样，平台移植本身就是回归面
+（Inventory.add 消耗语义 bug 只在 packet 族四平台修、26.x OpenService 家族本来就不经同一代码）。
+26.x 平台上 vanilla 数据包自带 1 个 `always_pass` 示例用例，所以 26.x 总数比本模组多 1。
 
 | 平台 | 任务 | 注册机制 | 模板目录 / DataVersion | mock 玩家 | 实跑 |
 |---|---|---|---|---|---|
-| v1_21_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structure/` 3955 | `makeMockPlayer(GameType)` | ✅ 11/11 |
-| v26_1_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4790 | `makeMockPlayer(GameType)` | ✅ 11/11+vanilla |
-| v26_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4903 | `makeMockPlayer(GameType)` | ✅ 11/11+vanilla |
-| forge_1_18_2 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 2975 | `makeMockPlayer()`（无参） | ✅ 11/11 |
-| forge_1_20_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 3465 | `makeMockSurvivalPlayer()`（无参） | ✅ 11/11 |
+| v1_21_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structure/` 3955 | `makeMockPlayer(GameType)` | ✅ 12/12 |
+| v26_1_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4790 | `makeMockPlayer(GameType)` | ✅ 12/12+vanilla |
+| v26_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4903 | `makeMockPlayer(GameType)` | ✅ 12/12+vanilla |
+| forge_1_18_2 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 2975 | `makeMockPlayer()`（无参） | ✅ 12/12 |
+| forge_1_20_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 3465 | `makeMockSurvivalPlayer()`（无参） | ✅ 15/15（含存储组件 + 存储包负向边界） |
 | fabric_1_21_1 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ⛔ 见下 |
-| fabric_26_1_2 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint（@GameTest 注解 v1，无 FabricGameTest 接口） | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ✅ 11/11+vanilla（本地 gameTestServer，2026-12-05） |
+| fabric_26_1_2 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint（@GameTest 注解 v1，无 FabricGameTest 接口） | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ✅ 12/12+vanilla（本地 gameTestServer，2026-12-05） |
 
 **已知平台限制**：
 - `forge_26_1_2` / `forge_26_2` 暂无 GameTest 覆盖——MinecraftForge 26.x 保留了
@@ -84,6 +112,13 @@ item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 
   1.20.1/1.18.2 的 `TextColor` 组件 JSON 解码拒收 ARGB hex（`>#FFFFFF`），
   彩色箱子名同步到客户端后掉色——修法为同步包在 writeComponent 旁携带原始
   int 颜色、read 侧 `withColor` 还原（forge 两线 `BoxDefinition.encode/decode`）。
+  后续扩展两例：军火商报价解析（`gametestArmsDealerOffersResolve`，2026-12 批）、
+  库存存储组件规则（`gametestWeaponCrateStorageRules`，仅 `forge_1_20_1`；
+  同种合并 / 终端按箱定义归一 / 总量上限 / 搜索 / 包往返 / 服务端整形点击 /
+  拆块掉落，2026-12-19）。
+  存储包负向边界（`gametestStoragePacketBounds`，`forge_1_20_1`，2026-12-23）：
+  超长 query 解码拒绝、负数页号/负数页容量拒绝、55 格页在分配前拒绝、
+  54 格与 >99 计数往返保真——客户端伪造包的解码面都在 GameTest 内闭合。
 - **开箱执行器接缝**：packet 族四平台直接调
   `BoxOpenExecutor.execute(player, box, true, true)`；NeoForge 26.x 族调
   `OpenService.openSingle(player, box)`（2026-11-07 从 packet handler 里
@@ -170,6 +205,19 @@ item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 
   `Failed to synchronize registry data from server`（2.0.1 联机事故形态）。
   无法自动化的原因：客户端 GL 表面抓取不在现有自动化工具射程内
   （dev runClient 自动点连接同样受阻）；保留为人工清单项。
+- **LiveCheck（真实客户端 + 专用服务端，2026-12-23 新增）**：`scripts/livecheck/`
+  直接驱动 `D:\minceraft` 的 HMCL 生产式客户端与独立 NeoForge 21.1.268 服务端：
+  按 seed 随机排列/组合适配联动模组做真实 GUI 启动冒烟（含无 TACZ 等缺模组场景），
+  并覆盖真实客户端登录收包、配置/检视文字/报价上限同步、`/csbox reload` 在线更新、
+  开箱/终端/武器箱/回收机/批量等 E2E；`docs/LIVECHECK.md`、`scripts/livecheck/README.md`。
+  这是对上述人工清单的自动化补充，不替代真实双客户端/GL 人工抽查。
+- **LiveCheck 性能与视觉探针（2026-12-23 新增）**：sync 场景附带
+  `S13 perf`（服务端 MSPT < 50ms / TPS ≥ 18、客户端 FPS、桥接读取延迟中位数
+  < 250ms、武器箱开屏 < 5s——阈值刻意宽松，只抓数量级回归）与
+  `S15 视觉截图`（bridge `screenshot` 动作 → 原版 `Screenshot.grab` 抓真实帧缓冲；
+  纯黑/白帧记 SKIP，GDI 兜底帧明确不采信；`scripts/livecheck/baselines/<name>.png`
+  存在时做像素差分，基线由维护者目视认可后入库）；武器箱存取另跑短 soak
+  （默认 3 轮 + 5 次开关屏）。
 
 ## L5 — 发布渠道 soak
 

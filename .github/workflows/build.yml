@@ -141,6 +141,18 @@ jobs:
       - name: Assemble jar
         run: ./gradlew :${{ matrix.module }}:${{ matrix.assemble_task || 'jar' }} -Pactive_versions=${{ matrix.version_key }} --console=plain
 
+      # Two release-artifact gates that a dev run can never cover:
+      #  - jar contents: metadata/resources/version injection actually made it in
+      #    (the 2026-12-23 stale-jar incident shipped a jar without crate assets);
+      #  - hot classes: compiled AnimRenderOps/ItemPreviewStrategies must carry
+      #    zero optional-mod (TACZ/Curios) type references — the 2.1.0 crash was
+      #    a NoClassDefFoundError at JVM class-verification time.
+      - name: Verify release jar contents
+        run: python3 scripts/check-jar-contents.py --module ${{ matrix.module }} --strict --require-all
+
+      - name: Verify hot classes carry no optional-mod references (bytecode)
+        run: python3 scripts/check-hot-class-refs.py --bytecode-only
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -191,6 +203,31 @@ jobs:
       # mirror needed in CI — registry cross-references stay local-only).
       - name: Check compat-pack box JSON ids
         run: python3 scripts/check-ids.py
+
+      # Meta-gate: every static gate below must still reject its deliberately
+      # broken fixture, otherwise the check silently rotted into a no-op.
+      - name: Gate selftest (meta)
+        run: python3 scripts/check-gates-selftest.py
+
+      # Hot classes (every player loads them) must not even *import* optional
+      # compileOnly mods: JVM class verification resolves type assignability
+      # before any gated branch runs (2.1.0 NoClassDefFoundError crash).
+      # Source-only here; the bytecode-authoritative pass runs in the build matrix.
+      - name: Check hot-class optional-mod imports
+        run: python3 scripts/check-hot-class-refs.py --source-only
+
+      - name: Check language key and placeholder parity
+        run: python3 scripts/check-lang-parity.py
+
+      # Legacy Forge reads plural data dirs and 26.x vanilla needs bare-string
+      # ingredients: a common-only change silently skips those platforms.
+      - name: Check era-specific recipe/loot/advancement copies
+        run: python3 scripts/check-era-resources.py
+
+      # 26.x moved item models to assets/<ns>/items/*.json: a missing definition
+      # or dangling texture reference is a purple-black icon, invisible in dev.
+      - name: Check item model definitions and texture references
+        run: python3 scripts/check-item-definitions.py
 
       - name: Run common unit tests
         run: ./gradlew :common:test --console=plain

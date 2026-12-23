@@ -2,8 +2,10 @@ package com.reclizer.csgobox.forge_1_20_1.gametest;
 
 import com.reclizer.csgobox.logic.BoxConstraintTracker;
 import com.reclizer.csgobox.logic.PityPolicy;
+import com.reclizer.csgobox.storage.StorageRules;
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.forge_1_20_1.block.ModBlocks;
+import com.reclizer.csgobox.forge_1_20_1.block.WeaponCrateBlock;
 import com.reclizer.csgobox.forge_1_20_1.block.entity.WeaponCrateBlockEntity;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_20_1.box.BoxJsonLoader;
@@ -15,6 +17,7 @@ import com.reclizer.csgobox.forge_1_20_1.item.ModItems;
 import com.reclizer.csgobox.forge_1_20_1.menu.WeaponCrateMenu;
 import com.reclizer.csgobox.forge_1_20_1.packet.BoxOpenExecutor;
 import com.reclizer.csgobox.forge_1_20_1.packet.PacketStorageState;
+import com.reclizer.csgobox.forge_1_20_1.packet.PacketStorageView;
 import com.reclizer.csgobox.forge_1_20_1.packet.PacketSyncBoxDefinitions;
 import com.reclizer.csgobox.forge_1_20_1.terminal.TerminalSession;
 import com.reclizer.csgobox.forge_1_20_1.terminal.TerminalSessionManager;
@@ -23,6 +26,7 @@ import com.reclizer.csgobox.villager.VillagerPricing;
 import com.reclizer.csgobox.villager.VillagerPricingConfig;
 import com.reclizer.csgobox.villager.VillagerTradePool;
 import com.mojang.brigadier.tree.CommandNode;
+import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -39,12 +43,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.items.IItemHandler;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -765,6 +774,72 @@ public final class CsgoBoxGameTests {
         helper.assertTrue(crate.insert(extra, 1, -1) == 0, "no deposit once the total is 1000");
         helper.assertTrue(crate.totalCount() == 1000, "total count stays 1000");
 
+        // Persistence: counts far above vanilla's 99-slot sync limit must
+        // survive a save/load round trip (manual NBT, one int per entry).
+        CompoundTag saved = crate.saveWithoutMetadata();
+        WeaponCrateBlockEntity restored = new WeaponCrateBlockEntity(pos, helper.getBlockState(pos));
+        restored.load(saved);
+        helper.assertTrue(restored.totalCount() == 1000,
+                "a reloaded crate keeps the full 1000 total, got " + restored.totalCount());
+        helper.assertTrue(restored.entries().size() == 2,
+                "a reloaded crate keeps both stored kinds, got " + restored.entries().size());
+        helper.assertTrue(restored.entries().get(1).count() == 2,
+                "a reloaded terminal entry keeps its count, got " + restored.entries().get(1).count());
+
+        // Legacy / hostile NBT: a crate tag written by an older build (no
+        // Entries key at all), malformed entries, non-storable stacks and
+        // counts past the cap must all load without throwing, and a hostile
+        // over-cap count must be clamped rather than trusted.
+        WeaponCrateBlockEntity legacy = new WeaponCrateBlockEntity(pos, helper.getBlockState(pos));
+        legacy.load(new CompoundTag());
+        helper.assertTrue(legacy.entries().isEmpty() && legacy.totalCount() == 0,
+                "a tag without Entries loads as an empty crate");
+
+        CompoundTag hostile = new CompoundTag();
+        net.minecraft.nbt.ListTag hostileList = new net.minecraft.nbt.ListTag();
+        // count <= 0: skipped
+        CompoundTag zero = new CompoundTag();
+        zero.put("Stack", boxStack(PLAIN_ID).save(new CompoundTag()));
+        zero.putInt("Count", 0);
+        hostileList.add(zero);
+        // missing Stack: skipped
+        CompoundTag noStack = new CompoundTag();
+        noStack.putInt("Count", 5);
+        hostileList.add(noStack);
+        // non-storable stack: skipped
+        CompoundTag stoneEntry = new CompoundTag();
+        stoneEntry.put("Stack", new ItemStack(Items.STONE, 1).save(new CompoundTag()));
+        stoneEntry.putInt("Count", 7);
+        hostileList.add(stoneEntry);
+        // over-cap count for a valid box: clamped to MAX_TOTAL
+        CompoundTag over = new CompoundTag();
+        over.put("Stack", boxStack(PLAIN_ID).save(new CompoundTag()));
+        over.putInt("Count", 999999);
+        hostileList.add(over);
+        // duplicate entry of the same kind: merged into the first, clamped
+        CompoundTag dup = new CompoundTag();
+        dup.put("Stack", boxStack(PLAIN_ID).save(new CompoundTag()));
+        dup.putInt("Count", 10);
+        hostileList.add(dup);
+        hostile.put("Entries", hostileList);
+        WeaponCrateBlockEntity hostileCrate = new WeaponCrateBlockEntity(pos, helper.getBlockState(pos));
+        hostileCrate.load(hostile);
+        helper.assertTrue(hostileCrate.totalCount() == StorageRules.MAX_TOTAL,
+                "an over-cap hostile save is clamped to 1000, got " + hostileCrate.totalCount());
+        helper.assertTrue(hostileCrate.entries().size() == 1,
+                "duplicate kinds merge and invalid entries are dropped, got " + hostileCrate.entries().size());
+        helper.assertTrue(hostileCrate.entries().get(0).count() == StorageRules.MAX_TOTAL,
+                "the clamped duplicate keeps the full cap");
+
+        // Recipe obtainability: the era copy under data/csgobox/recipes must
+        // parse into a shaped recipe that yields the crate item.
+        Recipe<?> crateRecipe = helper.getLevel().getRecipeManager()
+                .byKey(new ResourceLocation("csgobox", "weapon_crate")).orElse(null);
+        helper.assertTrue(crateRecipe != null, "the weapon crate recipe must load from the datapack");
+        helper.assertTrue(crateRecipe.getResultItem(helper.getLevel().registryAccess())
+                        .is(ModBlocks.WEAPON_CRATE_ITEM.get()),
+                "the weapon crate recipe must craft the crate item");
+
         // Search filter + paging over the block entity through a server menu.
         Player player = freshPlayer(helper);
         WeaponCrateMenu menu = new WeaponCrateMenu(1, player.getInventory(), crate);
@@ -829,6 +904,114 @@ public final class CsgoBoxGameTests {
                         + " of " + expectedTotal);
         helper.assertTrue(droppedTerminals == 2, "both stored terminals drop back, got " + droppedTerminals);
         helper.succeed();
+    }
+
+    // ------------------------------------------------------------------
+    // Inventory storage component (weapon_crate) automation + comparator
+    // ------------------------------------------------------------------
+
+    /**
+     * The crate's automation face and redstone output: the item-handler
+     * capability is reachable for it, simulated inserts/extracts report without
+     * mutating, insertion merges same kinds and hands overflow back instead of
+     * voiding it at the 1000-item cap, extraction pulls from the referenced
+     * entry, and the comparator signal tracks how full the crate is.
+     */
+    @GameTest(batch = "gt14", template = "empty5x5", timeoutTicks = 400)
+    public static void gametestWeaponCrateAutomationAndComparator(GameTestHelper helper) throws IOException {
+        deployFixtures();
+        BlockPos pos = BlockPos.ZERO;
+        helper.setBlock(pos, ModBlocks.WEAPON_CRATE.get());
+        WeaponCrateBlockEntity crate = (WeaponCrateBlockEntity) helper.getBlockEntity(pos);
+
+        helper.assertTrue(comparatorSignal(helper, pos) == 0, "an empty crate emits no comparator signal");
+
+        LazyOptional<IItemHandler> capability = crate.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
+        helper.assertTrue(capability.isPresent(), "the crate exposes the item-handler capability");
+        IItemHandler handler = capability.orElseThrow(() -> new IllegalStateException("item handler missing"));
+        helper.assertTrue(handler.getSlots() == WeaponCrateMenu.GRID_SIZE,
+                "the handler exposes the 54-slot window, got " + handler.getSlots());
+
+        // Simulated insert must report and change nothing.
+        ItemStack plain = boxStack(PLAIN_ID);
+        plain.setCount(5);
+        helper.assertTrue(handler.insertItem(0, plain.copy(), true).isEmpty(),
+                "a simulated insert reports the whole stack fits");
+        helper.assertTrue(crate.totalCount() == 0, "a simulated insert stores nothing");
+
+        // A real insert consumes the stack; non-boxes are refused.
+        helper.assertTrue(handler.insertItem(0, plain.copy(), false).isEmpty(),
+                "a real insert consumes the stack");
+        helper.assertTrue(crate.totalCount() == 5, "5 boxes stored through the handler, got " + crate.totalCount());
+        helper.assertTrue(handler.insertItem(0, new ItemStack(Items.STONE, 1), false).getCount() == 1,
+                "non-box stacks are refused by the handler");
+
+        // Fill to the cap; overflow comes back instead of being voided.
+        ItemStack chunk = boxStack(PLAIN_ID);
+        chunk.setCount(16);
+        int guard = 0;
+        while (crate.totalCount() < StorageRules.MAX_TOTAL && guard++ < 100) {
+            handler.insertItem(0, chunk.copy(), false);
+        }
+        helper.assertTrue(crate.totalCount() == StorageRules.MAX_TOTAL,
+                "the handler fills the crate to the cap, got " + crate.totalCount());
+        ItemStack overflow = handler.insertItem(0, chunk.copy(), false);
+        helper.assertTrue(overflow.getCount() == 16, "overflow past the cap is returned, not voided");
+        helper.assertTrue(comparatorSignal(helper, pos) == 15,
+                "a full crate emits signal 15, got " + comparatorSignal(helper, pos));
+
+        // Extraction: simulated first, then real; the stored total follows.
+        helper.assertTrue(handler.extractItem(0, 7, true).getCount() == 7, "a simulated extract reports 7");
+        helper.assertTrue(crate.totalCount() == StorageRules.MAX_TOTAL, "a simulated extract changes nothing");
+        ItemStack taken = handler.extractItem(0, 7, false);
+        helper.assertTrue(taken.getCount() == 7, "a real extract returns 7, got " + taken.getCount());
+        helper.assertTrue(WeaponCrateBlockEntity.isStorable(taken), "extracted stacks stay box items");
+        helper.assertTrue(crate.totalCount() == StorageRules.MAX_TOTAL - 7,
+                "extraction updates the stored total, got " + crate.totalCount());
+
+        // 500 / 1000 items -> ceil(500 * 15 / 1000) = 8.
+        while (crate.totalCount() > 500) {
+            handler.extractItem(0, Math.min(64, crate.totalCount() - 500), false);
+        }
+        helper.assertTrue(comparatorSignal(helper, pos) == 8,
+                "a half-full crate emits signal 8, got " + comparatorSignal(helper, pos));
+
+        // Hopper path (WorldlyContainer): a slot reports at most one stack, so
+        // vanilla's "take the whole slot" can never swallow the entry, and the
+        // merge write-back ("reported + 1") adds exactly one item.
+        helper.assertTrue(crate.getContainerSize() == WeaponCrateMenu.GRID_SIZE,
+                "the crate reports 54 container slots, got " + crate.getContainerSize());
+        helper.assertTrue(crate.getSlotsForFace(null).length == WeaponCrateMenu.GRID_SIZE,
+                "every slot is reachable from every face");
+        helper.assertTrue(crate.getItem(0).getCount() == 16,
+                "a slot reports one max stack, got " + crate.getItem(0).getCount());
+        helper.assertTrue(crate.getItem(1).isEmpty(), "slots past the stored kinds are empty");
+        helper.assertTrue(crate.canPlaceItem(0, boxStack(PLAIN_ID)), "boxes may be inserted through a face");
+        helper.assertTrue(!crate.canPlaceItem(0, new ItemStack(Items.STONE, 1)), "non-boxes may not");
+        helper.assertTrue(crate.canTakeItemThroughFace(0, crate.getItem(0), net.minecraft.core.Direction.DOWN),
+                "the stored entry may be taken through a face");
+        helper.assertTrue(!crate.canTakeItemThroughFace(1, crate.getItem(1), net.minecraft.core.Direction.DOWN),
+                "an empty slot yields nothing");
+
+        int beforeHopper = crate.totalCount();
+        ItemStack merged = crate.getItem(0).copy();
+        merged.setCount(merged.getCount() + 1);
+        crate.setItem(0, merged);
+        helper.assertTrue(crate.totalCount() == beforeHopper + 1,
+                "the merge write-back adds exactly one item, got " + (crate.totalCount() - beforeHopper));
+        ItemStack hopperTake = crate.removeItem(0, crate.getItem(0).getCount());
+        helper.assertTrue(hopperTake.getCount() == 16,
+                "the hopper takes one stack, got " + hopperTake.getCount());
+        helper.assertTrue(crate.totalCount() == beforeHopper + 1 - 16,
+                "the entry keeps everything else, got " + crate.totalCount());
+        helper.succeed();
+    }
+
+    /** Comparator reading straight off the placed block at a relative pos. */
+    private static int comparatorSignal(GameTestHelper helper, BlockPos pos) {
+        BlockState state = helper.getBlockState(pos);
+        return ((WeaponCrateBlock) state.getBlock())
+                .getAnalogOutputSignal(state, helper.getLevel(), helper.absolutePos(pos));
     }
 
     /** Cost/result item identities of one offer. Counts are deliberately
@@ -965,6 +1148,95 @@ public final class CsgoBoxGameTests {
                             && terminalOffers == (level == 4 ? expectedSales : 0),
                     "level 2 sells a box and level 4 sells a terminal, got boxes=" + boxOffers
                             + " terminals=" + terminalOffers);
+        }
+    }
+
+    /**
+     * Negative/boundary coverage for the storage packets: a hostile or buggy
+     * client can send an oversized query, a negative page, or a page size past
+     * the 54-cell window. Decode must clamp or reject instead of throwing into
+     * the netty thread with an unbounded allocation, and a valid snapshot must
+     * preserve per-cell counts far above vanilla's 99 slot-sync limit.
+     */
+    @GameTest(batch = "gt15", template = "empty5x5", timeoutTicks = 400)
+    public static void gametestStoragePacketBounds(GameTestHelper helper) {
+        // Server-side constructor clamps hostile view input; PacketStorageView
+        // has no accessors by design, so assert the wire shape it emits.
+        PacketStorageView view = new PacketStorageView("x".repeat(200), -7);
+        FriendlyByteBuf viewBuf = new FriendlyByteBuf(Unpooled.buffer());
+        view.encode(viewBuf);
+        helper.assertTrue(viewBuf.readUtf(64).length() == 64,
+                "the view query clamps to 64 chars before it hits the wire");
+        helper.assertTrue(viewBuf.readVarInt() == 0, "a negative page clamps to 0");
+        // A well-formed packet must decode without throwing.
+        FriendlyByteBuf viewBuf2 = new FriendlyByteBuf(Unpooled.buffer());
+        view.encode(viewBuf2);
+        new PacketStorageView(viewBuf2);
+
+        // An oversized query on the wire is rejected by the decoder (writeUtf
+        // with no bound simulates a hand-crafted packet).
+        FriendlyByteBuf evilView = new FriendlyByteBuf(Unpooled.buffer());
+        evilView.writeUtf("y".repeat(200));
+        evilView.writeVarInt(0);
+        helper.assertTrue(throwsOnDecode(() -> new PacketStorageView(evilView)),
+                "an oversized query must be rejected on decode");
+
+        // A page size above the 54-cell window must throw before allocating.
+        helper.assertTrue(throwsOnDecode(() -> new PacketStorageState(stateBufWithSize(55))),
+                "a 55-cell storage page must be rejected");
+        // Negative sizes and non-positive sentinel values are rejected too.
+        helper.assertTrue(throwsOnDecode(() -> new PacketStorageState(stateBufWithSize(-1))),
+                "a negative storage page size must be rejected");
+
+        // Valid snapshot: 54 cells, counts up to 1000, all clamping applied.
+        List<ItemStack> stacks = new ArrayList<>();
+        List<Integer> counts = new ArrayList<>();
+        for (int cell = 0; cell < WeaponCrateMenu.GRID_SIZE; cell++) {
+            if (cell % 2 == 0) {
+                ItemStack stack = boxStack(PLAIN_ID);
+                stack.setCount(1);
+                stacks.add(stack);
+                counts.add(1000);
+            } else {
+                stacks.add(ItemStack.EMPTY);
+                counts.add(0);
+            }
+        }
+        PacketStorageState state = new PacketStorageState(3, "q".repeat(80), -2, 0, -5, stacks, counts);
+        helper.assertTrue(state.query().length() == 64, "the state query clamps to 64 chars");
+        helper.assertTrue(state.page() == 0 && state.pageCount() == 1 && state.totalStored() == 0,
+                "page/pageCount/totalStored clamp to their lower bounds");
+        FriendlyByteBuf stateBuf = new FriendlyByteBuf(Unpooled.buffer());
+        state.encode(stateBuf);
+        PacketStorageState stateRt = new PacketStorageState(stateBuf);
+        helper.assertTrue(stateRt.stacks().size() == WeaponCrateMenu.GRID_SIZE,
+                "all 54 cells survive the wire round trip, got " + stateRt.stacks().size());
+        helper.assertTrue(stateRt.counts().size() == WeaponCrateMenu.GRID_SIZE,
+                "all 54 counts survive the wire round trip");
+        helper.assertTrue(stateRt.counts().get(0) == 1000,
+                "counts far above the 99 slot-sync limit stay exact, got " + stateRt.counts().get(0));
+        helper.assertTrue(stateRt.stacks().get(1).isEmpty() && stateRt.counts().get(1) == 0,
+                "empty cells stay empty");
+        helper.succeed();
+    }
+
+    private static FriendlyByteBuf stateBufWithSize(int size) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeVarInt(0);
+        buf.writeUtf("");
+        buf.writeVarInt(0);
+        buf.writeVarInt(1);
+        buf.writeVarInt(0);
+        buf.writeVarInt(size);
+        return buf;
+    }
+
+    private static boolean throwsOnDecode(Runnable decode) {
+        try {
+            decode.run();
+            return false;
+        } catch (RuntimeException e) {
+            return true;
         }
     }
 

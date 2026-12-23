@@ -3,8 +3,8 @@
 > 适用范围：`forge_26_2` 平台模块 = **MinecraftForge 26.2-65.1.1**（Java 25，
 > ForgeGradle 7.0.34）。基于 `forge_26_1_2`（1.0.6/2.0.0 同步线）整模块迁移，
 > **2.0.0 线已追平**（2026-08-18 全面审计确认）。与其余平台版本**隔离**：默认
-> `active_versions=26.1.2` 不变、不进 CI 矩阵、不参与 3 平台镜像纪律与
-> AnimRenderOps 漂移门禁（与 forge_26_1_2 同策略）。
+> `active_versions=26.1.2` 不变、已接入 `build.yml` 九平台构建矩阵、不参与
+> AnimRenderOps 漂移门禁（与 forge_26_1_2 同策略；GameTest 无覆盖，上游 26.x Forge 无测试注册路径）。
 
 ## 1. 版本与来源
 
@@ -54,8 +54,8 @@ KubeJS 事件三件套（BoxOpeningEvent/TerminalBuyEvent/ArmoryRecycleEvent）�
 - `settings.gradle` 新增 `'forge-26.2': 'forge_26_2'` 映射；`gradle.properties`
   默认 `active_versions=26.1.2` **未改**；每次 Gradle 调用仍需显式
   `-Pactive_versions=forge-26.2`。
-- `build.yml` / `pr-checks.yml` 矩阵不含任何 forge 模块（forge_26_1_2 同），
-  本模块不触发 CI 变化。
+- `build.yml` 九平台矩阵自 2026-12 起包含全部 forge 模块（含本模块）；
+  `pr-checks.yml` 仍不含 forge 模块。
 - 共享资源/源码照常经 `sourceSets` 引用 `common`；CONSTRAINT-001 由
   `:common:checkCommonArchitecture` 随编译自动执行。
 - 版本四同步（gradle.properties / CHANGELOG / README / mods.toml 模板）对

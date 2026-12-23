@@ -1,0 +1,41 @@
+{
+  "name": "LiveCheck Keyed",
+  "key": "csgobox:csgo_key0",
+  "random": [
+    100,
+    0,
+    0,
+    0,
+    0
+  ],
+  "grade1": [
+    {
+      "id": "minecraft:apple",
+      "count": 2
+    }
+  ],
+  "grade2": [
+    {
+      "id": "minecraft:bread",
+      "count": 2
+    }
+  ],
+  "grade3": [
+    {
+      "id": "minecraft:emerald",
+      "count": 1
+    }
+  ],
+  "grade4": [
+    {
+      "id": "minecraft:golden_apple",
+      "count": 1
+    }
+  ],
+  "grade5": [
+    {
+      "id": "minecraft:diamond_block",
+      "count": 1
+    }
+  ]
+}

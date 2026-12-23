@@ -1,12 +1,14 @@
 package com.reclizer.csgobox.forge_1_20_1.block;
 
 import com.reclizer.csgobox.forge_1_20_1.block.entity.WeaponCrateBlockEntity;
+import com.reclizer.csgobox.storage.StorageRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,6 +32,31 @@ public class WeaponCrateBlock extends BaseEntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new WeaponCrateBlockEntity(pos, state);
+    }
+
+    /** Keep the JSON model visible: {@code BaseEntityBlock} defaults to
+     *  {@code RenderShape.INVISIBLE} (BER-style blocks draw nothing on their own). */
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    /** Comparator reads how full the crate is: 0 when empty, 15 at the cap. */
+    @Override
+    public boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be) {
+            int total = be.totalCount();
+            if (total <= 0) {
+                return 0;
+            }
+            return Math.max(1, Math.min(15, (total * 15 + StorageRules.MAX_TOTAL - 1) / StorageRules.MAX_TOTAL));
+        }
+        return 0;
     }
 
     @Override
