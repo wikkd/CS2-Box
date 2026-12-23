@@ -1,13 +1,15 @@
 # CS2-Box 2.1.1 发布前测试报告（2026-12-23）
 
 > 对象：`mod_version=2.1.1`（`gradle.properties`，版本四同步已核）。
-> 最终代码状态：工作区未提交（61 修改 / 2 重命名 / 30 新增），含上一轮 TACZ/Curios
-> 类加载隔离修复、武器箱存储组件收尾、终端机模型重制与本轮测试流程加固。
-> 本报告所有数据来自本机实跑日志，逐条列出来源，未跑的一律标「未覆盖」。
+> 最终代码状态：`release/2.1.1-preflight` 分支 commit `83df14b5`（含 `472035b5`），
+> 含上一轮 TACZ/Curios 类加载隔离修复、武器箱存储组件收尾、终端机模型重制、
+> 本轮测试流程加固与 §11 的 26.x 配方修复；尚未合入 main / 未打 tag。
+> §1–§10 为 17:42 本地状态；§11 为 21:25 CI 复验（commit `83df14b5`）。
+> 所有数据来自本机/CI 实跑日志，逐条列出来源，未跑的一律标「未覆盖」。
 
 ## 1. 结论
 
-**发布判定：有条件通过（dev 证据全绿，生产 jar 与双客户端两项需在发布前人工/CI 补证）。**
+**发布判定：自动化门禁全绿（§11 CI 复验通过）；真实 2.1.0 存档升级、双客户端联机、定稿日期/合入 main/打 tag 与 Publish Stores 仍待人工/发布动作。**
 
 | 层 | 内容 | 结果 |
 |---|---|---|
@@ -21,6 +23,7 @@
 | L4 多平台 | 九平台 dev boot + 四类 GUI 冒烟 | 40 PASS / 11 FAIL（全部为环境/上游，见 §5） |
 | L4 26.x sync | `v26_1_2` / `v26_2` 专用服全场景 | 57 PASS / 0 FAIL / 1 WARN（各） |
 | L5 渠道 soak | beta 渠道 | 未执行（发布后） |
+| CI 复验（§11） | Build Matrix 9 平台 + GameTest 6 平台 + box-editor smoke | 全绿（commit `83df14b5`） |
 
 唯一的 WARN 两侧一致，是已记录边界：`/csbox reload` 后运行时 `quoteCaps` 即时更新，
 但客户端本地 `_prices.json` 拉取副本要重登才刷新。
@@ -228,3 +231,63 @@ user-tlm / random-1 / all-integration 61 mods）四类 GUI 均过，无崩溃无
 3. 生产 jar 冒烟：`fabric_1_21_1` remapJar 与 `forge_1_20_1` SRG jar 各启一次。
 4. 人工双客户端联机 + 真实 2.1.0 存档升级检查（清单见 `docs/RELEASE.md §3`）。
 5. 提交全部改动后打 tag `v2.1.1`，按 `docs/RELEASE.md` 走 beta 渠道 soak。
+
+> 更新（§11）：第 1、2 项已完成（preflight 11/11、CI 全绿，且发现并修复 26.x 配方问题）；第 3 项已有 1.21.1 / 1.18.2 PCL 启动日志，其余平台待补；第 4、5 项待办。
+
+## 11. 2026-12-23 晚 — CI 复验与 26.x 配方修复
+
+### 11.1 第一轮 CI（commit `472035b5`，临时分支 `release/2.1.1-preflight`）
+
+| 工作流 | run | 结果 |
+|---|---|---|
+| Build Matrix | 51334919803 | success（common-test + 9 平台 job 全过） |
+| GameTest Integration | 51334927230 | success（v1_21_1 12/12、forge_1_18_2 12/12、forge_1_20_1 15/15、v26_1_2 13/13、v26_2 13/13、fabric_26_1_2 13/13） |
+| box-editor smoke | 51334938722 | success |
+
+CI 的 26.x 日志暴露出两个真实缺陷（§11.2）。
+
+### 11.2 发现的两个 26.x 缺陷
+
+1. **五个 26.x 平台的 8 份 vanilla 配方全部解析失败**：CI GameTest 的
+   `v26_1_2` / `v26_2` 服务器日志与 `forge_26_1_2` / `forge_26_2` 客户端日志均报
+   `Couldn't parse data file 'csgobox:*'`（8 份：`weapon_crate`、`armory_point_exchange`、
+   `armory_recycler`、`csgo_key0/1/2/copper`、`csgo_key3_smithing`）。根因：26.x
+   vanilla `Ingredient` codec 只接受裸 id 字符串 / 数组；common 的
+   `{"item": ...}` 对象形态只在 1.21.1 及旧版有效。此前只有 `fabric_26_1_2`
+   有裸串副本，其余四个 26.x 模块没有。
+2. **`v26_2` 的 `csgobox:trade_up` 序列化器未注册**：`v26_2` 的 `CsgoBox`
+   构造器漏调 `ModRecipes.register(modEventBus)`，26.2 日志报
+   `Unknown registry key ... csgobox:trade_up`（26.1.2 / forge_26_* / fabric 无此问题）。
+
+### 11.3 修复（commit `83df14b5`）
+
+- 给 `v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2` 各补 8 份与
+  `fabric_26_1_2` 逐字节一致的裸串配方副本（`trade_up` 不拷）。
+- `v26_2/CsgoBox.java` 补 `ModRecipes.register(modEventBus)`。
+- `scripts/check-era-resources.py` 扩展为五个 26.x 模块全查，并把 smithing 的
+  `template` / `base` / `addition` 纳入材料槽位；`check-gates-selftest.py` 新增
+  「26.x 缺副本」「26.x smithing 对象槽位」2 条负向用例（25/25 PASS）。
+- `scripts/drift-baseline.json` 仅更新两处受控条目：`v26_1_2|fabric_26_1_2`
+  `gametest/CsgoBoxGameTests.java` 780→790、`v26_1_2|v26_2` `CsgoBox.java`
+  333→379（由本次新增用例/补注册造成的行位置漂移）。
+- 三个 26.x GameTest 各新增 `gametest_recipes_load_without_errors`：断言
+  `weapon_crate` 等 9 个 `csgobox:*` 配方都能从 datapack 加载（`RecipeManager.byKey`）。
+- 同步更新 `AGENTS.md` / `docs/AGENT-KNOWLEDGE/RECIPE-AND-TESTING.md` /
+  `docs/PORTING-fabric.md` / `docs/TESTING-PIPELINE.md` / `CHANGELOG.md`。
+
+### 11.4 修复后 CI 复验（commit `83df14b5`）
+
+| 工作流 | run | 结果 |
+|---|---|---|
+| Build Matrix | 51341444840 | success（9/9 平台 + common-test） |
+| GameTest Integration | 51341453407 | success（v26_1_2 14/14、v26_2 14/14、fabric_26_1_2 14/14、v1_21_1 12/12、forge_1_18_2 12/12、forge_1_20_1 15/15） |
+| box-editor smoke | 51341460412 | success |
+
+- 六个 GameTest 日志中 `Couldn't parse data file` 计数 **0**（修复前 26.1.2=8、26.2=9）。
+- 新增配方用例在 26.1.2 / 26.2 日志可见并随 14/14 通过；fabric_26_1_2 从 13→14 通过。
+- 已下载 CI 的 26.x 构建产物并核对：4 个 jar 内 8 份配方均为裸串，含 `trade_up.json`；
+  本地 `build/libs` 的四个 26.x jar 已替换为 CI 产物。
+- 本地 `scripts/preflight.sh --strict-jar --require-jars`：11/11 PASS。
+- 说明：CI Build Matrix 的 `forge_1_18_2` / `forge_1_20_1` artifact 仍是 `jar`（dev）
+  产物，SRG 发布物由 `publish-stores.yml` 的 `renameJar` 构建；本地 preflight 已校验
+  SRG jar 内容/新鲜度（`-srg.jar`）。

@@ -77,7 +77,7 @@
   斜杠形态；固化 2.1.0「未装 TACZ 开拆解台崩溃」类，反射字符串显式放行）；
   ② **语言键集与占位符**（`check-lang-parity.py`：缺键/重复键/`%s` 数量漂移）；
   ③ **时代副本**（`check-era-resources.py`：common 单数 / 旧 Forge 复数 /
-  fabric 26.x 裸串，固化武器箱「四份副本」要求）；
+  26.x 五平台裸串，固化武器箱「四份副本」要求）；
   ④ **发布 jar 内容与陈旧**（`check-jar-contents.py`：元数据/版本注入/关键资源/
   jar 旧于源码，固化 2026-12-23 fabric 陈旧 jar 缺资源事故）；
   ⑤ **物品模型定义与贴图引用**（`check-item-definitions.py`：26.x 五平台
