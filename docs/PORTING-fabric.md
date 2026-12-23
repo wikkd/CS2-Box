@@ -335,11 +335,12 @@ Fabric 专属缺口）；`Level.isClientSide` 字段（改方法调用 `isClient
 
 ## 26.x vanilla 配方时代副本
 
-26.x vanilla 配方材料语法 = **裸字符串/数组**（`{"item":X}` 对象形态是 NeoForge
-扩展，fabric 侧报 `No key fabric:type`）→ 7 份时代副本入模块资源
-（生成器 `local-tmp/gen_recipes_fabric2612.py`；trade_up.json 不拷走自家 codec），
-`duplicatesStrategy=EXCLUDE` 压 common 基线。**改 common 配方后 fabric_26_1_2
-副本必须重生成**（RECIPE-AND-TESTING.md 有同样的硬性提醒）。
+26.x vanilla 配方材料语法 = **裸字符串/数组**（`{"item":X}` 对象形态在 26.x 全部
+五个平台都会解析失败，2026-12-23 CI GameTest 实证）→ 8 份时代副本入五个模块资源
+（`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2` / `fabric_26_1_2`；
+trade_up.json 不拷走自家 codec），`duplicatesStrategy=EXCLUDE` 压 common 基线。
+**改 common 配方后五个 26.x 模块的副本必须同步重生成**
+（RECIPE-AND-TESTING.md 有同样的硬性提醒）。
 
 ## GameTest（第四代注册形态）
 

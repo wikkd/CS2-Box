@@ -43,7 +43,7 @@
 - `check-jar-contents.py` ← 2026-12-23 `fabric_1_21_1` 发布 jar 停留在旧构建：
   Loom 的 `jar` 只写 `build/devlibs/`，`build/libs` 是陈旧产物，武器箱资源整体缺失。
 - `check-era-resources.py` ← 武器箱批次要求「四份时代副本」（common 单数 /
-  旧 Forge 复数 / fabric 26.x 裸串），漏一份就是某个平台静默缺配方。
+  旧 Forge 复数 / 26.x 五平台裸串），漏一份就是某个平台静默缺配方。
 - `check-item-definitions.py` ← 26.x 把物品模型挪到 `assets/<ns>/items/`，五个平台
   各写一份，漏写或贴图引用悬空就是紫黑图标——dev 环境里模型目录不同，永远看不出。
 

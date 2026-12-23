@@ -93,8 +93,9 @@ NeoForge），**整文件覆盖同样禁止**。同步纪律：
 3. 有适配差异的文件（入口 `CsgoBox`/`CsgoBoxClient`、`Networking`、`ModItems`、
    packet、GUI/渲染层、AnimRenderOps、26.x PIP 六件）走**手工适配**，不得被脚本覆盖；
 4. fabric 侧专有件保留在模块内（AW `accessWidener v1 official`、mixin、
-   `fabric.mod.json` entrypoints、26.x vanilla 配方材料语法时代副本——**改 common
-   配方后 fabric_26_1_2 副本必须重生成**，见 RECIPE-AND-TESTING.md）；
+   `fabric.mod.json` entrypoints）；26.x 五平台（`v26_1_2` / `v26_2` / `forge_26_1_2` /
+   `forge_26_2` / `fabric_26_1_2`）的 vanilla 配方裸串副本——**改 common 配方后五份
+   副本必须同步重生成**，见 RECIPE-AND-TESTING.md；
 5. 每次同步后：`:fabric_26_1_2:compileJava`（`-Pactive_versions=fabric-26.1.2`）
    → PlatformSmokeTest / `:fabric_26_1_2:gameTestServer` 门禁 → 必要时 dev 客户端
    实测。漂移盘点用 `scripts/check-platform-drift.py`（家族 `v26_1_2|fabric_26_1_2`）

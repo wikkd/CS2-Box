@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "ICI",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_block",
+    "C": "minecraft:chest"
+  },
+  "result": {
+    "id": "csgobox:weapon_crate",
+    "count": 1
+  }
+}

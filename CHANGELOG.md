@@ -71,8 +71,8 @@
 
 ### 工程
 
-- **测试管线加固（静态门禁批）**：新增 `scripts/preflight.sh` 一键门禁（默认 9 道，
-  秒级；`--with-gradle` 追加单测与架构约束）与四个新门禁——
+- **测试管线加固（静态门禁批）**：新增 `scripts/preflight.sh` 一键门禁（默认 11 道，
+  秒级；`--with-gradle` 追加单测与架构约束）与五个新门禁——
   ① **热类可选模组引用**（`check-hot-class-refs.py`：源码白名单 + 字节码常量池
   斜杠形态；固化 2.1.0「未装 TACZ 开拆解台崩溃」类，反射字符串显式放行）；
   ② **语言键集与占位符**（`check-lang-parity.py`：缺键/重复键/`%s` 数量漂移）；
@@ -87,6 +87,15 @@
   jar 内容与字节码热类检查）。common 单测补 4 例（计数缩写截断/负数/容量边界/
   搜索空值）。LiveCheck 武器箱 E2E 扩为短 soak（默认 3 轮存取 + 5 次开关屏，
   `CSBOX_SOAK_ROUNDS` / `CSBOX_SOAK_REOPENS` 可调）。
+
+- **26.x 配方裸串副本补齐（五平台，2026-12-23 CI 实证）**：CI GameTest 日志发现
+  `v26_1_2` / `v26_2` 的 GameTest 服务器与 `forge_26_1_2` / `forge_26_2` 客户端对
+  `data/csgobox/recipe/` 的 8 份 vanilla 配方全部报 `Couldn't parse data file`
+  （`{"item": ...}` 对象形态在 26.x vanilla Ingredient codec 上解析失败；此前只有
+  `fabric_26_1_2` 有裸串副本）→ 四个 26.x 模块各补 8 份与 fabric 逐字节一致的裸串
+  副本（`trade_up` 走自家 codec 不拷）；`check-era-resources.py` 扩展为五平台全查
+  （含 smithing 的 template/base/addition 槽位），`check-gates-selftest.py` 新增
+  2 条负向用例（25/25 通过）。
 
 - **测试管线第二批（运行时探针 + 缓存自检）**：`forge_1_20_1` GameTest 增
   **gt15 存储包负向边界**（超长 query 解码拒绝 / 负页号拒绝 / 55 格页在分配前

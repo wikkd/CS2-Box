@@ -143,7 +143,7 @@
   "event/TerminalBuyAttemptEvent.java": 45,
   "event/TerminalBuyEvent.java": 66,
   "event/TradeUpAttemptEvent.java": 37,
-  "gametest/CsgoBoxGameTests.java": 780,
+  "gametest/CsgoBoxGameTests.java": 790,
   "gui/ArmoryRecyclerScreen.java": 0,
   "gui/BoxScreenOpener.java": 0,
   "gui/CsLookItemScreen.java": 0,
@@ -217,7 +217,7 @@
   "wthit/CsgoBoxWthitPlugin.java": 0
  },
  "v26_1_2|v26_2": {
-  "CsgoBox.java": 333,
+  "CsgoBox.java": 379,
   "advancement/ModLoadedTrigger.java": 3,
   "advancement/OpenedBoxTrigger.java": 3,
   "advancement/TerminalBrokeTrigger.java": 3,

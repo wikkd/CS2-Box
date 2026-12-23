@@ -5,20 +5,27 @@
 
 | 时代 | 配方 | 战利品表 | 成就 |
 |---|---|---|---|
-| common（1.21.1+ / 26.x 共享基线） | `recipe/` | `loot_table/` | `advancement/` |
+| common（1.21.1 及旧 Forge 的基线） | `recipe/` | `loot_table/` | `advancement/` |
 | Forge 1.18.2 / 1.20.1 | `recipes/` | `loot_tables/` | `advancements/` |
-| fabric_26_1_2（原版 codec） | `recipe/` | 复用 common 单数 | `advancement/` |
+| 26.x（五个平台：v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2 / fabric_26_1_2） | `recipe/` 裸串副本 | 复用 common 单数 | 复用 common 单数（fabric 可覆盖） |
 
 旧 Forge 两代**读的是复数目录**，common 的单数文件对它们不可见——在 common
 新增配方却忘了补旧线副本，会让 1.18.2/1.20.1 玩家静默缺少该配方（武器箱批次
-就要求四份副本）。fabric_26_1_2 的原版 `Ingredient` codec 只接受裸字符串，
-NeoForge 的 `{"item": ...}` 写法在 26.x Fabric 上解析失败，因此**带 `key`
-的配方**必须有一份裸串副本。
+就要求四份副本）。
+
+26.x 的 vanilla `Ingredient` codec 只接受**裸 id 字符串或裸字符串数组**；
+common 的 `{"item": ...}` 对象形态在 26.x 上解析失败——不只是 fabric：
+2026-12-23 CI GameTest 实证 `v26_1_2` / `v26_2` 的 GameTest 服务器日志对 8 份
+配方全部报 `Couldn't parse data file`，`forge_26_1_2` / `forge_26_2` 客户端
+日志同样 8 份失败。因此**每个含材料槽位（`key` 或 smithing 的
+`template`/`base`/`addition`）的 common 配方**，五个 26.x 模块都必须有一份
+裸串副本；模块 `processResources` 的 `duplicatesStrategy = EXCLUDE` 让模块
+副本压过 common 基线。
 
 检查项：
 
 1. common 的每个配方 / 战利品表 / 成就，在旧 Forge 两代必须有复数副本。
-2. common 中带 `key` 的配方，fabric_26_1_2 必须有裸串副本（不允许 `{"item":..}`）。
+2. common 中含材料槽位的配方，五个 26.x 模块必须有裸串副本（不允许对象形态）。
 3. 所有副本目录不得有 common 里不存在的孤儿文件（死副本会掩盖漏改）。
 4. 扫描到的每个 JSON 必须可解析（报文件 + 行号）。
 
@@ -42,7 +49,7 @@ DATA = Path("src") / "main" / "resources" / "data" / "csgobox"
 
 COMMON = ROOT / "common" / DATA
 LEGACY = ["forge_1_18_2", "forge_1_20_1"]
-FABRIC26 = ROOT / "fabric_26_1_2" / DATA
+MODULES_26 = ["v26_1_2", "v26_2", "forge_26_1_2", "forge_26_2", "fabric_26_1_2"]
 
 # (common 子目录, 旧 Forge 复数子目录)
 ERA_DIRS = [
@@ -67,17 +74,24 @@ def names(path: Path) -> set:
     return {p.name for p in path.glob("*.json")} if path.is_dir() else set()
 
 
-def has_key_ingredients(doc) -> bool:
-    return isinstance(doc, dict) and isinstance(doc.get("key"), dict)
+def ingredient_slots(doc) -> list:
+    """返回配方里所有材料槽位的 (槽位名, 值)：shaped 的 key + smithing 三槽。"""
+    if not isinstance(doc, dict):
+        return []
+    slots = []
+    key = doc.get("key")
+    if isinstance(key, dict):
+        slots.extend((f"key.{slot}", value) for slot, value in key.items())
+    for field in ("template", "base", "addition"):
+        if field in doc:
+            slots.append((field, doc[field]))
+    return slots
 
 
 def bare_string_ingredients(doc) -> list:
     """返回不符合「裸字符串或裸字符串数组」的 (槽位, 值) 列表。"""
     bad = []
-    key = doc.get("key") if isinstance(doc, dict) else None
-    if not isinstance(key, dict):
-        return bad
-    for slot, value in key.items():
+    for slot, value in ingredient_slots(doc):
         if isinstance(value, str):
             continue
         if isinstance(value, list) and all(isinstance(v, str) for v in value):
@@ -125,33 +139,42 @@ def main() -> int:
             if not missing and not orphan:
                 results.append(("OK", f"{module}/{legacy_sub}: {len(legacy_files)} era copies match common/{common_sub}"))
 
-    # fabric_26_1_2：只要求带 key 的配方有裸串副本
-    fabric_recipe = FABRIC26 / "recipe"
-    fabric_files = names(fabric_recipe)
-    for name in sorted(names(COMMON / "recipe")):
-        doc = load_json(COMMON / "recipe" / name, results)
-        if not has_key_ingredients(doc):
-            continue
-        if name not in fabric_files:
-            results.append(("FAIL", f"fabric_26_1_2/recipe: missing 26.x copy of recipe/{name} (vanilla codec needs bare strings)"))
+    # 五个 26.x 模块：含材料槽位的 common 配方都必须有裸串副本。
+    recipe_names = sorted(names(COMMON / "recipe"))
+    common_docs = {}
+    for name in recipe_names:
+        common_docs[name] = load_json(COMMON / "recipe" / name, results)
+    for module in MODULES_26:
+        recipe_dir = ROOT / module / "src" / "main" / "resources" / "data" / "csgobox" / "recipe"
+        module_files = names(recipe_dir)
+        for name in sorted(module_files - set(recipe_names)):
+            results.append(("FAIL", f"{module}/recipe: orphan copy {name} has no common/recipe source"))
             failures += 1
-            continue
-        fabric_doc = load_json(fabric_recipe / name, results)
-        if fabric_doc is None:
-            failures += 1
-            continue
-        bad = bare_string_ingredients(fabric_doc)
-        if bad:
-            results.append(("FAIL",
-                            f"fabric_26_1_2/recipe/{name}: non-string ingredient(s) {bad[:3]} "
-                            f"(26.x vanilla Ingredient codec rejects object form)"))
-            failures += 1
-        else:
-            results.append(("OK", f"fabric_26_1_2/recipe/{name}: bare-string ingredients"))
+        for name in recipe_names:
+            doc = common_docs.get(name)
+            if doc is None or not ingredient_slots(doc):
+                continue
+            if name not in module_files:
+                results.append(("FAIL", f"{module}/recipe: missing 26.x copy of recipe/{name} (vanilla codec needs bare strings)"))
+                failures += 1
+                continue
+            module_doc = load_json(recipe_dir / name, results)
+            if module_doc is None:
+                failures += 1
+                continue
+            bad = bare_string_ingredients(module_doc)
+            if bad:
+                results.append(("FAIL",
+                                f"{module}/recipe/{name}: non-string ingredient(s) {bad[:3]} "
+                                f"(26.x vanilla Ingredient codec rejects object form)"))
+                failures += 1
+            else:
+                results.append(("OK", f"{module}/recipe/{name}: bare-string ingredients"))
 
     # fabric_26_1_2 的成就只允许是 common 已有文件的覆盖件
     common_adv = names(COMMON / "advancement")
-    for name in sorted(names(FABRIC26 / "advancement")):
+    fabric_adv = ROOT / "fabric_26_1_2" / DATA / "advancement"
+    for name in sorted(names(fabric_adv)):
         if name not in common_adv:
             results.append(("FAIL", f"fabric_26_1_2/advancement: override {name} has no common/advancement source"))
             failures += 1

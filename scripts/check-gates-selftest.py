@@ -87,17 +87,30 @@ def build_fixture():
     data = FIX / "common" / "src" / "main" / "resources" / "data" / "csgobox"
     write(data / "recipe" / "thing.json",
           {"key": {"I": {"item": "minecraft:iron_block"}}, "result": {"id": "csgobox:thing"}})
+    write(data / "recipe" / "smither.json",
+          {"type": "minecraft:smithing_transform",
+           "template": {"item": "minecraft:netherite_upgrade_smithing_template"},
+           "base": {"item": "csgobox:thing"},
+           "addition": {"item": "minecraft:netherite_ingot"}})
     write(data / "loot_table" / "blocks" / "thing.json", {"type": "minecraft:block"})
     write(data / "advancement" / "first.json", {"display": {}})
 
     for module in ("forge_1_18_2", "forge_1_20_1"):
         base = FIX / module / "src" / "main" / "resources" / "data" / "csgobox"
         write(base / "recipes" / "thing.json", {"result": {"item": "csgobox:thing"}})
+        write(base / "recipes" / "smither.json", {"result": {"item": "csgobox:thing"}})
         write(base / "loot_tables" / "blocks" / "thing.json", {"type": "minecraft:block"})
         write(base / "advancements" / "first.json", {"display": {}})
 
-    write(FIX / "fabric_26_1_2" / "src" / "main" / "resources" / "data" / "csgobox" / "recipe" / "thing.json",
-          {"key": {"I": "minecraft:iron_block"}, "result": {"id": "csgobox:thing"}})
+    for module in ("v26_1_2", "v26_2", "forge_26_1_2", "forge_26_2", "fabric_26_1_2"):
+        recipe = FIX / module / "src" / "main" / "resources" / "data" / "csgobox" / "recipe"
+        write(recipe / "thing.json",
+              {"key": {"I": "minecraft:iron_block"}, "result": {"id": "csgobox:thing"}})
+        write(recipe / "smither.json",
+              {"type": "minecraft:smithing_transform",
+               "template": "minecraft:netherite_upgrade_smithing_template",
+               "base": "csgobox:thing",
+               "addition": "minecraft:netherite_ingot"})
 
     # 物品模型门禁：common 模型 + 贴图 + 五个 26.x items/ 定义齐全
     assets = FIX / "common" / "src" / "main" / "resources" / "assets" / "csgobox"
@@ -180,16 +193,33 @@ def main() -> int:
     expect("lang gate catches duplicate keys", run_gate("check-lang-parity.py"), 1, failures)
     write(lang / "zh_cn.json", {"a": "箱子 %s", "b": "开启"})
 
-    # 4. 时代副本门禁：旧 Forge 缺复数副本 / 26.x 副本用对象形 ingredient
+    # 4. 时代副本门禁：旧 Forge 缺复数副本 / 26.x 缺副本 / 26.x 对象形 ingredient
     missing = FIX / "forge_1_20_1" / "src" / "main" / "resources" / "data" / "csgobox" / "recipes" / "thing.json"
     missing.unlink()
     expect("era gate catches missing legacy recipe", run_gate("check-era-resources.py"), 1, failures)
     write(missing, {"result": {"item": "csgobox:thing"}})
+    r26 = FIX / "v26_1_2" / "src" / "main" / "resources" / "data" / "csgobox" / "recipe"
+    thing26 = r26 / "thing.json"
+    thing26.unlink()
+    expect("era gate catches missing 26.x recipe copy", run_gate("check-era-resources.py"), 1, failures)
+    write(thing26, {"key": {"I": "minecraft:iron_block"}, "result": {"id": "csgobox:thing"}})
     fabric = (FIX / "fabric_26_1_2" / "src" / "main" / "resources" / "data" / "csgobox"
               / "recipe" / "thing.json")
     write(fabric, {"key": {"I": {"item": "minecraft:iron_block"}}, "result": {"id": "csgobox:thing"}})
     expect("era gate catches object ingredient in 26.x copy", run_gate("check-era-resources.py"), 1, failures)
     write(fabric, {"key": {"I": "minecraft:iron_block"}, "result": {"id": "csgobox:thing"}})
+    smither26 = (FIX / "v26_2" / "src" / "main" / "resources" / "data" / "csgobox"
+                 / "recipe" / "smither.json")
+    write(smither26, {"type": "minecraft:smithing_transform",
+                      "template": "minecraft:netherite_upgrade_smithing_template",
+                      "base": {"item": "csgobox:thing"},
+                      "addition": "minecraft:netherite_ingot"})
+    expect("era gate catches object smithing slot in 26.x copy",
+           run_gate("check-era-resources.py"), 1, failures)
+    write(smither26, {"type": "minecraft:smithing_transform",
+                      "template": "minecraft:netherite_upgrade_smithing_template",
+                      "base": "csgobox:thing",
+                      "addition": "minecraft:netherite_ingot"})
 
     # 5. jar 门禁：缺资源 / 版本未注入 / --strict 下的陈旧 jar
     jar = FIX / "v1_21_1" / "build" / "libs" / "csgobox-1.21.1-9.9.9.jar"

@@ -122,7 +122,8 @@ public final class CsgoBoxGameTests {
             new Case("gametest_command_tree_complete", CsgoBoxGameTests::gametestCommandTreeComplete),
             new Case("gametest_item_spec_count_and_components_resolve", CsgoBoxGameTests::gametestItemSpecCountAndComponentsResolve),
             new Case("gametest_sync_packet_carries_full_registry", CsgoBoxGameTests::gametestSyncPacketCarriesFullRegistry),
-            new Case("gametest_arms_dealer_trade_sets_resolve", CsgoBoxGameTests::gametestArmsDealerTradeSetsResolve)
+            new Case("gametest_arms_dealer_trade_sets_resolve", CsgoBoxGameTests::gametestArmsDealerTradeSetsResolve),
+            new Case("gametest_recipes_load_without_errors", CsgoBoxGameTests::gametestRecipesLoadWithoutErrors)
     );
 
     private CsgoBoxGameTests() {
@@ -741,6 +742,23 @@ public final class CsgoBoxGameTests {
                         "trade set " + shipped + " must carry " + EXPECTED_TRADE_LISTS[level - 1]
                                 + " trade lists, got " + got);
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * 26.x recipe load guard (2026-12-23): the eight vanilla-codec recipes use
+     * bare-string ingredients in this era and the trade-up recipe needs the
+     * csgobox:trade_up serializer registered. A missing era copy or a dropped
+     * ModRecipes.register() shows up here as an absent recipe.
+     */
+    private static void gametestRecipesLoadWithoutErrors(GameTestHelper helper) {
+        net.minecraft.world.item.crafting.RecipeManager recipes = helper.getLevel().getServer().getRecipeManager();
+        for (String name : List.of("weapon_crate", "armory_point_exchange", "armory_recycler",
+                "csgo_key_copper", "csgo_key0", "csgo_key1", "csgo_key2",
+                "csgo_key3_smithing", "trade_up")) {
+            helper.assertTrue(recipes.byKey(ResourceKey.create(Registries.RECIPE, id(name))).isPresent(),
+                    "csgobox recipe must load from the datapack: " + name);
         }
         helper.succeed();
     }

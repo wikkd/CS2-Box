@@ -702,6 +702,23 @@ public final class CsgoBoxGameTests {
         helper.succeed();
     }
 
+    /**
+     * 26.x recipe load guard (2026-12-23): the eight vanilla-codec recipes use
+     * bare-string ingredients in this era and the trade-up recipe needs the
+     * csgobox:trade_up serializer registered.
+     */
+    @GameTest(maxTicks = 400)
+    public void gametestRecipesLoadWithoutErrors(GameTestHelper helper) {
+        net.minecraft.world.item.crafting.RecipeManager recipes = helper.getLevel().getServer().getRecipeManager();
+        for (String name : List.of("weapon_crate", "armory_point_exchange", "armory_recycler",
+                "csgo_key_copper", "csgo_key0", "csgo_key1", "csgo_key2",
+                "csgo_key3_smithing", "trade_up")) {
+            helper.assertTrue(recipes.byKey(ResourceKey.create(Registries.RECIPE, id(name))).isPresent(),
+                    "csgobox recipe must load from the datapack: " + name);
+        }
+        helper.succeed();
+    }
+
     /** Full-fidelity definition comparison for the wire roundtrip. Record
      *  equals cannot be used as-is: 26.x {@link ItemStack} does not override
      *  {@code equals} (the components era compares via
