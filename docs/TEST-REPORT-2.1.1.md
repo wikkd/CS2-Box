@@ -360,7 +360,7 @@ CI 的 26.x 日志暴露出两个真实缺陷（§11.2）。
 | `forge_26_1_2` | **9/9 PASS** | pack.mcmeta 修复后；排除 rechiseled / movingelevators（第三方）；含排除计数 |
 | `forge_26_2` | **8/8 PASS** | pack.mcmeta 修复后；全 25 原模组 |
 
-9 平台合计 65 PASS / 0 FAIL（含 baseline/排除 2 条记录行；纯断言 63 条）。
+9 平台合计 74 PASS / 0 FAIL（含 baseline / 排除 2 条记录行；纯断言 72 条）。
 
 ### 12.5 其余说明
 

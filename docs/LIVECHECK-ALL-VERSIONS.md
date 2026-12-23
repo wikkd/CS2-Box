@@ -111,7 +111,7 @@ python scripts\livecheck\run_livecheck.py --mode all --trials 4 --seed 20261222 
 | `forge_26_1_2` | **9/9 PASS** | pack.mcmeta 修复后；排除 rechiseled / movingelevators（第三方） |
 | `forge_26_2` | **8/8 PASS** | pack.mcmeta 修复后；全 25 原模组 |
 
-9 平台合计 **65 PASS / 0 FAIL**（含 baseline / 排除 2 条记录行）。
+9 平台合计 **74 PASS / 0 FAIL**（含 baseline / 排除 2 条记录行）。
 
 修后 probe：`forge_26_2` 用 `--quickPlaySingleplayer` 进世界 20s 稳定无崩溃 → 归因确认是
 `pack.mcmeta` 而非 quick-play（BuildCraft#226 是 1.21.1 的 Forge 缺陷，26.x 不存在）。
