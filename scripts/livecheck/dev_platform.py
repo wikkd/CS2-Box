@@ -2752,8 +2752,13 @@ class DevPlatform:
                     joined = strong_client or server_login or bridge_joined
                 else:
                     joined = strong_client or fallback_client or bridge_joined
-                if not joined and backend == 'gradle' and mode == 'singleplayer':
-                    # Forge ignores --quickPlaySingleplayer and stays on TitleScreen.
+                if not joined and backend == 'gradle' and mode in ('singleplayer', 'none'):
+                    # Forge ignores --quickPlaySingleplayer and stays on TitleScreen
+                    # (mode 'singleplayer'), and Forge 26.x runs are deliberately
+                    # launched with quick_play='none' because quick-play starts the
+                    # integrated server before Forge's game event bus → the first
+                    # loot roll throws "Can not retrieve LootModifierManager until
+                    # resources have loaded once" (forums/BuildCraft#226).
                     try:
                         self._maybe_navigate_singleplayer()
                     except Exception as exc:

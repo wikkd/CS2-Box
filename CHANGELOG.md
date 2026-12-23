@@ -97,6 +97,23 @@
   （含 smithing 的 template/base/addition 槽位），`check-gates-selftest.py` 新增
   2 条负向用例（25/25 通过）。
 
+- **Forge 26.x pack.mcmeta 修复（2026-12-23 Forge livecheck 实证）**：`forge_26_1_2` /
+  `forge_26_2` 的 `pack.mcmeta` 误用 `min_format`/`max_format`（合计 6 字段），而 26.x
+  资源包格式 <82 只承认 `pack_format` + `supported_formats`——Forge 26.x 资源重载于是
+  中途失败，进世界后第一次战利品/方块掉落报 `Can not retrieve LootModifierManager
+  until resources have loaded once` 崩溃（NeoForge 容忍该字段，故 CI/GameTest 未暴露）。
+  两平台改为与 `v26_1_2` 相同的 `supported_formats: [80,80]` / `[81,81]`；
+  `check-era-resources.py` 新增五平台 26.x `pack.mcmeta` 门禁（缺 `supported_formats` /
+  含 min_format/max_format / pack_format 与 gradle.properties 不一致均判失败），
+  `check-gates-selftest.py` 新增 1 条负向用例（26/26 PASS）。修后 Forge 26.x dev
+  livecheck：forge_26_1_2 9/9、forge_26_2 8/8 全过（此前分别 0/8、1/8）。
+
+- **`/csbox give` 客户端不刷新修复（fabric_1_21_1）**：`CsboxCommandCore.giveBox` 只做
+  `inventory.add()` 没有广播当前容器菜单，Fabric 单机（集成服）下服务端已发但客户端
+  物品栏直到重登才显示（livecheck 八平台矩阵唯一 FAIL）。现按 vanilla `/give` 的做法在
+  发放后调用 `player.containerMenu.broadcastChanges()`；fabric_1_21_1 livecheck 复跑
+  该断言 PASS（8/8）。
+
 - **测试管线第二批（运行时探针 + 缓存自检）**：`forge_1_20_1` GameTest 增
   **gt15 存储包负向边界**（超长 query 解码拒绝 / 负页号拒绝 / 55 格页在分配前
   拒绝 / 54 格与 >99 计数往返保真，**15/15 绿**）；common 增**属性测试**

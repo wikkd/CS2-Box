@@ -171,6 +171,52 @@ def main() -> int:
             else:
                 results.append(("OK", f"{module}/recipe/{name}: bare-string ingredients"))
 
+    # 26.x pack.mcmeta: 26.x requires `supported_formats` (min_format/max_format are
+    # only valid from pack format 82+). Wrong metadata fails the Forge 26.x resource
+    # reload and later surfaces as "Can not retrieve LootModifierManager until
+    # resources have loaded once" (2026-12-23 forge_26_1_2/forge_26_2 livecheck crash).
+    props = {}
+    props_path = ROOT / "gradle.properties"
+    if props_path.is_file():
+        for line in props_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                props[k.strip()] = v.strip()
+    for module in MODULES_26:
+        meta_path = ROOT / module / "src" / "main" / "resources" / "pack.mcmeta"
+        if not meta_path.is_file():
+            results.append(("FAIL", f"{module}/pack.mcmeta: missing"))
+            failures += 1
+            continue
+        pf_key = "pack_format_" + (module[1:] if module.startswith("v") else module)
+        want = props.get(pf_key)
+        raw = meta_path.read_text(encoding="utf-8", errors="replace")
+        try:
+            doc = json.loads(raw.replace("${pack_format}", str(want)))
+        except json.JSONDecodeError as e:
+            results.append(("FAIL", f"{module}/pack.mcmeta: line {e.lineno}: {e.msg}"))
+            failures += 1
+            continue
+        pack = doc.get("pack") if isinstance(doc, dict) else None
+        if not isinstance(pack, dict):
+            results.append(("FAIL", f"{module}/pack.mcmeta: no pack object"))
+            failures += 1
+            continue
+        problems = []
+        if want is not None and str(pack.get("pack_format")) != want:
+            problems.append(f"pack_format {pack.get('pack_format')} != gradle.properties {want}")
+        if "supported_formats" not in pack:
+            problems.append("missing supported_formats (26.x requirement)")
+        for legacy in ("min_format", "max_format"):
+            if legacy in pack:
+                problems.append(f"{legacy} is invalid before pack format 82")
+        if problems:
+            results.append(("FAIL", f"{module}/pack.mcmeta: " + "; ".join(problems)))
+            failures += 1
+        else:
+            results.append(("OK", f"{module}/pack.mcmeta: pack_format {pack.get('pack_format')} + supported_formats"))
+
     # fabric_26_1_2 的成就只允许是 common 已有文件的覆盖件
     common_adv = names(COMMON / "advancement")
     fabric_adv = ROOT / "fabric_26_1_2" / DATA / "advancement"

@@ -660,6 +660,11 @@ public final class CsboxCommandCore {
                 }
                 remaining -= n;
             }
+            // Inventories only reach the client when the open container menu is
+            // broadcast (vanilla /give does the same). Without this a Fabric
+            // integrated server updates the server-side inventory silently and the
+            // giver sees the item only after relogging (livecheck 2026-12-23).
+            player.containerMenu.broadcastChanges();
         }
         h.success(source, h.text("commands.csgobox.give.success",
                 String.valueOf(count), boxId, String.valueOf(players.size())), true);

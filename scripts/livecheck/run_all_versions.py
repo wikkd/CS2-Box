@@ -22,6 +22,12 @@ import dev_platform as dp
 
 ALL = ['v1_21_1', 'v26_1_2', 'v26_2', 'forge_1_20_1', 'forge_1_18_2', 'fabric_1_21_1', 'fabric_26_1_2', 'forge_26_1_2', 'forge_26_2']
 LEGACY_NBT = {'forge_1_20_1', 'forge_1_18_2'}
+FORGE = {'forge_1_20_1', 'forge_1_18_2', 'forge_26_1_2', 'forge_26_2'}
+# Third-party dev-only incompatibilities (not ours): rechiseled 1.2.6 crashes in
+# PlayerList.placeNewPlayer on Forge 26.1.2 ("Recipes can only be queried when
+# in a game!"), movingelevators 1.4.12a NPEs on Forge 26.1.2.  Excluded so the
+# rest of the client modpack can boot; everything else is untouched.
+PLATFORM_EXCLUDES = {'forge_26_1_2': ['rechiseled', 'movingelevators']}
 FIXTURES = HERE / 'fixtures'
 
 def bridge_jar(module):
@@ -91,7 +97,7 @@ def smoke_one(platform, out_dir, tally, args):
         if not jar.is_file(): raise FileNotFoundError(f'missing universal bridge jar: {jar}')
         p.backup()
         orig_all = p.list_original_mods('client')
-        excl = [str(x).lower() for x in (args.exclude_mod or [])]
+        excl = [str(x).lower() for x in (args.exclude_mod or [])] + PLATFORM_EXCLUDES.get(mod, [])
         orig = [q for q in orig_all if not any(x in q.name.lower() for x in excl)]
         if getattr(args, 'baseline', False):
             orig = []
@@ -105,9 +111,15 @@ def smoke_one(platform, out_dir, tally, args):
         p.install_config(mode='boot', client=True, server=False)
         world = pick_world(p, args.world)
         if not world: raise RuntimeError('no saved singleplayer world in ' + str(p.client_dir / 'saves'))
-        print(f'[{mod}] starting client quickPlaySingleplayer world={world!r} ...', flush=True)
+        # Forge: never use --quickPlaySingleplayer (Forge 26.x honours it but starts the
+        # integrated server before Forge's game event bus → LootModifierManager crash on
+        # the first loot roll; Forge 1.20.1/1.18.2 ignore quick-play anyway).  The
+        # client stays on TitleScreen and start_client() clicks Title → Singleplayer →
+        # first world → Play instead.
+        qp = 'none' if mod in FORGE else 'singleplayer'
+        print(f'[{mod}] starting client (quick_play={qp}) world={world!r} ...', flush=True)
         t0 = time.time()
-        ready = p.start_client(quick_play='singleplayer', world=world, timeout=args.client_timeout,
+        ready = p.start_client(quick_play=qp, world=world, timeout=args.client_timeout,
                                check_concurrency=False)
         client = p
         try:

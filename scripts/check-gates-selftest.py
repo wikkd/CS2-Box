@@ -75,7 +75,10 @@ def write_jar(path: Path, version: str):
 def build_fixture():
     if FIX.exists():
         shutil.rmtree(FIX)
-    write(FIX / "gradle.properties", "mod_version=9.9.9\n")
+    write(FIX / "gradle.properties",
+          "mod_version=9.9.9\n"
+          "pack_format_26_1_2=80\npack_format_26_2=81\n"
+          "pack_format_forge_26_1_2=80\npack_format_forge_26_2=81\n")
     (FIX / "scripts").mkdir(parents=True)
     for name in GATES:
         shutil.copy(ROOT / "scripts" / name, FIX / "scripts" / name)
@@ -111,6 +114,10 @@ def build_fixture():
                "template": "minecraft:netherite_upgrade_smithing_template",
                "base": "csgobox:thing",
                "addition": "minecraft:netherite_ingot"})
+        pf = 81 if module in ("v26_2", "forge_26_2") else 80
+        write(FIX / module / "src" / "main" / "resources" / "pack.mcmeta",
+              {"pack": {"description": "fixture", "pack_format": pf,
+                        "supported_formats": [pf, pf]}})
 
     # 物品模型门禁：common 模型 + 贴图 + 五个 26.x items/ 定义齐全
     assets = FIX / "common" / "src" / "main" / "resources" / "assets" / "csgobox"
@@ -220,6 +227,13 @@ def main() -> int:
                       "template": "minecraft:netherite_upgrade_smithing_template",
                       "base": "csgobox:thing",
                       "addition": "minecraft:netherite_ingot"})
+    packmeta = FIX / "v26_1_2" / "src" / "main" / "resources" / "pack.mcmeta"
+    write(packmeta, {"pack": {"description": "fixture", "pack_format": 80,
+                          "min_format": 80, "max_format": 80}})
+    expect("era gate catches min_format pack.mcmeta in 26.x",
+           run_gate("check-era-resources.py"), 1, failures)
+    write(packmeta, {"pack": {"description": "fixture", "pack_format": 80,
+                             "supported_formats": [80, 80]}})
 
     # 5. jar 门禁：缺资源 / 版本未注入 / --strict 下的陈旧 jar
     jar = FIX / "v1_21_1" / "build" / "libs" / "csgobox-1.21.1-9.9.9.jar"
