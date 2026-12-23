@@ -9,7 +9,7 @@
 
 ## 1. 结论
 
-**发布判定：自动化门禁全绿（§11 CI 复验通过）；真实 2.1.0 存档升级、双客户端联机、定稿日期/合入 main/打 tag 与 Publish Stores 仍待人工/发布动作。**
+**发布判定：自动化门禁全绿（§11 CI 复验通过）；§12 第二轮修复后 9 平台 livecheck 74/0、三套 CI 绿、main 已合并并打 tag `v2.1.1`，2026-12-23 已正式发布（§13）。真实 2.1.0 存档升级、双客户端联机等仍列人工待办（见 §10/§12.5）。**
 
 | 层 | 内容 | 结果 |
 |---|---|---|
@@ -372,3 +372,19 @@ CI 的 26.x 日志暴露出两个真实缺陷（§11.2）。
   本地 `_prices.json` 拉取副本要重登才刷新（livecheck S2 记录，非阻断）。
 - 真实 2.1.0 存档升级、双客户端并发、`fabric_1_21_1`/`forge_1_20_1` 生产 jar 真启动仍列
   为人工待办（见 §10）。
+
+## 13. 正式发布记录（2026-12-23）
+
+- **GitHub Release**：https://github.com/wikkd/CS2-Box/releases/tag/v2.1.1 （Latest，9 个资产）
+  —— 资产为 Modrinth 上刚上传的 9 个 slim jar（`2.1.1` 版本号），逐个校验 `sha512` 一致。
+- **Modrinth**：项目 `iDaAY8xt` 新增 9 个 `2.1.1+<loader>` 版本（channel 全部 `release`，
+  `2026-12-23T15:20Z`），文件名 `csgobox-<...>-2.1.1.jar`（Forge 1.18.2/1.20.1 为 `-srg.jar`）。
+- **Publish Stores**：run `51366375523`（`dry_run=false`, `version_type=release`）success
+  （Modrinth 9 步 success、CurseForge 9 步 skipped——未配置 `CURSEFORGE_TOKEN` /
+  `CURSEFORGE_PROJECT_SLUG`）；此前 dry-run run `51355400466` success。
+- **tag**：`v2.1.1`（annotated，指向 `5acb49c5`），已推送 origin；main 与 tag 一致。
+- **main CI**：`83e252db` / `5acb49c5` push 的 Build Matrix + GameTest 均 success；
+  `e9f5c848` 上 build/gametest/box-editor-smoke 三套 success；`box-editor` 无 2.1.1 期间改动，
+  Pages 线上 `js/data.js` 已含 2.1.1 字段描述（无需再次部署）。
+- **发布前门禁**：`scripts/preflight.sh --strict-jar --require-jars` 11/11 PASS（本地 jar 为
+  CI `e9f5c848` 产物 + forge 1.18.2/1.20.1 SRG 本地重建）；9 平台 livecheck 74 PASS / 0 FAIL。
