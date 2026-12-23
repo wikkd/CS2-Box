@@ -291,3 +291,84 @@ CI 的 26.x 日志暴露出两个真实缺陷（§11.2）。
 - 说明：CI Build Matrix 的 `forge_1_18_2` / `forge_1_20_1` artifact 仍是 `jar`（dev）
   产物，SRG 发布物由 `publish-stores.yml` 的 `renameJar` 构建；本地 preflight 已校验
   SRG jar 内容/新鲜度（`-srg.jar`）。
+
+## 12. 第二轮修复与 livecheck 复验（2026-12-23 晚，commit `e9f5c848`）
+
+第一轮 CI 全绿之后继续清「已知问题」，又抓到并修掉 2 个真实缺陷（都在此前被归为
+「上游/环境限制」的条目里），并把 9 平台 dev livecheck 矩阵补绿。
+
+### 12.1 Forge 26.x `pack.mcmeta` — LootModifierManager 崩溃的真根因
+
+- 现象：`forge_26_1_2` / `forge_26_2` dev 客户端进世界 ~10 s 后崩
+  `Can not retrieve LootModifierManager until resources have loaded once`
+  （`ForgeInternalHandler.INSTANCE` 只在 `AddReloadListenerEvent` 里赋值）。
+- 根因：两个 Forge 26.x 模块的 `pack.mcmeta` 写成 `min_format`/`max_format`，而 26.1.2 /
+  26.2 在 pack format < 82 时要求 `pack_format` + `supported_formats`；日志明确报
+  `Pack declares support for format 80, but game versions supporting formats 17 to 81
+  require a supported_formats field`。资源重载因此失败，后续第一次掉落就炸
+  （与 minecraft-mod-mcp#40 同型）。NeoForge 的 `v26_1_2` / `v26_2` 一直是
+  `supported_formats`，只有两个 Forge 26.x 模块写错。此前误判为 Forge 上游或
+  quick-play（BuildCraft#226）所致的崩溃，实际是本模组元数据错误。
+- 修复：两个 `pack.mcmeta` 改为 `supported_formats: [80,80]` / `[81,81]`；
+  `check-era-resources.py` 增加五平台 26.x `pack.mcmeta` 门禁（必须 `supported_formats`、
+  不得有 `min_format`/`max_format`、`pack_format` 与 gradle.properties 一致）；
+  `check-gates-selftest.py` 增加负向用例（26/26 PASS）。
+- 一并修复：universal LiveBridge jar 缺 `pack.mcmeta`（Forge 日志
+  `Missing metadata in pack mod:csbox_livebridge`）→ 9 个模块的 bridge 资源补 `pack.mcmeta`。
+- 修复后：`forge_26_1_2` livecheck 9/9 PASS、`forge_26_2` 8/8 PASS。
+- 归因确认：修复后另做 probe——`forge_26_2` 用 `--quickPlaySingleplayer` 进世界并稳定
+  20s 无崩溃（inWorld=True，无 crash report）→ 根因就是 `pack.mcmeta`，Forge 26.x 不存在
+  BuildCraft#226 的 1.21.1 quick-play 事件总线缺陷。
+- livecheck harness 改动（`scripts/livecheck/`）：Forge 客户端改走 `quick_play='none'`
+  （TitleScreen → Singleplayer → 选中世界 → Play 的菜单导航；已跑通，稳妥避开 quick-play
+  路径）；`forge_26_1_2` 默认排除两个第三方不兼容模组 `rechiseled`
+  （`Recipes can only be queried when in a game!`）与 `movingelevators`（NPE）。
+
+### 12.2 `/csbox give` 客户端不刷新（fabric_1_21_1）
+
+- 现象：fabric_1_21_1 八平台矩阵唯一 FAIL——服务端成功、客户端物品栏为空，重登才见。
+- 根因：`CsboxCommandCore.giveBox` 只 `inventory.add()`，没有广播容器菜单；vanilla `/give`
+  会 `player.containerMenu.broadcastChanges()`。Fabric 单机集成服不会自动补发。
+- 修复：发放循环后按 vanilla 做法调用 `player.containerMenu.broadcastChanges()`（共享
+  mcshared，九平台同源）。fabric_1_21_1 livecheck 复跑 `/csbox give 客户端可见` PASS，
+  整平台 8/8 PASS。
+
+### 12.3 v1_21_1 dev 运行环境
+
+- 全 36 模组 dev 仍被第三方模组门槛阻塞：`daffasarsenal` 要求 NeoForge ≥21.1.256、
+  `curios` 要求 ≥21.1.265，而 dev 基线是 21.1.248。尝试把 `neo_version_1_21_1` 升到
+  21.1.268（bmclapi 镜像无 fancymodloader 4.0.45 → 用 PCL 生产实例的 4.0.45 jar + 4.0.43
+  POM 补 local-repo，编译成功），但手工 runconf 启动触发 ModLauncher 模块层
+  `ResolutionException`（fml_earlydisplay/fml_loader 重复）→ 已回退 21.1.248，避免
+  把未验证的版本变更带入发布。
+- 采用 `--baseline`（仅 csgobox + bridge）跑 v1_21_1 dev boot + 四类 GUI：**9/9 PASS**
+  （18s 进世界、fixtures 10、give 同步、CsboxScreen/TerminalBootScreen/ArmoryRecyclerScreen/
+  WeaponCrateScreen 全过，无崩溃）。21.1.1 全模组覆盖仍由 1.21.1 生产客户端（NeoForge
+  21.1.268，83 PASS）承担。
+
+### 12.4 修复后 9 平台 livecheck 结果（逐平台复跑）
+
+| 平台 | 结果 | 备注 |
+|---|---|---|
+| `v1_21_1` | **9/9 PASS** | baseline（仅 csgobox+bridge）；全模组 dev 受第三方门槛阻塞 |
+| `v26_1_2` | **8/8 PASS** | give 修复后（build/resources 从 CI jar 还原后 direct 启动） |
+| `v26_2` | **8/8 PASS** | give 修复后 |
+| `forge_1_20_1` | **8/8 PASS** | give 修复后 |
+| `forge_1_18_2` | **8/8 PASS** | give 修复后 |
+| `fabric_1_21_1` | **8/8 PASS** | give 修复后 |
+| `fabric_26_1_2` | **8/8 PASS** | give 修复后 |
+| `forge_26_1_2` | **9/9 PASS** | pack.mcmeta 修复后；排除 rechiseled / movingelevators（第三方）；含排除计数 |
+| `forge_26_2` | **8/8 PASS** | pack.mcmeta 修复后；全 25 原模组 |
+
+9 平台合计 65 PASS / 0 FAIL（含 baseline/排除 2 条记录行；纯断言 63 条）。
+
+### 12.5 其余说明
+
+- 仍属上游（非本模组）：`forge_26_1_2`/`forge_26_2` 无 GameTest 注册路径（Forge 26.x 的
+  `ForgeGameTestHooks.gatherTests` 只返回 TestReference，需自行注册 TEST_FUNCTION 并
+  用 datagen 写 TEST_INSTANCE 数据包；本轮未扩此覆盖）；`fabric_1_21_1` 的
+  Gametest 仍被 Loom dev 服务器 `server.LanguageMixin` 上游崩溃阻断。
+- 仍为已知边界（WARN）：`/csbox reload` 后在线客户端 `quoteCaps` 立即更新，
+  本地 `_prices.json` 拉取副本要重登才刷新（livecheck S2 记录，非阻断）。
+- 真实 2.1.0 存档升级、双客户端并发、`fabric_1_21_1`/`forge_1_20_1` 生产 jar 真启动仍列
+  为人工待办（见 §10）。

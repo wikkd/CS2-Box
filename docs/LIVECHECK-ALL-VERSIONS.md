@@ -92,3 +92,28 @@ python scripts\livecheck\run_livecheck.py --mode all --trials 4 --seed 20261222 
 - `scripts/livecheck/run_all_versions.py`：全平台 boot + 四类 GUI 冒烟 runner（`--exclude-mod` / `--baseline`）。
 - `scripts/livecheck/run_version_sync.py`：NeoForge 26.x / v26_2 专用服全场景 sync adapter。
 - `scripts/livecheck/win_focus.py`：Windows 前台聚焦 helper。
+
+## D. 2026-12-23 晚复验（2.1.1 发布前，commit `e9f5c848`）
+
+修复 26.x 配方裸串副本、`v26_2` trade_up 序列化器注册、Forge 26.x `pack.mcmeta`（误用
+`min_format`/`max_format` → 资源重载失败 → `LootModifierManager` 崩溃）、`/csbox give`
+容器广播（fabric_1_21_1）后逐平台复跑：
+
+| 平台 | 结果 | 备注 |
+|---|---|---|
+| `v1_21_1` | **9/9 PASS** | baseline（仅 csgobox+bridge）；36 模组 dev 仍受第三方 NeoForge ≥21.1.265 门槛阻塞 |
+| `v26_1_2` | **8/8 PASS** | give 修复后 |
+| `v26_2` | **8/8 PASS** | give 修复后 |
+| `forge_1_20_1` | **8/8 PASS** | give 修复后 |
+| `forge_1_18_2` | **8/8 PASS** | give 修复后 |
+| `fabric_1_21_1` | **8/8 PASS** | `/csbox give` 同步修复后 |
+| `fabric_26_1_2` | **8/8 PASS** | give 修复后 |
+| `forge_26_1_2` | **9/9 PASS** | pack.mcmeta 修复后；排除 rechiseled / movingelevators（第三方） |
+| `forge_26_2` | **8/8 PASS** | pack.mcmeta 修复后；全 25 原模组 |
+
+9 平台合计 **65 PASS / 0 FAIL**（含 baseline / 排除 2 条记录行）。
+
+修后 probe：`forge_26_2` 用 `--quickPlaySingleplayer` 进世界 20s 稳定无崩溃 → 归因确认是
+`pack.mcmeta` 而非 quick-play（BuildCraft#226 是 1.21.1 的 Forge 缺陷，26.x 不存在）。
+livecheck harness 现在对 Forge 走菜单导航（quick_play='none'），`forge_26_1_2` 默认排除两个
+第三方 dev 不兼容模组，universal LiveBridge 的 9 个 jar 补了 `pack.mcmeta`。

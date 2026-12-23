@@ -363,8 +363,8 @@ Open them on [GitHub Issues](https://github.com/wikkd/CS2-Box/issues). Bug repor
 
 ## Project Status
 
-- **Current release**: `2.1.0` (published in sync across the eight released platforms — NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 — with a shared `mod_version`)
-- **In development**: `2.1.1` (`fabric_26_1_2` joins as the ninth platform in this release; scoped configs, Trade Up crafting, fishing drop source, examine batches — see [CHANGELOG.md](./CHANGELOG.md)); candidate directions in [docs/ROADMAP.md](./docs/ROADMAP.md)
+- **Current release**: `2.1.1` (published in sync across all nine platforms — NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 / 26.1.2 — with a shared `mod_version`; `fabric_26_1_2` joins as the ninth platform in this release)
+- **Previous release**: `2.1.0` (eight platforms; see [CHANGELOG.md](./CHANGELOG.md) for this release's changes); candidate directions in [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>
 <summary><strong>Recent progress</strong> (see <a href="./CHANGELOG.md">CHANGELOG.md</a>)</summary>

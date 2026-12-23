@@ -1,8 +1,8 @@
 # 更新日志
 
-## [2.1.1] - 未发布
+## [2.1.1] - 2026-12-23
 
-> 开发中：工程收口 + 玩法批次（Trade Up / 掉落源 / 事件扩充）。条目随开发推进累积至此，发布时定稿日期。
+> 工程收口 + 玩法批次（Trade Up / 掉落源 / 事件扩充）；第九平台 `fabric_26_1_2` 随本版首发。
 
 ### 新增（检视/预览）
 
@@ -107,6 +107,10 @@
   含 min_format/max_format / pack_format 与 gradle.properties 不一致均判失败），
   `check-gates-selftest.py` 新增 1 条负向用例（26/26 PASS）。修后 Forge 26.x dev
   livecheck：forge_26_1_2 9/9、forge_26_2 8/8 全过（此前分别 0/8、1/8）。
+  修复后用 `--quickPlaySingleplayer` 另做 probe：`forge_26_2` 进世界 20s 稳定无崩溃，
+  确认根因是 pack.mcmeta 而非 quick-play；livecheck harness 仍改走菜单导航（稳妥），
+  forge_26_1_2 默认排除第三方 dev 不兼容的 `rechiseled` / `movingelevators`，
+  universal LiveBridge 补 `pack.mcmeta`。
 
 - **`/csbox give` 客户端不刷新修复（fabric_1_21_1）**：`CsboxCommandCore.giveBox` 只做
   `inventory.add()` 没有广播当前容器菜单，Fabric 单机（集成服）下服务端已发但客户端

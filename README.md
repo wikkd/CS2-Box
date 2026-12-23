@@ -364,8 +364,8 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 
 ## 项目状态
 
-- **当前发布版本**：`2.1.0`（正式版；NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 八平台同步发行，共享同一 `mod_version`）
-- **开发中版本**：`2.1.1`（`fabric_26_1_2` 第九平台随本版首发；scope 生效范围 / Trade Up 升档合成 / 钓鱼掉落源 / 检视批次等，详见 [CHANGELOG.md](./CHANGELOG.md)）；后续方向见 [docs/ROADMAP.md](./docs/ROADMAP.md)
+- **当前发布版本**：`2.1.1`（正式版；九平台同步发行——NeoForge 1.21.1 / 26.1.2 / 26.2 + Forge 1.18.2 / 1.20.1 / 26.1.2 / 26.2 + Fabric 1.21.1 / 26.1.2，共享同一 `mod_version`；`fabric_26_1_2` 第九平台随本版首发）
+- **上一发布版本**：`2.1.0`（八平台；本版变更详见 [CHANGELOG.md](./CHANGELOG.md)）；后续方向见 [docs/ROADMAP.md](./docs/ROADMAP.md)
 
 <details>
 <summary><strong>近期进度</strong>（详见 <a href="./CHANGELOG.md">CHANGELOG.md</a>）</summary>

@@ -132,7 +132,7 @@ org.gradle.daemon=false
 
 **症状**:日志出现 `Pack version declaration mismatch` 或 `Couldn't parse data file 'csgobox:csgo_key*'`。
 
-**解决**:v26_1_2 的 `pack.mcmeta` 必须用 `supported_formats` 字段(无 `min_format`/`max_format`);csgo_key 配方的 `ingredients` 字段必须用裸字符串(不是 `{"item": ...}` 包装)。
+**解决**:26.x 五平台(`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2` / `fabric_26_1_2`)的 `pack.mcmeta` 必须用 `supported_formats` 字段(无 `min_format`/`max_format`,否则 Forge 26.x 资源重载失败并报 `LootModifierManager`);csgo_key 配方的 `ingredients` 字段必须用裸字符串(不是 `{"item": ...}` 包装,五平台各需副本)。
 
 ## 下一步
 
