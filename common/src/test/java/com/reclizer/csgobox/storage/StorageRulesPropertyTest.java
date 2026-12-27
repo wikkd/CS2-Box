@@ -3,6 +3,7 @@ package com.reclizer.csgobox.storage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,5 +72,38 @@ final class StorageRulesPropertyTest {
                         "normalized query must match the uppercased name: '" + once + "' vs '" + name + "'");
             }
         }
+    }
+
+    @Test
+    @DisplayName("integer-only count labels match the original truncated decimal formula")
+    void countLabelsMatchDecimalTruncation() {
+        Random random = new Random(20261225L);
+        for (int trial = 0; trial < TRIALS; trial++) {
+            int count = random.nextInt(Integer.MAX_VALUE);
+            assertEquals(legacyFormat(count), StorageCountFormat.format(count),
+                    "count label mismatch for " + count);
+        }
+    }
+
+    private static String legacyFormat(int count) {
+        if (count < 1000) {
+            return Integer.toString(count);
+        }
+        double value;
+        String suffix;
+        if (count < 10000) {
+            value = count / 1000.0D;
+            suffix = "k";
+        } else if (count < 1000000) {
+            value = count / 10000.0D;
+            suffix = "w";
+        } else {
+            value = count / 1000000.0D;
+            suffix = "m";
+        }
+        long truncated = (long) (value * 10.0D);
+        double scaled = truncated / 10.0D;
+        return (scaled == Math.floor(scaled) ? Long.toString((long) scaled)
+                : String.format(Locale.ROOT, "%.1f", scaled)) + suffix;
     }
 }

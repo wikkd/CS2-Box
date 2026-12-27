@@ -1,7 +1,5 @@
 package com.reclizer.csgobox.storage;
 
-import java.util.Locale;
-
 /**
  * Compact count labels for the storage component's grid cells, modelled on
  * the InfiniteStack convention:
@@ -22,27 +20,20 @@ public final class StorageCountFormat {
     }
 
     public static String format(int count) {
-        if (count < 0) {
-            return Integer.toString(count);
-        }
         if (count < 1000) {
             return Integer.toString(count);
         }
         if (count < 10000) {
-            return trimToOneDecimal(count / 1000.0D) + "k";
+            return oneDecimal(count / 1000, (count % 1000) / 100) + "k";
         }
         if (count < 1000000) {
-            return trimToOneDecimal(count / 10000.0D) + "w";
+            return oneDecimal(count / 10000, (count % 10000) / 1000) + "w";
         }
-        return trimToOneDecimal(count / 1000000.0D) + "m";
+        return oneDecimal(count / 1000000, (count % 1000000) / 100000) + "m";
     }
 
-    private static String trimToOneDecimal(double value) {
-        long truncated = (long) (value * 10.0D);
-        double scaled = truncated / 10.0D;
-        if (scaled == Math.floor(scaled)) {
-            return Long.toString((long) scaled);
-        }
-        return String.format(Locale.ROOT, "%.1f", scaled);
+    /** Integer-only truncation: one decimal, no trailing .0 and no Formatter allocation. */
+    private static String oneDecimal(int whole, int tenth) {
+        return tenth == 0 ? Integer.toString(whole) : whole + "." + tenth;
     }
 }

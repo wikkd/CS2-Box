@@ -83,7 +83,7 @@ public final class TerminalActionBar {
         int shownCap = PriceTableRegistry.normalizeQuoteCap(model.cap());
         String capText = shownCap == QuoteCaps.UNLIMITED
                 ? gg.text("csgobox.terminal.cap.label",
-                        gg.text("csgobox.terminal.cap.unlimited"))
+                        TerminalText.get(gg, "csgobox.terminal.cap.unlimited"))
                 : gg.text("csgobox.terminal.cap.label", shownCap);
         int capWText = Math.round(font.width(capText) * 0.47F) + Math.round(0.3F * (capText.length() - 1));
         capX = x1 - capWText - 6;
@@ -107,7 +107,7 @@ public final class TerminalActionBar {
                 "¥" + (model.pending() != null
                         ? String.valueOf(TerminalOfferItems.priceFor(model.pending()))
                         : TerminalOfferItems.priceForRound(model.round())));
-        String rejectLabel = gg.text("csgobox.terminal.reject");
+        String rejectLabel = TerminalText.get(gg, "csgobox.terminal.reject");
         acceptW = pillWidth(font, acceptLabel) + 2 * pillPad;
         rejectW = pillWidth(font, rejectLabel) + 2 * pillPad;
         acceptH = rejectH = CAPSULE_H;
@@ -234,7 +234,7 @@ public final class TerminalActionBar {
     /** Localized text of one dropdown option. */
     private String capMenuText(int cap, TerminalGfx gg) {
         return cap == QuoteCaps.UNLIMITED
-                ? gg.text("csgobox.terminal.cap.unlimited")
+                ? TerminalText.get(gg, "csgobox.terminal.cap.unlimited")
                 : String.valueOf(cap);
     }
 
@@ -246,11 +246,11 @@ public final class TerminalActionBar {
             widest = Math.max(widest, Math.round(font.width(String.valueOf(tier)) * 0.47F));
         }
         widest = Math.max(widest, Math.round(font.width(
-                gg.text("csgobox.terminal.cap.unlimited")) * 0.47F));
+                TerminalText.get(gg, "csgobox.terminal.cap.unlimited")) * 0.47F));
         return Math.max(25, widest + 10);
     }
     private void drawTooltip(TerminalGfx gg, int x, int y, Font font) {
-        String tip = gg.text("csgobox.terminal.tip");
+        String tip = TerminalText.get(gg, "csgobox.terminal.tip");
         int w = Math.round(font.width(tip) * 0.43F) + 5;
         int h = 8;
         TerminalChatRegion.drawRounded(gg, x, y, w, h, TerminalPalette.TOOLTIP_BG,

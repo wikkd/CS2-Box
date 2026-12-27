@@ -74,6 +74,12 @@ tasks.register('gameTestServer') {
 
 repositories {
     mavenCentral()
+    // Mojang libraries host the patched lwjgl-freetype macOS natives
+    // (natives-macos-patch, declared by the MC manifest with an osx rule when
+    // present for this version line). This module declares its own
+    // repositories block, which stops it from inheriting the settings-level
+    // repo list — keep Mojang's CDN reachable for manifest libraries here.
+    maven { url = 'https://libraries.minecraft.net' }
     // JEI (blamejared mirrors the mezz.jei artifacts; modmaven is the fallback
     // already registered in dependencyResolutionManagement for other modules).
     maven { url = 'https://maven.blamejared.com' }

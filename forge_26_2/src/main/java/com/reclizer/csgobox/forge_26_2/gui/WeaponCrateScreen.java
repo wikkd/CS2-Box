@@ -58,6 +58,33 @@ public class WeaponCrateScreen extends AbstractContainerScreen<WeaponCrateMenu> 
     private String query = "";
     private int page = 0;
     private boolean suppressResponder;
+    /** Pending debounced search query (60 ms) to avoid one full snapshot per keystroke. */
+    private String pendingQuery;
+    private long queryDeadline;
+
+    /** Precomputed cell count labels: the client menu only changes when
+     *  PacketStorageState arrives, so render() needs no formatting/width work. */
+    private static final class CountLabel {
+        final FormattedCharSequence text;
+        final float scale;
+        final int dx;
+        final int dy;
+
+        CountLabel(String label, float scale, int dx, int dy) {
+            this.text = FormattedCharSequence.forward(label, Style.EMPTY);
+            this.scale = scale;
+            this.dx = dx;
+            this.dy = dy;
+        }
+    }
+
+    private final CountLabel[] countLabels = new CountLabel[WeaponCrateMenu.GRID_SIZE];
+    private FormattedCharSequence pageLabel = FormattedCharSequence.forward("1/1", Style.EMPTY);
+    private int pageWidth = 3;
+    private float pageScale = 1.0F;
+    private FormattedCharSequence capLabel = FormattedCharSequence.forward("0/" + StorageRules.MAX_TOTAL, Style.EMPTY);
+    private int capWidth = 5;
+    private float capScale = 1.0F;
 
     public WeaponCrateScreen(WeaponCrateMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 176, 222);
@@ -81,9 +108,20 @@ public class WeaponCrateScreen extends AbstractContainerScreen<WeaponCrateMenu> 
                 return;
             }
             query = text;
-            sendToServer(new PacketStorageView(query, 0));
+            pendingQuery = text;
+            queryDeadline = System.nanoTime() + 60_000_000L;
         });
         addRenderableWidget(searchBox);
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (pendingQuery != null && System.nanoTime() >= queryDeadline) {
+            String q = pendingQuery;
+            pendingQuery = null;
+            sendToServer(new PacketStorageView(q, 0));
+        }
     }
 
     /** Called client-side by {@link PacketStorageState}. */
@@ -99,12 +137,45 @@ public class WeaponCrateScreen extends AbstractContainerScreen<WeaponCrateMenu> 
         menu.applyClientState(packet.query(), packet.page(), packet.pageCount(),
                 packet.totalStored(), packet.stacks(), packet.counts());
         query = packet.query();
+        if (pendingQuery != null) {
+            query = pendingQuery;
+        }
         page = packet.page();
         if (searchBox != null && !query.equals(searchBox.getValue())) {
             suppressResponder = true;
             searchBox.setValue(query);
             suppressResponder = false;
         }
+        rebuildLabels();
+    }
+
+    /** Recompute the per-cell count labels and page strip once per server snapshot. */
+    private void rebuildLabels() {
+        if (font == null) {
+            return;
+        }
+        for (int cell = 0; cell < countLabels.length; cell++) {
+            int count = menu.storedCount(cell);
+            if (count <= 0) {
+                countLabels[cell] = null;
+                continue;
+            }
+            String text = StorageCountFormat.format(count);
+            int w = font.width(text);
+            float scale = w > 15 ? 15.0F / w : 1.0F;
+            countLabels[cell] = new CountLabel(text, scale,
+                    17 - Math.round(w * scale), 9 + Math.round(8.0F * (1.0F - scale)));
+        }
+        int pages = Math.max(1, menu.pageCount());
+        int current = Math.max(0, Math.min(page, pages - 1));
+        String pageText = (current + 1) + "/" + pages;
+        pageLabel = fcs(pageText);
+        pageWidth = font.width(pageText);
+        pageScale = Math.min(0.85F, 16.0F / Math.max(1, pageWidth));
+        String cap = menu.totalStored() + "/" + StorageRules.MAX_TOTAL;
+        capLabel = fcs(cap);
+        capWidth = font.width(cap);
+        capScale = Math.min(0.85F, 36.0F / Math.max(1, capWidth));
     }
 
     private static void sendToServer(PacketStorageView packet) {
@@ -141,22 +212,17 @@ public class WeaponCrateScreen extends AbstractContainerScreen<WeaponCrateMenu> 
     private void renderCountOverlay(GuiGraphicsExtractor gg) {
         gg.pose().pushMatrix();
         gg.pose().translate((float) leftPos, (float) topPos);
-        for (int cell = 0; cell < WeaponCrateMenu.GRID_SIZE; cell++) {
-            int count = menu.storedCount(cell);
-            if (count <= 0) {
+        for (int cell = 0; cell < countLabels.length; cell++) {
+            CountLabel label = countLabels[cell];
+            if (label == null) {
                 continue;
             }
-            String text = StorageCountFormat.format(count);
             int col = cell % WeaponCrateMenu.GRID_COLS;
             int row = cell / WeaponCrateMenu.GRID_COLS;
-            int sx = WeaponCrateMenu.GRID_X + col * WeaponCrateMenu.CELL_PITCH;
-            int sy = WeaponCrateMenu.GRID_Y + row * WeaponCrateMenu.CELL_PITCH;
-            int w = font.width(text);
-            float scale = w > 15 ? 15.0F / w : 1.0F;
-            int tx = sx + 17 - Math.round(w * scale);
-            int ty = sy + 9 + Math.round(8.0F * (1.0F - scale));
-            RenderFontTool.drawString(gg, font, fcs(text), tx + 1, ty + 1, 0, 0, scale, 0xFF404040);
-            RenderFontTool.drawString(gg, font, fcs(text), tx, ty, 0, 0, scale, 0xFFFFFFFF);
+            int tx = WeaponCrateMenu.GRID_X + col * WeaponCrateMenu.CELL_PITCH + label.dx;
+            int ty = WeaponCrateMenu.GRID_Y + row * WeaponCrateMenu.CELL_PITCH + label.dy;
+            RenderFontTool.drawString(gg, font, label.text, tx + 1, ty + 1, 0, 0, label.scale, 0xFF404040);
+            RenderFontTool.drawString(gg, font, label.text, tx, ty, 0, 0, label.scale, 0xFFFFFFFF);
         }
         gg.pose().popMatrix();
     }
@@ -177,17 +243,10 @@ public class WeaponCrateScreen extends AbstractContainerScreen<WeaponCrateMenu> 
         RenderFontTool.drawString(gg, font, fcs(">"), leftPos + NEXT_X + 4, bandY + 1, 0, 0, 1.0F,
                 canNext ? (nextHover ? 0xFF101010 : LABEL_COLOR) : 0xFF9A9A9A);
 
-        String pageText = (current + 1) + "/" + pages;
-        int pw = font.width(pageText);
-        float ps = Math.min(0.85F, 16.0F / Math.max(1, pw));
-        RenderFontTool.drawString(gg, font, fcs(pageText),
-                leftPos + PAGE_TEXT_CX - Math.round(pw * ps) / 2.0F, bandY + 1, 0, 0, ps, LABEL_COLOR);
-
-        String cap = menu.totalStored() + "/" + StorageRules.MAX_TOTAL;
-        int cw = font.width(cap);
-        float cs = Math.min(0.85F, 36.0F / Math.max(1, cw));
-        RenderFontTool.drawString(gg, font, fcs(cap),
-                leftPos + CAP_RIGHT - Math.round(cw * cs), bandY + 1, 0, 0, cs, LABEL_COLOR);
+        RenderFontTool.drawString(gg, font, pageLabel,
+                leftPos + PAGE_TEXT_CX - Math.round(pageWidth * pageScale) / 2.0F, bandY + 1, 0, 0, pageScale, LABEL_COLOR);
+        RenderFontTool.drawString(gg, font, capLabel,
+                leftPos + CAP_RIGHT - Math.round(capWidth * capScale), bandY + 1, 0, 0, capScale, LABEL_COLOR);
     }
 
     @Override

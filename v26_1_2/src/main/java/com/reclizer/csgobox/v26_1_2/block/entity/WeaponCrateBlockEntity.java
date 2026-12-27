@@ -15,12 +15,16 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.TypedEntityData;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,8 +37,9 @@ import java.util.List;
  * their uid/owner components stripped). Total capped at 1000.
  *
  * <p>26.x: block entities are not Containers (no vanilla container drop
- * helper), so block removal calls {@link #preRemoveSideEffects} which drops
- * every stored entry; persistence uses {@link ValueOutput}/{@link ValueInput}
+ * helper), so the block loot table copies the data component exposed by
+ * {@link #collectImplicitComponents} onto the dropped crate item;
+ * persistence uses {@link ValueOutput}/{@link ValueInput}
  * with a children list of {Stack (ItemStack.CODEC), Count} records — manual
  * so counts above 99 survive.</p>
  */
@@ -60,6 +65,20 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     private final List<Entry> entries = new ArrayList<>();
+    /** Incremented on every mutation so the menu can cache its filtered view. */
+    private int revision;
+    /** Cached sum of all entry counts, maintained on every mutation. */
+    private int cachedTotal;
+
+    public int revision() {
+        return revision;
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        revision++;
+    }
 
     public WeaponCrateBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.WEAPON_CRATE_BE.get(), pos, state);
@@ -98,12 +117,22 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         return Collections.unmodifiableList(entries);
     }
 
-    public int totalCount() {
-        int total = 0;
-        for (Entry e : entries) {
-            total += e.count;
+    /** Shulker-box style: expose the stored entries through BLOCK_ENTITY_DATA so
+     *  the block loot table's {@code copy_components} copies them onto the drop. */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder builder) {
+        super.collectImplicitComponents(builder);
+        if (!entries.isEmpty() && level != null) {
+            TagValueOutput out = TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING, level.registryAccess());
+            saveCustomOnly(out);
+            builder.set(DataComponents.BLOCK_ENTITY_DATA,
+                    TypedEntityData.of(ModBlocks.WEAPON_CRATE_BE.get(), out.buildResult()));
         }
-        return total;
+    }
+
+    public int totalCount() {
+        return cachedTotal;
     }
 
     public int findEntry(ItemStack normalized) {
@@ -130,21 +159,27 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         if (!isStorable(carried) || requested <= 0) {
             return 0;
         }
-        int room = StorageRules.remaining(totalCount());
+        return insertNormalized(carried, normalize(carried), requested, insertIndex);
+    }
+
+    /** Insert path taking an already-normalized kind, so automation never
+     *  normalizes the same stack twice. */
+    int insertNormalized(ItemStack carried, ItemStack norm, int requested, int insertIndex) {
+        int room = StorageRules.remaining(cachedTotal);
         int moved = Math.min(requested, room);
         if (moved <= 0) {
             return 0;
         }
-        ItemStack norm = normalize(carried);
         int match = findEntry(norm);
         if (match >= 0) {
             entries.get(match).count += moved;
-        } else if (insertIndex >= 0) {
+        } else if (insertIndex >= 0 && StorageRules.canAddKind(entries.size())) {
             int at = Math.min(insertIndex, entries.size());
             entries.add(at, new Entry(norm, moved));
         } else {
             return 0;
         }
+        cachedTotal += moved;
         carried.shrink(moved);
         setChanged();
         return moved;
@@ -162,6 +197,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         ItemStack out = entry.stack.copy();
         out.setCount(amount);
         entry.count -= amount;
+        cachedTotal -= amount;
         if (entry.count <= 0) {
             entries.remove(entryIndex);
         }
@@ -189,6 +225,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
             movedTotal += added;
         }
         if (movedTotal > 0) {
+            cachedTotal -= movedTotal;
             if (entry.count <= 0) {
                 entries.remove(entryIndex);
             }
@@ -197,30 +234,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         return movedTotal;
     }
 
-    public void dropAllContents(Level level, BlockPos pos) {
-        if (level == null || level.isClientSide() || entries.isEmpty()) {
-            return;
-        }
-        for (Entry e : entries) {
-            int maxStack = Math.max(1, e.stack.getMaxStackSize());
-            int remaining = e.count;
-            while (remaining > 0) {
-                ItemStack out = e.stack.copy();
-                out.setCount(Math.min(remaining, maxStack));
-                Block.popResource(level, pos, out);
-                remaining -= out.getCount();
-            }
-        }
-        entries.clear();
-        setChanged();
-    }
 
-    /** 26.x block-removal hook: no Block.onRemove exists, the chunk calls this. */
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
-        dropAllContents(level, pos);
-    }
 
     // ---- Container / hopper compat ----------------------------------------
 
@@ -282,14 +296,15 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
             if (!isStorable(stack)) {
                 return;
             }
-            int room = StorageRules.remaining(totalCount());
+            int room = StorageRules.remaining(cachedTotal);
             if (room <= 0) {
                 return;
             }
-            if (findEntry(normalize(stack)) < 0 && entries.size() >= WeaponCrateMenu.GRID_SIZE) {
+            ItemStack norm = normalize(stack);
+            if (findEntry(norm) < 0 && !StorageRules.canAddKind(entries.size())) {
                 return;
             }
-            insert(stack.copy(), Math.min(delta, room), entries.size());
+            insertNormalized(stack.copy(), norm, Math.min(delta, room), entries.size());
         } else if (delta < 0 && slot >= 0 && slot < entries.size()) {
             take(slot, -delta);
         }
@@ -298,15 +313,16 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public void clearContent() {
         entries.clear();
+        cachedTotal = 0;
         setChanged();
     }
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        if (!isStorable(stack) || StorageRules.remaining(totalCount()) <= 0) {
+        if (!isStorable(stack) || StorageRules.remaining(cachedTotal) <= 0) {
             return false;
         }
-        return findEntry(normalize(stack)) >= 0 || entries.size() < WeaponCrateMenu.GRID_SIZE;
+        return findEntry(normalize(stack)) >= 0 || StorageRules.canAddKind(entries.size());
     }
 
     @Override
@@ -344,9 +360,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         ValueOutput.ValueOutputList list = output.childrenList("Entries");
         for (Entry e : entries) {
             ValueOutput child = list.addChild();
-            ItemStack stack = e.stack.copy();
-            stack.setCount(1);
-            child.store("Stack", ItemStack.CODEC, stack);
+            child.store("Stack", ItemStack.CODEC, e.stack);
             child.putInt("Count", e.count);
         }
     }
@@ -355,6 +369,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         entries.clear();
+        cachedTotal = 0;
         for (ValueInput child : input.childrenListOrEmpty("Entries")) {
             int count = child.getIntOr("Count", 0);
             if (count <= 0) {
@@ -365,7 +380,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
                 continue;
             }
             ItemStack norm = normalize(stack);
-            int room = StorageRules.remaining(totalCount());
+            int room = StorageRules.remaining(cachedTotal);
             int amount = Math.min(count, room);
             if (amount <= 0) {
                 continue;
@@ -373,9 +388,12 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
             int match = findEntry(norm);
             if (match >= 0) {
                 entries.get(match).count += amount;
-            } else {
+                cachedTotal += amount;
+            } else if (StorageRules.canAddKind(entries.size())) {
                 entries.add(new Entry(norm, amount));
+                cachedTotal += amount;
             }
         }
+        revision++;
     }
 }

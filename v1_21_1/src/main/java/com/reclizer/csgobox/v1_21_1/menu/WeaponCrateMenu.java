@@ -50,6 +50,10 @@ public class WeaponCrateMenu extends AbstractContainerMenu {
     /** Server-side view state (updated by PacketStorageView). */
     private String viewQuery = "";
     private int viewPage = 0;
+    /** Cached filtered entry indices, invalidated by query or block revision. */
+    private List<Integer> cachedFiltered;
+    private String cachedQuery = "";
+    private int cachedRevision = -1;
 
     /** Client-side dummy path (MenuType factory). */
     public WeaponCrateMenu(int containerId, Inventory playerInventory) {
@@ -190,20 +194,36 @@ public class WeaponCrateMenu extends AbstractContainerMenu {
 
     // ---- server filtering + paging -----------------------------------------
 
-    /** Stored entry indices matching the current query, in stored order. */
+    /** Stored entry indices matching the current query, in stored order.
+     *  Cached by (normalized query, block revision): a 54-cell snapshot calls
+     *  this over 100 times, and every call used to rebuild hover names for
+     *  every stored entry. Page changes reuse the same filtered list. */
     public List<Integer> filteredEntries() {
-        List<Integer> out = new ArrayList<>();
         if (blockEntity == null) {
-            return out;
+            return List.of();
         }
         String normalized = StorageRules.normalizeQuery(viewQuery);
+        int revision = blockEntity.revision();
+        if (cachedFiltered != null && cachedRevision == revision && normalized.equals(cachedQuery)) {
+            return cachedFiltered;
+        }
+        List<Integer> out = new ArrayList<>();
         List<WeaponCrateBlockEntity.Entry> entries = blockEntity.entries();
-        for (int i = 0; i < entries.size(); i++) {
-            if (StorageRules.matchesName(entries.get(i).stack().getHoverName().getString(), normalized)) {
+        if (normalized.isEmpty()) {
+            for (int i = 0; i < entries.size(); i++) {
                 out.add(i);
             }
+        } else {
+            for (int i = 0; i < entries.size(); i++) {
+                if (StorageRules.matchesName(entries.get(i).stack().getHoverName().getString(), normalized)) {
+                    out.add(i);
+                }
+            }
         }
-        return out;
+        cachedFiltered = List.copyOf(out);
+        cachedQuery = normalized;
+        cachedRevision = revision;
+        return cachedFiltered;
     }
 
     public int serverPageCount() {
@@ -256,10 +276,110 @@ public class WeaponCrateMenu extends AbstractContainerMenu {
                 syncTo(player);
                 return;
             }
-            // SWAP / CLONE / THROW / QUICK_CRAFT on display cells: not supported.
+            if (clickType == ClickType.SWAP && (button >= 0 && button < 9 || button == 40)) {
+                handleGridSwap(slotIndex, button, player);
+                syncTo(player);
+                return;
+            }
+            if (clickType == ClickType.CLONE && button == 0) {
+                handleGridClone(slotIndex, player);
+                syncTo(player);
+                return;
+            }
+            if (clickType == ClickType.THROW && (button == 0 || button == 1)) {
+                handleGridThrow(slotIndex, button == 1, player);
+                syncTo(player);
+                return;
+            }
+            // QUICK_CRAFT on display cells: not supported.
             return;
         }
         super.clicked(slotIndex, button, clickType, player);
+    }
+
+    /**
+     * Vanilla number-key (1..9) / offhand (F) swap over a display cell.
+     * The server performs the whole operation: the client never predicts it
+     * and relies on the pushed state plus vanilla's slot sync for the hotbar.
+     */
+    private void handleGridSwap(int cell, int hotbarSlot, Player player) {
+        Inventory inv = player.getInventory();
+        ItemStack hot = inv.getItem(hotbarSlot);
+        int entryIndex = cellEntryIndex(cell);
+        if (hot.isEmpty()) {
+            if (entryIndex >= 0) {
+                int maxStack = Math.max(1, blockEntity.entries().get(entryIndex).stack().getMaxStackSize());
+                ItemStack taken = blockEntity.take(entryIndex, maxStack);
+                if (!taken.isEmpty()) {
+                    inv.setItem(hotbarSlot, taken);
+                }
+            }
+            return;
+        }
+        if (!WeaponCrateBlockEntity.isStorable(hot)) {
+            return;
+        }
+        ItemStack norm = WeaponCrateBlockEntity.normalize(hot);
+        int match = blockEntity.findEntry(norm);
+        // Whole-stack swap only: never swallow part of a hotbar stack into a full crate.
+        if (hot.getCount() > StorageRules.remaining(blockEntity.totalCount())
+                || (match < 0 && !StorageRules.canAddKind(blockEntity.entries().size()))) {
+            return;
+        }
+        ItemStack prevKind = entryIndex >= 0 ? blockEntity.entries().get(entryIndex).stack().copy() : null;
+        int insertAt = viewQuery.isEmpty() ? viewPage * GRID_SIZE + cell : blockEntity.entries().size();
+        // Insert the live hotbar stack so the deposited count is consumed from
+        // the slot (inserting a copy left the hotbar stack intact and stored a
+        // duplicate whenever the target cell was empty).
+        int originalCount = hot.getCount();
+        int deposited = blockEntity.insert(hot, originalCount, insertAt);
+        if (deposited <= 0) {
+            return;
+        }
+        if (deposited < originalCount) {
+            // Partial deposit (defensive; the capacity pre-check should prevent it):
+            // keep the remainder on the hotbar and leave the cell entry alone.
+            inv.setItem(hotbarSlot, hot);
+            return;
+        }
+        if (prevKind == null) {
+            inv.setItem(hotbarSlot, ItemStack.EMPTY);
+            return;
+        }
+        // Stored first; re-locate the previous entry afterwards because adding a
+        // new kind at insertAt can shift its index.
+        int target = blockEntity.findEntry(prevKind);
+        int maxStack = Math.max(1, prevKind.getMaxStackSize());
+        inv.setItem(hotbarSlot, target >= 0 ? blockEntity.take(target, maxStack) : ItemStack.EMPTY);
+    }
+
+    /** Vanilla middle-click clone from a display cell (creative only, like vanilla). */
+    private void handleGridClone(int cell, Player player) {
+        if (!player.isCreative() || !getCarried().isEmpty()) {
+            return;
+        }
+        int entryIndex = cellEntryIndex(cell);
+        if (entryIndex < 0) {
+            return;
+        }
+        int maxStack = Math.max(1, blockEntity.entries().get(entryIndex).stack().getMaxStackSize());
+        ItemStack taken = blockEntity.take(entryIndex, maxStack);
+        if (!taken.isEmpty()) {
+            setCarried(taken);
+        }
+    }
+
+    /** Vanilla Q / Ctrl+Q drop from a display cell. */
+    private void handleGridThrow(int cell, boolean wholeStack, Player player) {
+        int entryIndex = cellEntryIndex(cell);
+        if (entryIndex < 0) {
+            return;
+        }
+        int maxStack = Math.max(1, blockEntity.entries().get(entryIndex).stack().getMaxStackSize());
+        ItemStack taken = blockEntity.take(entryIndex, wholeStack ? maxStack : 1);
+        if (!taken.isEmpty()) {
+            player.drop(taken, true);
+        }
     }
 
     private void handleGridClick(int cell, boolean secondary, Player player) {
@@ -328,7 +448,9 @@ public class WeaponCrateMenu extends AbstractContainerMenu {
             ItemStack stack = slot.getItem();
             if (!stack.isEmpty() && WeaponCrateBlockEntity.isStorable(stack)) {
                 ItemStack copy = stack.copy();
-                int deposited = blockEntity.insert(copy, copy.getCount(), -1);
+                // Allow new kinds too: -1 would only merge into an existing entry,
+                // so Shift+clicking a box kind not yet stored did nothing.
+                int deposited = blockEntity.insert(copy, copy.getCount(), blockEntity.entries().size());
                 if (deposited > 0) {
                     slot.setByPlayer(copy);
                     slot.setChanged();

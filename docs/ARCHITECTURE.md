@@ -52,20 +52,20 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 
 依赖关系：九个平台 → `common`；`common` 不依赖任何平台。`active_versions` 决定单次构建哪个平台。
 
-### 2.1 平台规模（2026-12-21 实测）
+### 2.1 平台规模（2026-12-26 实测）
 
 | 模块 | main Java 文件 | main LOC | 平台测试 | 备注 |
 |---|---:|---:|---:|---|
-| `common/` | 65 | 11889 | 58 个测试类 / 562 用例 | 纯 JDK，无 MC 依赖（mcshared 另有 28 类 + 1 package-info、mcshared26 另有 5 类，跨平台直编） |
-| `v1_21_1/` | 127 | 29792 | `PlatformSmokeTest` | TACZ compat + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
-| `v26_1_2/` | 116 | 22417 | `PlatformSmokeTest` | **跨平台改动基准模块**；JEI/REI + Jade/WTHIT/TOP |
-| `v26_2/` | 117 | 22397 | `PlatformSmokeTest` | decoupled API 适配（`HudVisibility`）；同 v26_1_2 查看看器套件 |
-| `forge_26_1_2/` | 103 | 20642 | `PlatformSmokeTest` | Forge 侧基准；WTHIT（唯一信息显示） |
-| `forge_26_2/` | 104 | 20645 | `PlatformSmokeTest` | 以 `forge_26_1_2` 为基准迁移；WTHIT |
-| `forge_1_20_1/` | 132 | 30412 | `PlatformSmokeTest` | 三大重写区；TACZ + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
-| `fabric_1_21_1/` | 121 | 25004 | `PlatformSmokeTest` | Loom 1.17.21；TaCZ: Refabricated + JEI/REI/EMI + Jade/WTHIT + SBW 门控 |
-| `forge_1_18_2/` | 109 | 22898 | `PlatformSmokeTest` | 无 GuiGraphics（GUI 全 PoseStack 重写）；TACZ 数据级联动（编译期签名桩） |
-| `fabric_26_1_2/` | 119 | 22705 | `PlatformSmokeTest` | 非混淆时代（fabric-loom 1.15.5 无重映射）；JEI/REI + Jade/WTHIT + Cloth；无 EMI/TACZ/TOP/Create（生态无 26.x fabric 构建） |
+| `common/` | 65 | 11935 | 60 个测试类 / 574 用例 | 纯 JDK，无 MC 依赖（mcshared 另有 29 类 + 1 package-info、mcshared26 另有 5 类，跨平台直编） |
+| `v1_21_1/` | 134 | 30537 | `PlatformSmokeTest` | TACZ compat + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
+| `v26_1_2/` | 118 | 22866 | `PlatformSmokeTest` | **跨平台改动基准模块**；JEI/REI + Jade/WTHIT/TOP |
+| `v26_2/` | 119 | 22847 | `PlatformSmokeTest` | decoupled API 适配（`HudVisibility`）；同 v26_1_2 查看看器套件 |
+| `forge_26_1_2/` | 103 | 21082 | `PlatformSmokeTest` | Forge 侧基准；WTHIT（唯一信息显示） |
+| `forge_26_2/` | 104 | 21085 | `PlatformSmokeTest` | 以 `forge_26_1_2` 为基准迁移；WTHIT |
+| `forge_1_20_1/` | 138 | 31474 | `PlatformSmokeTest` | 三大重写区；TACZ + JEI/REI/EMI + Jade/WTHIT/TOP + Create + SBW 门控 |
+| `fabric_1_21_1/` | 125 | 25518 | `PlatformSmokeTest` | Loom 1.17.21；TaCZ: Refabricated + JEI/REI/EMI + Jade/WTHIT + SBW 门控 |
+| `forge_1_18_2/` | 111 | 23404 | `PlatformSmokeTest` | 无 GuiGraphics（GUI 全 PoseStack 重写）；TACZ 数据级联动（编译期签名桩） |
+| `fabric_26_1_2/` | 121 | 23153 | `PlatformSmokeTest` | 非混淆时代（fabric-loom 1.15.5 无重映射）；JEI/REI + Jade/WTHIT + Cloth；无 EMI/TACZ/TOP/Create（生态无 26.x fabric 构建） |
 
 ### 2.2 文件存在性差异矩阵
 
@@ -77,7 +77,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 | JEI（4 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
 | REI（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
 | EMI（3 文件） | ✅ | — | — | — | — | ✅ | ✅ | ❌ | — |
-| Jade（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
+| Jade（5 文件，含存储进度条） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
 | WTHIT（3 文件 + `waila_plugins.json`） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | TOP（3 文件） | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | — |
 | `gui/pip/`（PIP 3D 渲染器） | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ |
@@ -85,6 +85,10 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 | 库存存储组件（`weapon_crate`，6 文件） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | SBW FIXED 3D 门控（`isSuperbWarfareItem`） | ✅ | —（SBW mc 范围外） | — | — | — | ✅ | ✅ | —（SBW mc 范围外） | —（SBW mc 范围外） |
 | `PacketSyncBoxDefinitions` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+> 库存存储组件（`weapon_crate`）采用**潜影盒同款机制**：`WEAPON_CRATE_ITEM` 单堆叠（`stacksTo(1)`）且 `canFitInsideContainerItems() = false` 防嵌套；掉落完全走原版战利品表（1.21+/26.x `data/csgobox/loot_table/blocks/weapon_crate.json` 用 `minecraft:copy_components` 复制 `minecraft:block_entity_data`，1.18.2/1.20.1 用复数时代 `loot_tables` 的 `minecraft:copy_nbt` + `copy_name` 复制 `Entries` 到 `BlockEntityTag.Entries`），BE 经 `collectImplicitComponents`（1.21+）或 `saveAdditional`（1.18/1.20）暴露手写 `Entries`（突破原版 99 上限），放置时经 `BlockItem` + `loadAdditional` 恢复库存。创造模式破坏由 `playerWillDestroy` 显式补发 1 个带数据的物品；活塞推动不触发 `dropResources`，内容物随方块实体移动，无需额外保护代码。
+
+> 存储逻辑优化（2026-12-25）：种类上限从页面格数解耦为 `StorageRules.MAX_KINDS = 540`（10 页 × 54 格），`WorldlyContainer` / `IItemHandler` 仍保持 54 槽自动化窗口；BE 维护 `cachedTotal` 与 `insertNormalized` 消除重复 O(n) 求和及二次 `ItemStack.copy()`；`PacketStorageState` 只发当前页实际可见格（0..54），`WeaponCrateScreen` 搜索输入 60ms 防抖。
 
 > JEI / REI 在 `forge_26_1_2` / `forge_26_2` 缺失是**已知待办**（Modrinth 无 JEI 26.x Forge 构建），非缺陷。
 
@@ -205,14 +209,15 @@ common 无 `platform/` 接口层（2026-08 重构中移除），平台模块直�
 **`common/src/main/mcshared/`（2026-09-27 新增）— 跨时代共享的 MC 绑定源码根**：各平台副本逐字节一致
 （包名归一化后哈希相同）、只依赖 1.18.2~26.2 全线稳定 MC API 与 loader 中立第三方 API（WTHIT/Cloth）
 的类，经各平台 `srcDir project(':common').file('src/main/mcshared')` 直编（`fabric_1_21_1` 同样接入；
-`forge_1_18_2` 排除 `mcshared/wthit/**`，1.18.2 无 WTHIT 构建）。当前 28 类 + 1 package-info
-（2026-11-29 终端内核 / 命令树 / 终端 GUI 三批下沉后；2026-12-13 再下沉 `WorldIdentity`）：`BulkOpenResult` /
+`forge_1_18_2` 排除 `mcshared/wthit/**`，1.18.2 无 WTHIT 构建）。当前 29 类 + 1 package-info
+（2026-11-29 终端内核 / 命令树 / 终端 GUI 三批下沉后；2026-12-13 再下沉 `WorldIdentity`；
+2026-12-24 新增 `TerminalText` 无参翻译缓存）：`BulkOpenResult` /
 `PacketValidation` / `TerminalOfferItems` / `TerminalRoundData` / `TerminalSessionCore` +
 `TerminalSessionManagerCore`（+ `TerminalBoxView` / `TerminalGradeView` 视图接口）/
 `WorldClock`（世界钟，game ticks × 50 → ms 唯一换算点）/ `CsboxCommandCore`（`/csbox` 命令树共用内核，
 + `CommandBoxView` / `CommandGradeView` / `ValidationReport`）/ `TerminalGfx` + 终端 GUI 五件套
 （`TerminalChatRegion` / `TerminalOfferRegion` / `TerminalBottomRow` / `TerminalConfirmDialog` /
-`TerminalActionBar`）/ wthit `RecyclerBlockProvider` / `api/preview/` 四类（预览适配接口公开面）/
+`TerminalActionBar`，+ `TerminalText` 无参翻译缓存，按 `Language.getInstance()` 失效）/ wthit `RecyclerBlockProvider` / `api/preview/` 四类（预览适配接口公开面）/
 `api/audio/` 两类（检视音频接口公开面）/ `gui/config/SharedClothConfigScreen`（Cloth 配置屏唯一实现，
 2026-11-10 注入式下沉——平台壳传 `CsgoBox.CONFIG`（实现 common `CsboxConfigAccess`）、文案工厂
 （1.18.2 传 `TranslatableComponent::new`）与保存回调）。
@@ -355,8 +360,8 @@ NeoForge 三平台用 `CustomPacketPayload`（`RegisterPayloadHandlersEvent`
 | `PacketTerminalBuy` | C → S | 购买（按服务端当轮实际物品逐字段校验 + 扣军械库点数） |
 | `PacketTerminalBuyResult` | S → C | 购买结果展示 |
 | `PacketTerminalClose` | C → S | 关屏钉住轮次 / 状态 / 倒计时（倒计时服务端权威，不上报） |
-| `PacketStorageState` | S → C | 库存存储组件快照（超出原版 99 槽同步上限的总量计数，v2.1.1） |
-| `PacketStorageView` | C → S | 库存存储组件视图操作（存入 / 取出 / 翻页 / 搜索，服务端权威整形，v2.1.1） |
+| `PacketStorageState` | S → C | 库存存储组件快照（超出原版 99 槽同步上限的总量计数，仅发当前页可见格，v2.1.1） |
+| `PacketStorageView` | C → S | 库存存储组件视图上报（`query + page`，翻页 / 搜索；存取与 Shift/数字键等原版快捷键均走容器点击协议由 `WeaponCrateMenu` 服务端整形，v2.1.1） |
 
 每个包都有 `Codec`（持久化）与 `StreamCodec`（网络流）。开箱防双击冷却由 common `OpenBlockGuard`
 统一提供（10 tick 窗口），packet record 本体与 StreamCodec 保留在平台。
@@ -539,7 +544,7 @@ Forge / Fabric 侧的机械移植脚本：`scripts/port-forge-2612.py`（`v26_1_
 | 门禁 | 脚本 / 任务 | 覆盖 |
 |---|---|---|
 | common 架构约束 | `:common:checkCommonArchitecture` | 九平台编译均触发 |
-| common 单元测试 | `./gradlew :common:test` | 58 个测试类 / 562 用例（JUnit 5） |
+| common 单元测试 | `./gradlew :common:test` | 60 个测试类 / 574 用例（JUnit 5） |
 | AnimRenderOps 漂移 | `scripts/check-animops-drift.sh` | `v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2`，以 `v1_21_1` 为签名基准 |
 | 平台镜像漂移 | `scripts/check-platform-drift.py` + `drift-baseline.json` | 镜像文件对差异基线（历史漂移显式登记） |
 | 版本四同步 | `scripts/check-version.sh` | `gradle.properties` + `mods.toml` + `CHANGELOG.md` + `README.md` / `README.en.md` |

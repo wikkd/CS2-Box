@@ -22,14 +22,16 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import com.reclizer.csgobox.forge_26_2.block.ModBlocks;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The inventory storage component: right-clicking opens the large-chest style
  * storage page over the block entity's box/terminal entries.
  *
- * <p>26.x: no Block.onRemove exists — the block entity's
- * {@code preRemoveSideEffects} drops stored contents.</p>
+ * <p>26.x: drops via the block loot table's {@code copy_components},
+ * exactly like a shulker box. Piston moves skip drop resources, so the
+ * block entity travels with its contents intact.</p>
  */
 public class WeaponCrateBlock extends BaseEntityBlock {
 
@@ -48,6 +50,20 @@ public class WeaponCrateBlock extends BaseEntityBlock {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
+    }
+
+    /** Shulker-box style creative guard: creative mining skips vanilla loot,
+     *  so drop one crate item carrying the stored entries explicitly. */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.isCreative()
+                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be
+                && !be.entries().isEmpty()) {
+            ItemStack drop = new ItemStack(ModBlocks.WEAPON_CRATE_ITEM.get());
+            drop.applyComponents(be.collectComponents());
+            Block.popResource(level, pos, drop);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Nullable

@@ -22,9 +22,18 @@ import snownee.jade.api.WailaPlugin;
 @WailaPlugin("csgobox")
 public final class CsgoBoxJadePlugin implements IWailaPlugin {
 
+
+    @Override
+    public void register(snownee.jade.api.IWailaCommonRegistration registration) {
+        registration.registerBlockDataProvider(new WeaponCrateDataProvider(),
+                com.reclizer.csgobox.forge_1_20_1.block.entity.WeaponCrateBlockEntity.class);
+    }
+
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerEntityComponent(new BoxItemEntityProvider(), ItemEntity.class);
         registration.registerBlockComponent(new RecyclerBlockProvider(), ArmoryRecyclerBlock.class);
+        registration.registerBlockComponent(new WeaponCrateBlockProvider(),
+                com.reclizer.csgobox.forge_1_20_1.block.WeaponCrateBlock.class);
     }
 }

@@ -9,7 +9,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Region 4+5: dealer chat stream — avatar, bubble lines, system messages,
@@ -68,6 +70,30 @@ public final class TerminalChatRegion {
     /** True after the user wheels away from the newest entry (re-armed at the bottom). */
     private boolean userScrolled;
 
+    /** Bounded cache for wrapped line lists: the height pass and the draw pass
+     *  wrap the same 64 entries at the same width every frame, and wrapPlain
+     *  does binary-search font.width() + substring() per line. Keying on the
+     *  Font instance also invalidates on resource-pack reload (MC rebuilds it). */
+    private static final int MAX_WRAP_CACHE = 256;
+    private final Map<WrapKey, List<String>> wrapCache = new HashMap<>();
+
+    private record WrapKey(Font font, String text, int maxPixelWidth, int maxLines) {
+    }
+
+    private List<String> wrapped(Font font, String text, int maxPixelWidth, int maxLines) {
+        WrapKey key = new WrapKey(font, text, maxPixelWidth, maxLines);
+        List<String> cached = wrapCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        List<String> lines = wrapPlain(font, text, maxPixelWidth, maxLines);
+        if (wrapCache.size() >= MAX_WRAP_CACHE) {
+            wrapCache.clear();
+        }
+        wrapCache.put(key, lines);
+        return lines;
+    }
+
     /** 滚轮：scrollY>0 = 上滚（看更早），scrollOffset 向顶部（减小）。 */
     public void scrolled(double scrollY) {
         scrollOffset -= (int) Math.round(scrollY * 6);
@@ -82,7 +108,7 @@ public final class TerminalChatRegion {
         // title strip
         Font font = Minecraft.getInstance().font;
         gg.drawSpacedText(font,
-                gg.text("csgobox.terminal.chat.title"),
+                TerminalText.get(gg, "csgobox.terminal.chat.title"),
                 x0 + 4, y0 + 2, 0.6F, 0.47F, TerminalPalette.TEXT);
 
         // Top-down stream: newest entries at the bottom; overflow auto-follows
@@ -151,7 +177,7 @@ public final class TerminalChatRegion {
         }
         if (e instanceof NegotiationModel.SystemEntry se) {
             Font font = Minecraft.getInstance().font;
-            List<String> lines = wrapPlain(font, sysText(se, gg), sysWrapBudget(availW), SYS_MAX_LINES);
+            List<String> lines = wrapped(font, sysText(se, gg), sysWrapBudget(availW), SYS_MAX_LINES);
             return lines.size() * LINE_H + 4;
         }
         return 6;
@@ -221,8 +247,8 @@ public final class TerminalChatRegion {
     /** The dealer line wrapped to the bubble interior. */
     private List<String> wrapLines(NegotiationModel.LineEntry le, int bw, TerminalGfx gg) {
         Font font = Minecraft.getInstance().font;
-        String text = gg.text(le.textKey());
-        return wrapPlain(font, text, bw - 2 * BUBBLE_PAD_X, BUBBLE_MAX_LINES);
+        String text = TerminalText.get(gg, le.textKey());
+        return wrapped(font, text, bw - 2 * BUBBLE_PAD_X, BUBBLE_MAX_LINES);
     }
 
     /** Wrap budget (unscaled glyph units) for a centred system message: the
@@ -310,17 +336,17 @@ public final class TerminalChatRegion {
         int ix = x + 39;
         int iy = y + 3;
         String head = finalRound
-                ? gg.text("csgobox.terminal.offer.final")
+                ? TerminalText.get(gg, "csgobox.terminal.offer.final")
                 : gg.text("csgobox.terminal.offer.head", offer.round());
         if (oe.status() == NegotiationModel.OFFER_REJECTED) {
-            head += gg.text("csgobox.terminal.card.rejected");
+            head += TerminalText.get(gg, "csgobox.terminal.card.rejected");
         } else if (oe.status() == NegotiationModel.OFFER_ACCEPTED) {
-            head += gg.text("csgobox.terminal.card.accepted");
+            head += TerminalText.get(gg, "csgobox.terminal.card.accepted");
         }
         String name = TerminalOfferItems.nameFor(offer);
         // Wear is rolled per offer (same uniform 0..1 as box opening), so the
         // card shows the ACTUAL tier of this offer's wear value.
-        String wear = gg.text(
+        String wear = TerminalText.get(gg,
                 WearBands.tierNameKey(WearBands.tierIndex(offer.wearVal())));
         String price = finalRound
                 ? gg.text("csgobox.terminal.offer.price.green", offerPrice(offer))
@@ -360,7 +386,7 @@ public final class TerminalChatRegion {
                             NegotiationModel.SystemEntry se) {
         Font font = Minecraft.getInstance().font;
         int color = se.failed() ? TerminalPalette.SYS_FAILED : TerminalPalette.SYS_MUTED;
-        List<String> lines = wrapPlain(font, sysText(se, gg), sysWrapBudget(availW), SYS_MAX_LINES);
+        List<String> lines = wrapped(font, sysText(se, gg), sysWrapBudget(availW), SYS_MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             int textW = Math.round(font.width(line) * 0.43F) + Math.round(0.16F * (line.length() - 1));

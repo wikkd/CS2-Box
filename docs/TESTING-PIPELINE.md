@@ -11,6 +11,41 @@
 └─ L5 渠道 soak ─── 每次发布 ─── beta 渠道 + 社区
 ```
 
+## 本机完整测试流程（Local Pipeline）
+
+`scripts/local-test-pipeline.sh` 把 CI 的 L1/L2/L3 收敛成一条本机命令，逐层串行执行：
+
+```bash
+scripts/local-test-pipeline.sh --dry-run              # 预演完整执行计划（不跑）
+scripts/local-test-pipeline.sh --layer l1              # 静态门禁 + common 单测（分钟级）
+scripts/local-test-pipeline.sh --layer l2,l3           # 九平台编译/产物 + 六平台 GameTest
+scripts/local-test-pipeline.sh                         # L1 + L2 + L3 全量
+scripts/local-test-pipeline.sh --module forge_1_20_1   # 单平台 L2 + L3 快速回归
+scripts/local-test-pipeline.sh --release               # 发布口径组装（SRG renameJar / remapJar / build）
+scripts/local-test-pipeline.sh --rerun --continue      # 强制 --rerun-tasks，失败不中断
+```
+
+**前置条件**：JDK 17 / 21 / 25 三个 toolchain（本机经 `~/.gradle/gradle.properties` 的
+`org.gradle.java.installations.paths` 指向本地安装）、Python 3、可执行 `./gradlew`、
+`local-repo/` 中的非提交 compileOnly 依赖（缺失时按 CI 顺序执行 `scripts/download-tacz.sh` /
+`scripts/download-tacz-1201.sh` / `scripts/download-create-deps.py` /
+`bash scripts/download-curios-1211.sh` / `bash scripts/download-tacz-fabric.sh`）。
+脚本启动前自动做**环境自检 + 并发协作探测（AGENTS.md 四信号的自动部分）+ 机器负载门**
+（load1 > CPU 核数 × 1.5 时拒绝启动，可用 `--force-load` 显式放行）；命中并发信号即停，不自动重试。
+
+**资源纪律**：所有 Gradle 调用串行，每次带 `--max-workers=2 --no-build-cache` 与单个
+`-Pactive_versions=<v>`，不动 `gradle.properties` 内存参数；每平台一条 Gradle 调用串起
+`compileJava` / `test` / `checkDistSafety`（Fabric 无此任务）/ 组装任务，随后跑
+`check-jar-contents.py --module <m> --strict --require-all`；L2 末尾跑一次
+`check-hot-class-refs.py --bytecode-only`。L3 跳过三个上游受限平台（见下表），跳过项在汇总里显式记为 SKIP。
+
+**日志与汇总**：`local-tmp/test-pipeline-<时间戳>/<stage>-<module>.log` 与 `summary.txt`
+（`local-tmp/` 已 gitignore）。退出码 `0` 全绿、`1` 有阶段失败、`2` 前置不满足。
+
+**L4 / L5 范围的本地可得性**：`scripts/test-scope-l4.sh`（RCON + dev 客户端）、
+`scripts/livecheck/`（HMCL 生产客户端 + 专用服）按 Windows 维护机路径编写，macOS 上
+不纳入一键入口；需按 `docs/RELEASE.md` §3 人工清单或在该 Windows 环境单独执行。
+
 ## L1 — 静态检查与单元测试（`build.yml` → `common-test` job）
 
 全部自动，命中即红：
@@ -50,7 +85,7 @@
 ## L2 — 平台编译矩阵（`build.yml` → `build` job）
 
 九平台 `compileJava` + `PlatformSmokeTest` + `jar`（矩阵见 workflow）。
-本地全量验证用 `local-tmp/grade-build.sh` 的串行链（构建互斥探测规则见
+本地全量验证用 `scripts/local-test-pipeline.sh --layer l2` 的串行链（构建互斥探测规则见
 AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 
 每个平台 assemble 之后追加两道**产物门禁**（dev 运行永远覆盖不到的层）：
@@ -115,7 +150,7 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
   后续扩展两例：军火商报价解析（`gametestArmsDealerOffersResolve`，2026-12 批）、
   库存存储组件规则（`gametestWeaponCrateStorageRules`，仅 `forge_1_20_1`；
   同种合并 / 终端按箱定义归一 / 总量上限 / 搜索 / 包往返 / 服务端整形点击 /
-  拆块掉落，2026-12-19）。
+  整箱掉落携带库存，2026-12-19；2026-12-25 改为潜影盒式战利品表复制 `Entries` + 单堆叠禁入容器 + 活塞保留内容物；同日补 55 种跨页 / 按需快照断言）。
   存储包负向边界（`gametestStoragePacketBounds`，`forge_1_20_1`，2026-12-23）：
   超长 query 解码拒绝、负数页号/负数页容量拒绝、55 格页在分配前拒绝、
   54 格与 >99 计数往返保真——客户端伪造包的解码面都在 GameTest 内闭合。

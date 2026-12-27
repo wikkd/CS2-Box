@@ -48,7 +48,7 @@ public final class ModBlocks {
 
     public static final Supplier<Item> WEAPON_CRATE_ITEM = Suppliers.memoize(() ->
             Registry.register(BuiltInRegistries.ITEM, id("weapon_crate"),
-                    new BlockItem(WEAPON_CRATE.get(), new Item.Properties())));
+                    new BlockItem(WEAPON_CRATE.get(), new Item.Properties().stacksTo(1)) { @Override public boolean canFitInsideContainerItems() { return false; } }));
 
     public static final Supplier<BlockEntityType<WeaponCrateBlockEntity>> WEAPON_CRATE_BE = Suppliers.memoize(() ->
             Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id("weapon_crate"),

@@ -53,7 +53,7 @@ done
    `--with-gradle` 追加单测与架构约束）。九平台 jar 未齐时该步会红——这正是
    发布前该看到的。
 1. **9 平台 clean 编译**：`./gradlew :<module>:clean compileJava -Pactive_versions=<v>`（防止增量缓存假象——曾有模块因 build 产物残留而"假通过"）
-2. **common 单元测试 + GameTest**：`./gradlew :common:test`（562 用例，含成就资源、
+2. **common 单元测试 + GameTest**：`./gradlew :common:test`（574 用例，含成就资源、
    终端 3 小时边界、村民价格配置、坏箱子诊断、库存存储规则）；六平台 `gameTestServer`
    （12–13 用例：6 条开箱主链 + 终端超时销毁 / 坏配置优雅报错 / 指令树全量 /
    item-spec count+NBT·组件 / 同步包全注册表 wire 往返 / 军火商报价解析，

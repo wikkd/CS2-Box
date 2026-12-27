@@ -41,20 +41,18 @@ public record PacketStorageState(int containerId, String query, int page, int pa
             StreamCodec.of(PacketStorageState::write, PacketStorageState::read);
 
     public static PacketStorageState of(WeaponCrateMenu menu) {
-        List<ItemStack> s = new ArrayList<>(GRID_SIZE);
-        List<Integer> c = new ArrayList<>(GRID_SIZE);
+        List<ItemStack> s = new ArrayList<>();
+        List<Integer> c = new ArrayList<>();
         for (int cell = 0; cell < GRID_SIZE; cell++) {
             ItemStack stack = menu.storedStack(cell);
             int count = menu.storedCount(cell);
-            if (!stack.isEmpty() && count > 0) {
-                ItemStack copy = stack.copy();
-                copy.setCount(1);
-                s.add(copy);
-                c.add(count);
-            } else {
-                s.add(ItemStack.EMPTY);
-                c.add(0);
+            if (stack.isEmpty() || count <= 0) {
+                break;
             }
+            ItemStack copy = stack.copy();
+            copy.setCount(1);
+            s.add(copy);
+            c.add(count);
         }
         return new PacketStorageState(menu.containerId, menu.viewQuery(), menu.viewPage(),
                 menu.pageCount(), menu.totalStored(), s, c);
@@ -72,9 +70,7 @@ public record PacketStorageState(int containerId, String query, int page, int pa
             if (stack.isEmpty()) {
                 ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, ItemStack.EMPTY);
             } else {
-                ItemStack copy = stack.copy();
-                copy.setCount(1);
-                ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, copy);
+                ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, stack);
             }
             buf.writeVarInt(i < packet.counts().size() ? packet.counts().get(i) : 0);
         }

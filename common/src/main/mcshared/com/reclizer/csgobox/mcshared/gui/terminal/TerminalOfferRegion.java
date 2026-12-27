@@ -41,6 +41,9 @@ public final class TerminalOfferRegion {
     private final ItemDrag3D itemDrag = new ItemDrag3D(INITIAL_ROT_X, INITIAL_ROT_Y);
     /** The offer seen by the last render() pass (null until round 1 lands). */
     private NegotiationModel.Offer currentOffer;
+    /** Cached wear text for the current offer (avoid String.format every frame). */
+    private NegotiationModel.Offer wearTextOffer;
+    private String wearText;
 
     // hit-test rects (updated each render)
     private int inspectX, inspectY, inspectW, inspectH;
@@ -116,7 +119,7 @@ public final class TerminalOfferRegion {
         }
 
         // ---- C: inspect capsule (top-right) ----
-        String inspectText = gg.text("gui.csgobox.inspect.open");
+        String inspectText = TerminalText.get(gg, "gui.csgobox.inspect.open");
         int inspectTextW = Math.round(font.width(inspectText) * 0.47F) + Math.round(0.6F * (inspectText.length() - 1));
         int iw = inspectTextW + 7;
         inspectX = x1 - iw - 4;
@@ -151,7 +154,7 @@ public final class TerminalOfferRegion {
 
         // ---- B: rarity block (below the name) — 5-tier CS2-style label ----
         int rarity = TerminalChatRegion.rarityColor(offer);
-        String rarityName = gg.text(
+        String rarityName = TerminalText.get(gg,
                 "csgobox.terminal.rarity." + TerminalOfferItems.rarityKeyFor(offer));
         int rw = Math.round(font.width(rarityName) * 0.51F) + Math.round(0.9F * (rarityName.length() - 1)) + 6;
         gg.fill(x0 + 4, y0 + 16, x0 + 4 + rw, y0 + 24, rarity);
@@ -160,7 +163,7 @@ public final class TerminalOfferRegion {
 
         // ---- E: wear tier (bottom-left) — square label, no corner tab ----
         int tier = WearBands.tierIndex(offer.wearVal());
-        String wearName = gg.text(WearBands.tierNameKey(tier));
+        String wearName = TerminalText.get(gg, WearBands.tierNameKey(tier));
         int wearW = Math.round(font.width(wearName) * 0.51F) + Math.round(0.6F * (wearName.length() - 1)) + 8;
         int wearY = y1 - 38;
         gg.fill(x0 + 4, wearY, x0 + 4 + wearW, wearY + 8, TerminalPalette.WEAR_BG);
@@ -184,7 +187,11 @@ public final class TerminalOfferRegion {
         drawArrow(gg, arrowX, barY - 2, barY, offer.wearVal(), nowMs, offerAtMs, barW);
 
         // ---- G: wear value (compact square box, CS-style 8 decimals) ----
-        String wearVal = String.format("%.8f", offer.wearVal());
+        if (this.wearTextOffer != offer) {
+            this.wearText = String.format("%.8f", offer.wearVal());
+            this.wearTextOffer = offer;
+        }
+        String wearVal = this.wearText;
         int wvW = Math.round(font.width(wearVal) * 0.55F) + Math.round(0.8F * (wearVal.length() - 1)) + 5;
         int wvX = Math.min(barX + barW + 3, x1 - wvW - 4);
         int wvY = barY - 1;
@@ -194,7 +201,7 @@ public final class TerminalOfferRegion {
                 0.8F, 0.55F, TerminalPalette.WHITE);
 
         // ---- H: meta row (bottom-left) — omit pattern when the item has none ----
-        String style = gg.text(
+        String style = TerminalText.get(gg,
                 "gui.csgobox.csgo_box.style." + styleKey(offer.style()));
         String meta = offer.pattern() > 0
                 ? gg.text("csgobox.terminal.meta", style,

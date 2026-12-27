@@ -51,8 +51,8 @@ public final class ModBlocks {
             WeaponCrateBlock::new);
 
     public static final Supplier<Item> WEAPON_CRATE_ITEM = BLOCK_ITEMS.register("weapon_crate",
-            () -> new BlockItem(WEAPON_CRATE.get(), new Item.Properties().setId(ResourceKey.create(
-                            Registries.ITEM, Identifier.fromNamespaceAndPath(CsgoBox.MODID, "weapon_crate")))));
+            () -> new BlockItem(WEAPON_CRATE.get(), new Item.Properties().stacksTo(1).setId(ResourceKey.create(
+                            Registries.ITEM, Identifier.fromNamespaceAndPath(CsgoBox.MODID, "weapon_crate")))) { @Override public boolean canFitInsideContainerItems() { return false; } });
 
     public static final Supplier<BlockEntityType<WeaponCrateBlockEntity>> WEAPON_CRATE_BE =
             BLOCK_ENTITY_TYPES.register("weapon_crate",

@@ -44,7 +44,7 @@ public final class ModBlocks {
             WeaponCrateBlock::new);
 
     public static final RegistryObject<Item> WEAPON_CRATE_ITEM = BLOCK_ITEMS.register("weapon_crate",
-            () -> new BlockItem(WEAPON_CRATE.get(), new Item.Properties()));
+            () -> new BlockItem(WEAPON_CRATE.get(), new Item.Properties().stacksTo(1)) { @Override public boolean canFitInsideContainerItems() { return false; } });
 
     public static final RegistryObject<BlockEntityType<WeaponCrateBlockEntity>> WEAPON_CRATE_BE =
             BLOCK_ENTITY_TYPES.register("weapon_crate",

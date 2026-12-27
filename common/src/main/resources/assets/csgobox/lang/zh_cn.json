@@ -277,6 +277,7 @@
   "jade.csgobox.box.grade_line": "%s %s%%",
   "jade.csgobox.box.more_grades": "…共 %s 级",
   "jade.csgobox.recycler.hint": "军械回收：投入物品换军械点",
+  "jade.csgobox.weapon_crate.progress": "存储: %s",
   "wthit.csgobox.box.drop_rate": "掉落率: %s%%",
   "wthit.csgobox.box.grade_line": "%s %s%%",
   "wthit.csgobox.box.more_grades": "…共 %s 级",

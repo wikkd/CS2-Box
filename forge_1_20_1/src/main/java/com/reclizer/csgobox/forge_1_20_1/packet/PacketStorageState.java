@@ -66,20 +66,18 @@ public class PacketStorageState {
 
     /** Builds the state of the menu's current view (server side only). */
     public static PacketStorageState of(WeaponCrateMenu menu) {
-        List<ItemStack> s = new ArrayList<>(GRID_SIZE);
-        List<Integer> c = new ArrayList<>(GRID_SIZE);
+        List<ItemStack> s = new ArrayList<>();
+        List<Integer> c = new ArrayList<>();
         for (int cell = 0; cell < GRID_SIZE; cell++) {
             ItemStack stack = menu.storedStack(cell);
             int count = menu.storedCount(cell);
-            if (!stack.isEmpty() && count > 0) {
-                ItemStack copy = stack.copy();
-                copy.setCount(1);
-                s.add(copy);
-                c.add(count);
-            } else {
-                s.add(ItemStack.EMPTY);
-                c.add(0);
+            if (stack.isEmpty() || count <= 0) {
+                break;
             }
+            ItemStack copy = stack.copy();
+            copy.setCount(1);
+            s.add(copy);
+            c.add(count);
         }
         return new PacketStorageState(menu.containerId, menu.viewQuery(), menu.viewPage(),
                 menu.pageCount(), menu.totalStored(), s, c);
@@ -97,9 +95,7 @@ public class PacketStorageState {
             if (stack.isEmpty()) {
                 buf.writeItem(ItemStack.EMPTY);
             } else {
-                ItemStack copy = stack.copy();
-                copy.setCount(1);
-                buf.writeItem(copy);
+                buf.writeItem(stack);
             }
             buf.writeVarInt(i < counts.size() ? counts.get(i) : 0);
         }

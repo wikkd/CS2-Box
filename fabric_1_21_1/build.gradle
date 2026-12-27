@@ -70,6 +70,14 @@ repositories {
         }
     }
     mavenCentral()
+    // Mojang libraries host the patched lwjgl-freetype macOS natives
+    // (natives-macos-patch, declared by the MC 1.21.x manifest with an osx
+    // rule). Declaring this module's own repositories block stops it from
+    // inheriting the settings-level repo list, so without this line the
+    // patch falls through to maven.neoforged.net (unreachable from this
+    // network). The NeoGradle platforms already declare it — see
+    // v1_21_1/build.gradle.
+    maven { url = 'https://libraries.minecraft.net' }
     // JEI (blamejared mirrors the mezz.jei artifacts; modmaven is the fallback
     // already registered in dependencyResolutionManagement for other modules).
     maven { url = 'https://maven.blamejared.com' }

@@ -5,6 +5,18 @@ pluginManagement {
         maven {
             name = 'NeoForged'
             url = 'https://maven.neoforged.net/releases'
+            // This host only serves NeoForge/NeoGradle artifacts. Scope it to
+            // its own groups: Gradle aborts a whole resolution batch on the
+            // first repository network error, so an unreachable unscoped repo
+            // here poisons every module that merely routes through it (forge
+            // artifacts on maven.minecraftforge.net, REI on maven.shedaniel.me,
+            // the Loom macOS lwjgl-freetype natives patch — the patch jar is
+            // NOT mirrored here at all; the metadata mirror wins the module
+            // and the classifier fetch then 404s even when the host is up).
+            content {
+                includeGroupByRegex 'net\\.neoforged\\..*'
+                includeGroup 'net.neoforged'
+            }
         }
         // fabric-loom is only published here (not on the Plugin Portal);
         // maven.fabricmc.net is reachable from this machine (unlike
@@ -42,6 +54,18 @@ dependencyResolutionManagement {
         maven {
             name = 'NeoForged'
             url = 'https://maven.neoforged.net/releases'
+            // This host only serves NeoForge/NeoGradle artifacts. Scope it to
+            // its own groups: Gradle aborts a whole resolution batch on the
+            // first repository network error, so an unreachable unscoped repo
+            // here poisons every module that merely routes through it (forge
+            // artifacts on maven.minecraftforge.net, REI on maven.shedaniel.me,
+            // the Loom macOS lwjgl-freetype natives patch — the patch jar is
+            // NOT mirrored here at all; the metadata mirror wins the module
+            // and the classifier fetch then 404s even when the host is up).
+            content {
+                includeGroupByRegex 'net\\.neoforged\\..*'
+                includeGroup 'net.neoforged'
+            }
         }
         maven {
             name = 'MinecraftForge'

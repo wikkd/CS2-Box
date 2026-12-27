@@ -63,7 +63,7 @@ public final class TerminalBottomRow {
         // ---- region 9: countdown panel ----
         drawPanel(gg, x0, y0, x0 + countW, y1);
         drawStrip(gg, x0, y0, x0 + countW, y0 + STRIP_H,
-                gg.text("csgobox.terminal.validity"), true);
+                TerminalText.get(gg, "csgobox.terminal.validity"), true);
         boolean expired = model.countdownRemainingMs() <= 0;
         int color = expired ? TerminalPalette.COUNT_EXPIRED : TerminalPalette.ACTION_TEXT;
         int digitH = Math.round(7F * DIGIT_SCALE);
@@ -111,7 +111,7 @@ public final class TerminalBottomRow {
         int xp1 = x1;
         drawPanel(gg, xp0, y0, xp1, y1);
         drawStrip(gg, xp0, y0, xp1, y0 + STRIP_H,
-                gg.text("csgobox.terminal.collection"), false);
+                TerminalText.get(gg, "csgobox.terminal.collection"), false);
         // dots inside a pill container (design .xp-dots #262c33d9 / 1px #171b1f)
         int dotCore = 3;
         int dotGap = 2;

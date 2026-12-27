@@ -17,6 +17,8 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.Block;
+import com.reclizer.csgobox.fabric_1_21_1.block.ModBlocks;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -39,6 +41,20 @@ public class WeaponCrateBlock extends BaseEntityBlock {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
+    }
+
+    /** Shulker-box style creative guard: creative mining skips vanilla loot,
+     *  so drop one crate item carrying the stored entries explicitly. */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.isCreative()
+                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be
+                && !be.entries().isEmpty()) {
+            ItemStack drop = new ItemStack(ModBlocks.WEAPON_CRATE_ITEM.get());
+            drop.applyComponents(be.collectComponents());
+            Block.popResource(level, pos, drop);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Nullable
@@ -102,12 +118,4 @@ public class WeaponCrateBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
 
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())
-                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be) {
-            be.dropAllContents(level, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
 }

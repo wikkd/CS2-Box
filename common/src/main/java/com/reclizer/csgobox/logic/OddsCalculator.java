@@ -93,11 +93,35 @@ public final class OddsCalculator {
      * @return selected grade (1 to weights.length), or 1 if weights is null/empty/all-zero
      */
     public static int pickGrade(Random rng, int[] weights) {
-        Precomputed pre = precomputeWeights(weights);
-        if (pre == null) {
+        if (weights == null || weights.length == 0) {
             return 1;
         }
-        return pre.pickGrade(rng);
+        long total = 0L;
+        for (int w : weights) {
+            if (w > 0) {
+                total += w;
+            }
+        }
+        if (total <= 0L) {
+            return 1;
+        }
+        // Same single nextBoundedLong(rng, total) draw and first-prefix-sum
+        // hit as Precomputed.pickGrade, without allocating the two tables.
+        long rn = nextBoundedLong(rng, total);
+        long running = 0L;
+        int lastPositiveGrade = 0;
+        for (int i = 0; i < weights.length; i++) {
+            int weight = weights[i];
+            if (weight <= 0) {
+                continue;
+            }
+            running += weight;
+            lastPositiveGrade = i + 1;
+            if (rn < running) {
+                return lastPositiveGrade;
+            }
+        }
+        return lastPositiveGrade;
     }
 
     /**
@@ -146,12 +170,33 @@ public final class OddsCalculator {
         if (weights == null || targetLevel < 1 || targetLevel > weights.length) {
             return new PityResult(pickGrade(rng, weights), false);
         }
-        int[] slice = new int[weights.length - targetLevel + 1];
-        System.arraycopy(weights, targetLevel - 1, slice, 0, slice.length);
-        Precomputed pre = precomputeWeights(slice);
-        if (pre == null) {
+        // Roll over [targetLevel .. weights.length] using the same RNG draw
+        // as precomputeWeights(slice).pickGrade, without copying the slice or
+        // allocating the cumulative/grades tables.
+        int start = targetLevel - 1;
+        long total = 0L;
+        for (int i = start; i < weights.length; i++) {
+            if (weights[i] > 0) {
+                total += weights[i];
+            }
+        }
+        if (total <= 0L) {
             return new PityResult(pickGrade(rng, weights), false);
         }
-        return new PityResult(targetLevel - 1 + pre.pickGrade(rng), true);
+        long rn = nextBoundedLong(rng, total);
+        long running = 0L;
+        int lastPositiveGrade = targetLevel;
+        for (int i = start; i < weights.length; i++) {
+            int weight = weights[i];
+            if (weight <= 0) {
+                continue;
+            }
+            running += weight;
+            lastPositiveGrade = i + 1;
+            if (rn < running) {
+                return new PityResult(lastPositiveGrade, true);
+            }
+        }
+        return new PityResult(lastPositiveGrade, true);
     }
 }

@@ -92,7 +92,17 @@ repositories {
             artifact()
         }
     }
-    maven { url = 'https://maven.neoforged.net/releases' }
+    maven {
+        url = 'https://maven.neoforged.net/releases'
+        content {
+            includeGroupByRegex 'net\\.neoforged\\..*'
+            includeGroup 'net.neoforged'
+            // NeoGradle userdev transitives (modlauncher/securejarhandler and
+            // srgutils) are hosted on this Maven as well.
+            includeGroup 'cpw.mods'
+            includeGroup 'net.minecraftforge'
+        }
+    }
     // Mojang libraries host hosts the patched lwjgl-freetype natives
     // (lwjgl-freetype-3.3.3-natives-macos-patch.jar) required by NeoForm.
     maven { url = 'https://libraries.minecraft.net' }

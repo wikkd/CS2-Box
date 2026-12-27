@@ -2,6 +2,7 @@ package com.reclizer.csgobox.mcshared.gui.terminal;
 
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.terminal.WearPenalty;
+import net.minecraft.locale.Language;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
@@ -17,6 +18,10 @@ import java.util.Map;
 public final class TerminalOfferItems {
 
     private static final Map<Integer, ItemStack> ROUND_ITEM = new HashMap<>();
+    /** Cached display names so per-frame GUI renders don't rebuild hover components. */
+    private static final Map<Integer, String> ROUND_NAME = new HashMap<>();
+    /** Language instance the cached display names were resolved with. */
+    private static Object languageSentinel = Language.getInstance();
     private static final Map<Integer, Integer> ROUND_GRADE = new HashMap<>();
     private static final Map<Integer, Float> ROUND_WEAR = new HashMap<>();
     private static final Map<Integer, Integer> ROUND_PRICE = new HashMap<>();
@@ -28,6 +33,7 @@ public final class TerminalOfferItems {
     /** Start a fresh session view: drop the previous terminal's sampled data. */
     public static void reset() {
         ROUND_ITEM.clear();
+        ROUND_NAME.clear();
         ROUND_GRADE.clear();
         ROUND_WEAR.clear();
         ROUND_PRICE.clear();
@@ -36,7 +42,9 @@ public final class TerminalOfferItems {
 
     /** Register the server-sampled item + box grade + offered wear + terminal price for one round. */
     public static void setRoundItem(int round, ItemStack item, int grade, float wearVal, int price) {
-        ROUND_ITEM.put(round, item.copy());
+        ItemStack copy = item.copy();
+        ROUND_ITEM.put(round, copy);
+        ROUND_NAME.put(round, copy.getHoverName().getString());
         ROUND_GRADE.put(round, grade);
         ROUND_WEAR.put(round, wearVal);
         ROUND_PRICE.put(round, price);
@@ -59,7 +67,16 @@ public final class TerminalOfferItems {
 
     /** Display name of the round's actual offered item. */
     public static String nameFor(NegotiationModel.Offer offer) {
-        return itemFor(offer).getHoverName().getString();
+        Object current = Language.getInstance();
+        if (current != languageSentinel) {
+            languageSentinel = current;
+            ROUND_NAME.clear();
+            for (Map.Entry<Integer, ItemStack> e : ROUND_ITEM.entrySet()) {
+                ROUND_NAME.put(e.getKey(), e.getValue().getHoverName().getString());
+            }
+        }
+        String cached = ROUND_NAME.get(offer.round());
+        return cached != null ? cached : itemFor(offer).getHoverName().getString();
     }
 
     /** Rarity tier key ("consumer".."classified") of the offered item (box grade 1..5). */

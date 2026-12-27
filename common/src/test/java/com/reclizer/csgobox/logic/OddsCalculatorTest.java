@@ -230,4 +230,24 @@ final class OddsCalculatorTest {
         }
         assertTrue(forcedCount > 0, "expected forced rolls");
     }
+
+    @Test
+    @DisplayName("forced pity roll is sequence-identical to slice+Precomputed")
+    void forcedPityMatchesPrecomputedSliceSequence() {
+        // Guards the allocation-free pity path against RNG/grade drift across
+        // the nine platforms (including trailing non-positive weights).
+        int[] weights = {625, 125, 25, 6, 4, 0, -1};
+        PityPolicy policy = PityPolicy.ofLevel(4, 2);
+        int[] slice = new int[weights.length - 3];
+        System.arraycopy(weights, 3, slice, 0, slice.length);
+        OddsCalculator.Precomputed pre = OddsCalculator.precomputeWeights(slice);
+        Random a = new Random(20261224);
+        Random b = new Random(20261224);
+        for (int i = 0; i < 2000; i++) {
+            OddsCalculator.PityResult actual = OddsCalculator.pickGradeWithPity(a, weights, policy, 1);
+            int expected = 3 + pre.pickGrade(b);
+            assertEquals(expected, actual.grade(), "mismatch at roll " + i);
+            assertTrue(actual.forced());
+        }
+    }
 }

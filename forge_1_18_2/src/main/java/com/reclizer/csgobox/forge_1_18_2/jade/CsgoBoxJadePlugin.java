@@ -23,11 +23,20 @@ import mcp.mobius.waila.api.WailaPlugin;
 @WailaPlugin("csgobox")
 public final class CsgoBoxJadePlugin implements IWailaPlugin {
 
+
+    @Override
+    public void register(mcp.mobius.waila.api.IWailaCommonRegistration registration) {
+        registration.registerBlockDataProvider(new WeaponCrateDataProvider(),
+                com.reclizer.csgobox.forge_1_18_2.block.entity.WeaponCrateBlockEntity.class);
+    }
+
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerComponentProvider(new BoxItemEntityProvider(),
                 mcp.mobius.waila.api.TooltipPosition.BODY, ItemEntity.class);
         registration.registerComponentProvider(new RecyclerBlockProvider(),
                 mcp.mobius.waila.api.TooltipPosition.BODY, ArmoryRecyclerBlock.class);
+        registration.registerComponentProvider(new WeaponCrateBlockProvider(),
+                mcp.mobius.waila.api.TooltipPosition.BODY, com.reclizer.csgobox.forge_1_18_2.block.WeaponCrateBlock.class);
     }
 }

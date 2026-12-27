@@ -96,4 +96,15 @@ final class StorageRulesTest {
         assertTrue(StorageRules.matchesName(null, ""));
         assertFalse(StorageRules.matchesName(null, "x"));
     }
+
+    @Test
+    @DisplayName("distinct kind cap is decoupled from the 54-cell page size")
+    void kindCapRule() {
+        assertEquals(540, StorageRules.MAX_KINDS);
+        assertTrue(StorageRules.canAddKind(0));
+        assertTrue(StorageRules.canAddKind(54));
+        assertTrue(StorageRules.canAddKind(539));
+        assertFalse(StorageRules.canAddKind(540));
+        assertFalse(StorageRules.canAddKind(1000));
+    }
 }

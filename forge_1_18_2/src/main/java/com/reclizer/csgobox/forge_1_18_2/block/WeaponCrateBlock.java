@@ -15,6 +15,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Material;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.ItemStack;
+import com.reclizer.csgobox.forge_1_18_2.block.ModBlocks;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -24,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Mirror of {@code forge_1_20_1.block.WeaponCrateBlock}; 1.18.2 uses the
  * pre-1.20.5 {@code use(BlockState, Level, BlockPos, Player, InteractionHand,
  * BlockHitResult)} signature, {@code Material}-based block properties and has
- * no abstract {@code codec()}. Block removal is handled in {@code onRemove}.</p>
+ * no abstract {@code codec()}. Block removal drops via the loot table ({@code copy_nbt}), like a shulker box.</p>
  */
 public class WeaponCrateBlock extends BaseEntityBlock {
 
@@ -32,6 +35,20 @@ public class WeaponCrateBlock extends BaseEntityBlock {
         super(Properties.of(Material.METAL)
                 .strength(3.5f, 6.0f)
                 .sound(SoundType.METAL));
+    }
+
+    /** Shulker-box style creative guard: creative mining skips vanilla loot,
+     *  so drop one crate item carrying the stored entries explicitly. */
+    @Override
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.isCreative()
+                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be
+                && !be.entries().isEmpty()) {
+            ItemStack drop = new ItemStack(ModBlocks.WEAPON_CRATE_ITEM.get());
+            drop.addTagElement("BlockEntityTag", be.saveWithoutMetadata());
+            Block.popResource(level, pos, drop);
+        }
+        super.playerWillDestroy(level, pos, state, player);
     }
 
     @Nullable
@@ -80,12 +97,4 @@ public class WeaponCrateBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
 
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())
-                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be) {
-            be.dropAllContents(level, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
 }

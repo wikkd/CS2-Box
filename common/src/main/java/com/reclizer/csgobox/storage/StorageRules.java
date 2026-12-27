@@ -11,7 +11,17 @@ public final class StorageRules {
     /** Total number of boxes / terminals the block can hold across all cells. */
     public static final int MAX_TOTAL = 1000;
 
+    /** Distinct stored kinds (one entry per kind), 10 pages of 54 cells.
+     *  Kept separate from the page size so paging works past one page while
+     *  NBT/component payloads stay bounded. */
+    public static final int MAX_KINDS = 540;
+
     private StorageRules() {
+    }
+
+    /** Whether one more distinct kind may be added to a crate with {@code kinds} entries. */
+    public static boolean canAddKind(int kinds) {
+        return kinds < MAX_KINDS;
     }
 
     /** Free room left for the given current total (never negative). */

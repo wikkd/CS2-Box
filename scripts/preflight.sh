@@ -98,7 +98,15 @@ run_gate "release jar contents"    "$PY" -I scripts/check-jar-contents.py "${JAR
 run_gate "dev cache integrity"     "$PY" -I scripts/check-dev-cache.py
 
 if [ "$WITH_GRADLE" -eq 1 ]; then
-  export GRADLE_USER_HOME="${GRADLE_USER_HOME:-E:/Gradle/.gradle}"
+  # Windows 维护机曾把缓存放在 E:/Gradle/.gradle；本机（macOS/Linux）沿用
+  # Gradle 默认 ~/.gradle，不覆盖调用方显式设置的 GRADLE_USER_HOME。
+  case "$(uname -s 2>/dev/null || echo unknown)" in
+    MINGW*|MSYS*|CYGWIN*)
+      if [ -z "${GRADLE_USER_HOME:-}" ] && [ -d "E:/Gradle/.gradle" ]; then
+        export GRADLE_USER_HOME="E:/Gradle/.gradle"
+      fi
+      ;;
+  esac
   run_gate "common tests + arch" \
     ./gradlew :common:test :common:checkCommonArchitecture \
       --max-workers=2 --no-build-cache --console=plain -Pactive_versions=1.21.1

@@ -19,6 +19,13 @@ allprojects {
         maven {
             name = 'NeoForged'
             url = 'https://maven.neoforged.net/releases'
+            // Same scoping as settings.gradle: without it, an unreachable
+            // maven.neoforged.net poisons resolution batches for unrelated
+            // groups (see the long comment in settings.gradle).
+            content {
+                includeGroupByRegex 'net\\.neoforged\\..*'
+                includeGroup 'net.neoforged'
+            }
         }
         maven { url = 'https://libraries.minecraft.net' }
         mavenCentral()
@@ -30,6 +37,20 @@ allprojects {
             content {
                 includeGroup 'dev.latvian.mods'
                 includeGroup 'dev.latvian.apps'
+            }
+        }
+    }
+
+    // NeoGradle's NeoFormProjectPlugin adds its own unscoped "NeoForm Maven"
+    // repository during plugin application. Scope it too, otherwise an
+    // unreachable maven.neoforged.net still aborts unrelated dependency
+    // resolutions (e.g. REI/JEI test runtime lookups) before they reach the
+    // repositories that actually host them.
+    repositories.whenObjectAdded { repo ->
+        if (repo.name == 'NeoForm Maven') {
+            repo.content {
+                includeGroupByRegex 'net\\.neoforged\\..*'
+                includeGroup 'net.neoforged'
             }
         }
     }

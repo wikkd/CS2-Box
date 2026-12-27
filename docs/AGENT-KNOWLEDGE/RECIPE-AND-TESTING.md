@@ -8,7 +8,7 @@
 
 ## 测试
 
-- `common` 有 JUnit 5（2026-12-21 核对：58 个测试类 / 562 用例，其中 `BoxJsonSchemaValidatorTest` 54 用例；另含 `AdvancementResourcesTest`（成就树/触发 id/父链/双语键）、`VillagerPricingConfigTest`（军火商价格配置）、终端 3 小时边界/坏箱子诊断与 `StorageRulesTest`（库存存储规则 4 用例））：`./gradlew :common:test`（CI 独立 `common-test` job 跑一次，不再随各平台矩阵重复执行）
+- `common` 有 JUnit 5（2026-12-26 核对：60 个测试类 / 574 用例，其中 `BoxJsonSchemaValidatorTest` 54 用例；另含 `AdvancementResourcesTest`（成就树/触发 id/父链/双语键）、`VillagerPricingConfigTest`（军火商价格配置）、终端 3 小时边界/坏箱子诊断与 `StorageRulesTest`（库存存储规则 4 用例））：`./gradlew :common:test`（CI 独立 `common-test` job 跑一次，不再随各平台矩阵重复执行）
 - `common` 架构约束检查由 `:common:checkCommonArchitecture` 自动挂载在编译上（见「架构约束」节）
 - AnimRenderOps 跨平台签名漂移检查：`scripts/check-animops-drift.sh`（3 平台，CI 已接线，本地改门面后必跑）
 - 平台层最小测试：**九平台均有 `PlatformSmokeTest`**（fabric_26_1_2 自 2026-12-05 入驻即带）（JUnit 5，验证入口类可加载，不初始化 MC 运行时；`v1_21_1` / `v26_2` 于 2026-10-25 补齐——此前文档声称 v26_2 有而实际缺失）：`./gradlew :<module>:test -Pactive_versions=<v>`

@@ -277,6 +277,7 @@
   "jade.csgobox.box.grade_line": "%s %s%%",
   "jade.csgobox.box.more_grades": "…%s more tiers",
   "jade.csgobox.recycler.hint": "Armory recycling: insert items for Armory Points",
+  "jade.csgobox.weapon_crate.progress": "Storage: %s",
   "wthit.csgobox.box.drop_rate": "Drop rate: %s%%",
   "wthit.csgobox.box.grade_line": "%s %s%%",
   "wthit.csgobox.box.more_grades": "…%s more tiers",

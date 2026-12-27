@@ -853,6 +853,77 @@ public final class CsgoBoxGameTests {
         menu.applyRemoteView("", 0);
         helper.assertTrue(menu.filteredEntries().size() == 2, "empty query restores both entries");
 
+        // Kind cap is decoupled from the 54-cell page: 55 distinct kinds must
+        // span 2 pages and the snapshot must only carry the visible cells.
+        WeaponCrateBlockEntity multi = new WeaponCrateBlockEntity(pos,
+                ModBlocks.WEAPON_CRATE.get().defaultBlockState());
+        for (int k = 0; k < 55; k++) {
+            ItemStack variant = boxStack(id("gametest_variant_" + k));
+            multi.insert(variant, 1, multi.entries().size());
+        }
+        helper.assertTrue(multi.entries().size() == 55, "55 distinct kinds fit past one page, got " + multi.entries().size());
+        helper.assertTrue(multi.totalCount() == 55, "cached total matches 55 inserts, got " + multi.totalCount());
+        WeaponCrateMenu multiMenu = new WeaponCrateMenu(2, player.getInventory(), multi);
+        helper.assertTrue(multiMenu.pageCount() == 2, "55 kinds span two 54-cell pages, got " + multiMenu.pageCount());
+        multiMenu.applyRemoteView("", 1);
+        helper.assertTrue(multiMenu.storedCount(0) == 1, "page 2 cell 0 holds the 55th kind");
+        PacketStorageState page2 = PacketStorageState.of(multiMenu);
+        helper.assertTrue(page2.stacks().size() == 1 && page2.counts().size() == 1,
+                "the snapshot only carries visible cells, got " + page2.stacks().size());
+
+        // SWAP (number key / offhand F) over display cells is server-authoritative:
+        // storing the hotbar stack must consume it even when the target cell is
+        // empty (regression: inserting a copy left the hotbar stack in place and
+        // duplicated the items).
+        WeaponCrateBlockEntity swapCrate = new WeaponCrateBlockEntity(pos,
+                ModBlocks.WEAPON_CRATE.get().defaultBlockState());
+        WeaponCrateMenu swapMenu = new WeaponCrateMenu(3, player.getInventory(), swapCrate);
+        ItemStack swapBox = boxStack(PLAIN_ID);
+        swapBox.setCount(4);
+        player.getInventory().items.set(0, swapBox);
+        swapMenu.clicked(0, 0, net.minecraft.world.inventory.ClickType.SWAP, player);
+        helper.assertTrue(swapCrate.entries().size() == 1 && swapCrate.totalCount() == 4,
+                "SWAP into an empty cell stores the hotbar stack once, got " + swapCrate.totalCount());
+        helper.assertTrue(player.getInventory().items.get(0).isEmpty(),
+                "SWAP into an empty cell consumes the hotbar stack, got "
+                        + player.getInventory().items.get(0).getCount());
+
+        ItemStack swapTerminal = boxStack(TERMINAL_ID);
+        swapTerminal.setCount(1);
+        player.getInventory().items.set(0, swapTerminal);
+        swapMenu.clicked(0, 0, net.minecraft.world.inventory.ClickType.SWAP, player);
+        ItemStack swappedBack = player.getInventory().items.get(0);
+        helper.assertTrue(swapCrate.entries().size() == 1 && swapCrate.totalCount() == 1,
+                "SWAP with an occupied cell replaces the stored kind, got total " + swapCrate.totalCount());
+        helper.assertTrue(!swappedBack.isEmpty() && PLAIN_ID.equals(ItemCsgoBox.getBoxId(swappedBack))
+                        && swappedBack.getCount() == 4,
+                "SWAP returns the previous cell kind to the hotbar, got " + swappedBack.getCount());
+        helper.assertTrue(TERMINAL_ID.equals(ItemCsgoBox.getBoxId(swapCrate.entries().get(0).stack())),
+                "the crate now holds the swapped-in terminal kind");
+        player.getInventory().items.set(0, ItemStack.EMPTY);
+
+        // 56th distinct kind swaps in past the old 54-cell cap
+        // (StorageRules.MAX_KINDS = 540).
+        ItemStack variant56 = boxStack(id("gametest_variant_56"));
+        player.getInventory().items.set(0, variant56);
+        multiMenu.applyRemoteView("", 1);
+        multiMenu.clicked(1, 0, net.minecraft.world.inventory.ClickType.SWAP, player);
+        helper.assertTrue(multi.entries().size() == 56 && multi.totalCount() == 56,
+                "SWAP may add a kind past the 54-cell page, got kinds=" + multi.entries().size());
+        helper.assertTrue(player.getInventory().items.get(0).isEmpty(),
+                "SWAP of the 56th kind consumes the hotbar stack");
+        player.getInventory().items.set(0, ItemStack.EMPTY);
+
+        // CLONE (creative middle-click) must be refused for non-creative players.
+        multiMenu.applyRemoteView("", 0);
+        multiMenu.setCarried(ItemStack.EMPTY);
+        int beforeClone = multi.totalCount();
+        multiMenu.clicked(0, 0, net.minecraft.world.inventory.ClickType.CLONE, player);
+        helper.assertTrue(multiMenu.getCarried().isEmpty(),
+                "non-creative CLONE leaves the cursor empty");
+        helper.assertTrue(multi.totalCount() == beforeClone,
+                "non-creative CLONE must not withdraw from the crate");
+
         // Packet state round trip: server snapshot encodes/decodes with the
         // full count (1000-ish, above vanilla's 99 display limit).
         PacketStorageState snapshot = PacketStorageState.of(menu);
@@ -861,7 +932,7 @@ public final class CsgoBoxGameTests {
         PacketStorageState decoded = new PacketStorageState(buf);
         helper.assertTrue(decoded.containerId() == snapshot.containerId(), "packet container id survives");
         helper.assertTrue(decoded.totalStored() == 1000, "packet carries the full 1000 total");
-        helper.assertTrue(decoded.counts().size() == 54, "packet carries all 54 display cells");
+        helper.assertTrue(decoded.counts().size() == 2, "packet carries only the 2 visible cells, got " + decoded.counts().size());
         helper.assertTrue(decoded.counts().get(0) == 1000 - 2, "cell 0 carries the real high count");
 
         // Left click with an empty cursor withdraws one max stack (16 for the
@@ -882,27 +953,29 @@ public final class CsgoBoxGameTests {
         helper.assertTrue(crate.totalCount() == 988,
                 "quick-move deposits the 4 boxes into the merged entry, got " + crate.totalCount());
 
-        // Drop-on-break: removing the block pops everything stored as item entities.
+        // Single-item drop on break: breaking with drops enabled runs the
+        // shulker-box-style block loot table (copy_nbt), spawning exactly one
+        // weapon_crate item carrying all stored entries in BlockEntityTag,
+        // so a full crate never floods the world with item entities.
+        // Note: helper.destroyBlock(pos) passes drop=false and never runs loot.
         int expectedTotal = crate.totalCount();
-        helper.destroyBlock(pos);
+        helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
         List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                 new AABB(helper.absolutePos(pos)).inflate(4.0D));
-        int droppedBoxes = 0;
-        int droppedTerminals = 0;
-        for (ItemEntity e : drops) {
-            ItemStack s = e.getItem();
-            if (s.getItem() instanceof ItemCsgoBox) {
-                if (TERMINAL_ID.equals(ItemCsgoBox.getBoxId(s))) {
-                    droppedTerminals += s.getCount();
-                } else {
-                    droppedBoxes += s.getCount();
-                }
-            }
-        }
-        helper.assertTrue(droppedBoxes + droppedTerminals == expectedTotal,
-                "removing the crate drops everything stored: got " + droppedBoxes + "+" + droppedTerminals
+        helper.assertTrue(drops.size() == 1,
+                "breaking a full crate spawns one item entity, got " + drops.size());
+        ItemStack crateDrop = drops.isEmpty() ? ItemStack.EMPTY : drops.get(0).getItem();
+        helper.assertTrue(crateDrop.is(ModBlocks.WEAPON_CRATE_ITEM.get()),
+                "the single drop is the weapon crate item");
+        CompoundTag beTag = crateDrop.getTagElement("BlockEntityTag");
+        helper.assertTrue(beTag != null && beTag.contains("Entries"),
+                "the dropped crate carries its stored entries");
+        WeaponCrateBlockEntity restoredCrate = new WeaponCrateBlockEntity(pos,
+                ModBlocks.WEAPON_CRATE.get().defaultBlockState());
+        restoredCrate.load(beTag);
+        helper.assertTrue(restoredCrate.totalCount() == expectedTotal,
+                "the dropped crate restores everything stored: got " + restoredCrate.totalCount()
                         + " of " + expectedTotal);
-        helper.assertTrue(droppedTerminals == 2, "both stored terminals drop back, got " + droppedTerminals);
         helper.succeed();
     }
 

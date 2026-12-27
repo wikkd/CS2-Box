@@ -13,12 +13,17 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.ItemStack;
+import com.reclizer.csgobox.forge_1_20_1.block.ModBlocks;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The inventory storage component: right-clicking opens the large-chest style
  * storage page over the block entity's box/terminal entries. No facing state:
- * the model is a full cube and the page opens from any side.
+ * the model is a full cube and the page opens from any side. Drops follow the
+ * shulker-box loot table ({@code copy_nbt}) and the item is single-stacked
+ * and cannot be placed inside containers.
  */
 public class WeaponCrateBlock extends BaseEntityBlock {
 
@@ -26,6 +31,20 @@ public class WeaponCrateBlock extends BaseEntityBlock {
         super(Properties.of()
                 .strength(3.5f, 6.0f)
                 .sound(SoundType.METAL));
+    }
+
+    /** Shulker-box style creative guard: creative mining skips vanilla loot,
+     *  so drop one crate item carrying the stored entries explicitly. */
+    @Override
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.isCreative()
+                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be
+                && !be.entries().isEmpty()) {
+            ItemStack drop = new ItemStack(ModBlocks.WEAPON_CRATE_ITEM.get());
+            drop.addTagElement("BlockEntityTag", be.saveWithoutMetadata());
+            Block.popResource(level, pos, drop);
+        }
+        super.playerWillDestroy(level, pos, state, player);
     }
 
     @Nullable
@@ -74,13 +93,4 @@ public class WeaponCrateBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
 
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos,
-                         BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())
-                && level.getBlockEntity(pos) instanceof WeaponCrateBlockEntity be) {
-            be.dropAllContents(level, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
 }

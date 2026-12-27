@@ -88,7 +88,7 @@ public final class TerminalConfirmDialog {
 
         Font font = Minecraft.getInstance().font;
         // title
-        String title = gg.text("csgobox.terminal.confirm.title");
+        String title = TerminalText.get(gg, "csgobox.terminal.confirm.title");
         int titleW = gg.drawSpacedText(font, title,
                 x + w / 2F, y + 3, 0.62F, 0.55F, TerminalPalette.WHITE);
         gg.fill(x + (w - titleW) / 2, y + 9, x + (w + titleW) / 2, y + 10,
@@ -106,7 +106,7 @@ public final class TerminalConfirmDialog {
                 0, 0, 0.52F, w - 36, TerminalPalette.TEXT);
         int tier = WearBands.tierIndex(wearVal);
         String wear = gg.text("csgobox.terminal.confirm.wear",
-                gg.text(WearBands.tierNameKey(tier)),
+                TerminalText.get(gg, WearBands.tierNameKey(tier)),
                 String.format(Locale.ROOT, "%.8f", wearVal));
         gg.drawStringClamped(font, wear, x + 26, y + 21,
                 0, 0, 0.45F, w - 36, TerminalPalette.META_TEXT);
@@ -135,7 +135,7 @@ public final class TerminalConfirmDialog {
         cancelH = btnH;
 
         if (state == State.WAITING) {
-            String waiting = gg.text("csgobox.terminal.confirm.waiting");
+            String waiting = TerminalText.get(gg, "csgobox.terminal.confirm.waiting");
             int waitW = Math.round(font.width(waiting) * 0.5F) + Math.round(0.4F * (waiting.length() - 1));
             gg.drawSpacedText(font, waiting, x + w / 2F - waitW / 2F, btnY + 1,
                     0.5F, 0.4F, 0x88FFFFFF);
@@ -143,11 +143,11 @@ public final class TerminalConfirmDialog {
         }
 
         drawButton(gg, confirmX, confirmY, confirmW, confirmH,
-                gg.text("csgobox.terminal.confirm.accept"),
+                TerminalText.get(gg, "csgobox.terminal.confirm.accept"),
                 TerminalPalette.PILL_GREEN_BORDER, TerminalPalette.PILL_GREEN_TEXT,
                 TerminalPalette.HOLD_ACCEPT);
         drawButton(gg, cancelX, cancelY, cancelW, cancelH,
-                gg.text("csgobox.terminal.confirm.cancel"),
+                TerminalText.get(gg, "csgobox.terminal.confirm.cancel"),
                 TerminalPalette.PILL_GRAY_BORDER, TerminalPalette.PILL_GRAY_TEXT,
                 TerminalPalette.HOLD_REJECT);
     }

@@ -1,11 +1,11 @@
 package com.reclizer.csgobox.forge_1_18_2.block.entity;
 
-import com.reclizer.csgobox.forge_1_18_2.block.ModBlocks;
 import com.reclizer.csgobox.forge_1_18_2.box.BoxDefinition;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemCsgoBox;
 import com.reclizer.csgobox.forge_1_18_2.item.ItemTerminal;
 import com.reclizer.csgobox.forge_1_18_2.menu.WeaponCrateMenu;
 import com.reclizer.csgobox.storage.StorageRules;
+import com.reclizer.csgobox.forge_1_18_2.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -18,7 +18,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.Capability;
@@ -65,6 +64,20 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     private final List<Entry> entries = new ArrayList<>();
+    /** Incremented on every mutation so the menu can cache its filtered view. */
+    private int revision;
+    /** Cached sum of all entry counts, maintained on every mutation. */
+    private int cachedTotal;
+
+    public int revision() {
+        return revision;
+    }
+
+    @Override
+    public void setChanged() {
+        super.setChanged();
+        revision++;
+    }
 
     public WeaponCrateBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlocks.WEAPON_CRATE_BE.get(), pos, state);
@@ -110,11 +123,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public int totalCount() {
-        int total = 0;
-        for (Entry e : entries) {
-            total += e.count;
-        }
-        return total;
+        return cachedTotal;
     }
 
     public int findEntry(ItemStack normalized) {
@@ -141,21 +150,27 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         if (!isStorable(carried) || requested <= 0) {
             return 0;
         }
-        int room = StorageRules.remaining(totalCount());
+        return insertNormalized(carried, normalize(carried), requested, insertIndex);
+    }
+
+    /** Insert path taking an already-normalized kind, so automation never
+     *  normalizes the same stack twice. */
+    int insertNormalized(ItemStack carried, ItemStack norm, int requested, int insertIndex) {
+        int room = StorageRules.remaining(cachedTotal);
         int moved = Math.min(requested, room);
         if (moved <= 0) {
             return 0;
         }
-        ItemStack norm = normalize(carried);
         int match = findEntry(norm);
         if (match >= 0) {
             entries.get(match).count += moved;
-        } else if (insertIndex >= 0) {
+        } else if (insertIndex >= 0 && StorageRules.canAddKind(entries.size())) {
             int at = Math.min(insertIndex, entries.size());
             entries.add(at, new Entry(norm, moved));
         } else {
             return 0;
         }
+        cachedTotal += moved;
         carried.shrink(moved);
         setChanged();
         return moved;
@@ -173,6 +188,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         ItemStack out = entry.stack.copy();
         out.setCount(amount);
         entry.count -= amount;
+        cachedTotal -= amount;
         if (entry.count <= 0) {
             entries.remove(entryIndex);
         }
@@ -200,6 +216,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
             movedTotal += added;
         }
         if (movedTotal > 0) {
+            cachedTotal -= movedTotal;
             if (entry.count <= 0) {
                 entries.remove(entryIndex);
             }
@@ -208,23 +225,6 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         return movedTotal;
     }
 
-    public void dropAllContents(Level level, BlockPos pos) {
-        if (level == null || level.isClientSide() || entries.isEmpty()) {
-            return;
-        }
-        for (Entry e : entries) {
-            int maxStack = Math.max(1, e.stack.getMaxStackSize());
-            int remaining = e.count;
-            while (remaining > 0) {
-                ItemStack out = e.stack.copy();
-                out.setCount(Math.min(remaining, maxStack));
-                Block.popResource(level, pos, out);
-                remaining -= out.getCount();
-            }
-        }
-        entries.clear();
-        setChanged();
-    }
 
     // ---- Container / hopper compat ----------------------------------------
 
@@ -286,14 +286,15 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
             if (!isStorable(stack)) {
                 return;
             }
-            int room = StorageRules.remaining(totalCount());
+            int room = StorageRules.remaining(cachedTotal);
             if (room <= 0) {
                 return;
             }
-            if (findEntry(normalize(stack)) < 0 && entries.size() >= WeaponCrateMenu.GRID_SIZE) {
+            ItemStack norm = normalize(stack);
+            if (findEntry(norm) < 0 && !StorageRules.canAddKind(entries.size())) {
                 return;
             }
-            insert(stack.copy(), Math.min(delta, room), entries.size());
+            insertNormalized(stack.copy(), norm, Math.min(delta, room), entries.size());
         } else if (delta < 0 && slot >= 0 && slot < entries.size()) {
             take(slot, -delta);
         }
@@ -302,15 +303,16 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public void clearContent() {
         entries.clear();
+        cachedTotal = 0;
         setChanged();
     }
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        if (!isStorable(stack) || StorageRules.remaining(totalCount()) <= 0) {
+        if (!isStorable(stack) || StorageRules.remaining(cachedTotal) <= 0) {
             return false;
         }
-        return findEntry(normalize(stack)) >= 0 || entries.size() < WeaponCrateMenu.GRID_SIZE;
+        return findEntry(normalize(stack)) >= 0 || StorageRules.canAddKind(entries.size());
     }
 
     @Override
@@ -348,9 +350,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
         ListTag list = new ListTag();
         for (Entry e : entries) {
             CompoundTag entry = new CompoundTag();
-            ItemStack stack = e.stack.copy();
-            stack.setCount(1);
-            entry.put("Stack", stack.save(new CompoundTag()));
+            entry.put("Stack", e.stack.save(new CompoundTag()));
             entry.putInt("Count", e.count);
             list.add(entry);
         }
@@ -361,6 +361,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
     public void load(CompoundTag tag) {
         super.load(tag);
         entries.clear();
+        cachedTotal = 0;
         ListTag list = tag.getList("Entries", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entryTag = list.getCompound(i);
@@ -373,7 +374,7 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
                 continue;
             }
             ItemStack norm = normalize(stack);
-            int room = StorageRules.remaining(totalCount());
+            int room = StorageRules.remaining(cachedTotal);
             int amount = Math.min(count, room);
             if (amount <= 0) {
                 continue;
@@ -381,10 +382,13 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
             int match = findEntry(norm);
             if (match >= 0) {
                 entries.get(match).count += amount;
-            } else {
+                cachedTotal += amount;
+            } else if (StorageRules.canAddKind(entries.size())) {
                 entries.add(new Entry(norm, amount));
+                cachedTotal += amount;
             }
         }
+        revision++;
     }
 
     // ---- Automation compat (Create arms/funnels, hoppers, modded pipes) -----
@@ -447,14 +451,15 @@ public class WeaponCrateBlockEntity extends BlockEntity implements MenuProvider,
                 return stack;
             }
             ItemStack norm = normalize(stack);
-            if (be.findEntry(norm) < 0 && be.entries().size() >= WeaponCrateMenu.GRID_SIZE) {
+            if (be.findEntry(norm) < 0 && !StorageRules.canAddKind(be.entries().size())) {
                 return stack; // no free kind slot left
             }
-            if (!simulate) {
-                be.insert(stack.copy(), move, be.entries().size());
-            }
             ItemStack rest = stack.copy();
-            rest.shrink(move);
+            if (simulate) {
+                rest.shrink(move);
+            } else {
+                be.insertNormalized(rest, norm, move, be.entries().size());
+            }
             return rest;
         }
 
