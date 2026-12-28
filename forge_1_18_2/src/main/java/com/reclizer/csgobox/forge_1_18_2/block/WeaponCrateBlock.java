@@ -34,7 +34,8 @@ public class WeaponCrateBlock extends BaseEntityBlock {
     public WeaponCrateBlock() {
         super(Properties.of(Material.METAL)
                 .strength(3.5f, 6.0f)
-                .sound(SoundType.METAL));
+                .sound(SoundType.METAL)
+                .requiresCorrectToolForDrops());
     }
 
     /** Shulker-box style creative guard: creative mining skips vanilla loot,

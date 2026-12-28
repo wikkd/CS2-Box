@@ -44,7 +44,8 @@ public class WeaponCrateBlock extends BaseEntityBlock {
         super(Properties.of()
                 .setId(KEY)
                 .strength(3.5f, 6.0f)
-                .sound(SoundType.METAL));
+                .sound(SoundType.METAL)
+                .requiresCorrectToolForDrops());
     }
 
     @Override

@@ -81,6 +81,8 @@ tasks.named('processResources', ProcessResources).configure {
     exclude 'data/csgobox/advancement/**'
     exclude 'data/csgobox/loot_table/**'
     exclude 'data/csgobox/structure/**'
+    // Block tags live under tags/block/ in 1.21+; 1.20.1 reads tags/blocks/.
+    exclude 'data/minecraft/tags/block/**'
 }
 
 repositories {

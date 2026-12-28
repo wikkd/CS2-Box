@@ -101,6 +101,8 @@ tasks.named('processResources', ProcessResources).configure {
     exclude 'data/csgobox/recipe/**'
     exclude 'data/csgobox/advancement/**'
     exclude 'data/csgobox/loot_table/**'
+    // Block tags live under tags/block/ in 1.21+; 1.18.2 reads tags/blocks/.
+    exclude 'data/minecraft/tags/block/**'
     // 1.18.2 has NO datapack-driven structure placement at all (see commit
     // 6c06a388 and docs/PORTING-fabric.md sibling PORTING-forge-1182.md): the
     // shared 1.19+-layout worldgen files are dead here — worse, the
