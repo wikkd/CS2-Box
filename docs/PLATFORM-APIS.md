@@ -21,6 +21,7 @@
 | **legacy (旧 API)** | `forge_1_20_1` | 1.20.1 | Forge 47.4.22 | 17 | 15 | Forge 侧基准（legacy） |
 | | `forge_1_18_2` | 1.18.2 | Forge 40.3.0 | 17 | 9 | |
 | | `fabric_1_21_1` | 1.21.1 | Fabric Loader 0.16.14（Loom 1.17.21） | 21 | 34 | |
+| **new (decoupled)** | `fabric_26_1_2` | 26.1.2 | Fabric Loader 0.20.1（fabric-loom 1.15.5，无重映射） | 25（无 preview） | 80 | |
 
 > 关键结论：**21.x→26.x** 是全面重构的 decoupled API，**26.1.2→26.2** 是小改。legacy 内部 6 个断点（1.21.3/.4/.5/.8/.10/.11）已随 EOL 平台归档。
 
@@ -399,13 +400,19 @@ TagParser.parseTag(tagStr) → TagParser.parseCompoundFully(tagStr);
 
 | 平台 | era | 说明 |
 |---|---|---|
-| v1_21_1 | `legacy` | `GuiGraphics` + 立即模式；`blitTextured` 内部强制 SRC_ALPHA blend；`renderBlurredBackground` 反射桥接 |
-| v26_1_2 | `decoupled` | `GuiGraphicsExtractor` + RenderPipelines（自带 blend 状态）；`setBlendNormal`/`flush` 空操作 |
-| v26_2 | `decoupled` | 与 26.1.2 同代，整文件镜像；HUD 差异由 `HudVisibility` 承载，不入本门面 |
+| v1_21_1 | `legacy` | `GuiGraphics` + 立即模式；`blitTextured` 内部强制 SRC_ALPHA blend；`renderBlurredBackground` 反射桥接；漂移门禁基准（25 op） |
+| v26_1_2 | `decoupled` | `GuiGraphicsExtractor` + RenderPipelines（自带 blend 状态）；`setBlendNormal`/`flush` 空操作；参与漂移门禁 |
+| v26_2 | `decoupled` | 与 26.1.2 同代，整文件镜像；HUD 差异由 `HudVisibility` 承载，不入本门面；参与漂移门禁 |
+| fabric_26_1_2 | `decoupled` | 非混淆时代；PIP 六件 + AnimRenderOps 整体平移；参与漂移门禁 |
 
-**公开 op（13 个，跨平台签名一致）**：`blitTextured`×3（6 参 / 7 参 texW,texH / 13 参 UV+tint）、
-`fill`、`fillGradient`、`scissor`、`scissorDisable`、`setBlendNormal`、`flush`、
-`renderBlurredBackground`、`renderItem2D`、`renderItem3D`、`supports3D()`。
+> Forge 四平台与 `fabric_1_21_1` 按镜像纪律手工同步，不在 `check-animops-drift.sh` 的四平台覆盖内。
+
+**公开 op（25 个，按 `public static` 方法计含重载，跨平台签名一致）**：`blitTextured`×3（6 参 / 7 参 texW,texH / 13 参 UV+tint）、
+`fill`、`fillGradient`、`scissor`、`scissorDisable`、`setBlendNormal`、`flush`、`clearDepth`、
+`renderBlurredBackground`、`renderItem2D`、`renderItem3D`、`renderItem3DUnclipped`、`supports3D()`，
+以及生物/人物预览一组：`hasPreviewMobInstance`、`clearPreviewMobInstance`、`tickPreviewMobAnimations`、
+`resetPreviewMobAnimation`、`personPreviewSkin`、`setPersonPreviewSkin`、`personPreviewPlayerUuid`、
+`personPreviewPlayerName`、`setPersonPreviewPlayer`、`renderPersonHeldPreview`。
 
 - UV+tint 变体（工具栏雪碧图）：legacy 内部经 `RenderSystem.setShaderColor` 应用 tint，
   decoupled 传 26.x blit 末参 tint —— 签名统一，实现随时代
@@ -413,6 +420,6 @@ TagParser.parseTag(tagStr) → TagParser.parseCompoundFully(tagStr);
   （`Icon3DRenderState` + `submitPictureInPictureRenderState`），radians→degrees 转换在门面内部
 - 屏内 `RenderFontTool` 文本调用不入门面（drawString 各平台签名一致）；v1_21_1 / forge_1_20_1 的 TACZ 视口
   （`TaczInspectViewport`）是独立路径，不并入 `renderItem3D`；TACZ 枪默认 3D 展示走 `renderItem3D → renderGunModel3D`
-- **新增原语必须三平台同步补**，签名漂移由 `scripts/check-animops-drift.sh` 守护（CI 已接线）
+- **新增/改动公开原语须同步漂移门禁覆盖的四平台（`v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2`），其余五平台按镜像纪律手工同步**；签名漂移由 `scripts/check-animops-drift.sh` 守护（CI 已接线）
 - 1.21.1 残留 RenderSystem 状态操作（CsboxScreen 深度测试开关、CsLookItemScreen 工具栏 tint
   循环）属有意保留，非 draw 原语

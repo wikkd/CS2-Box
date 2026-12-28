@@ -53,7 +53,9 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 - **成就系统**：「全新的开始」（首次主动开箱）+ 隐藏紫色挑战「导购」（累计主动开 200 箱）
 - **统计看原版页面**：开箱数与终端机购买次数经原版自定义统计累计，在 Minecraft 统计页「自定义」分类查看（「开启的 CS 箱子数」/「终端机购买次数」），随原版玩家数据持久化；模组不提供独立统计 / 排行榜命令
 - **5 把钥匙**：铜 / 铁 / 金 / 钻石 / 下界合金（铜钥匙 = 3 铜锭合成；下界合金**仅**通过锻造台升级 `csgo_key2` 获得）
-- **库存存储组件 `csgobox:weapon_crate`（v2.1.1）**：专门收纳箱子与终端机的方块——全格合计 1000 件、同种无限叠、终端按箱定义合并；54 格分页 + 箱名搜索 + 缩写计数，服务端权威，拆块掉落内容物
+- **Trade Up 升级合成（v2.1.1，九平台）**：原版 3×3 合成格放入 N 件同档盖章物品（数量可配 5 或 9，受合成格上限约束）合成 1 件高一档物品；产出从来源箱目标档物品池按权重掷取（保底不参与），磨损/随机附魔照常掷取，并携带档位与来源箱印记；规则文件 `config/csbox/_tradeups.json` 可选（缺省全档开启、目标 +1、同箱池内、数量 9），随 `/csbox reload` 热重载
+- **掉落源扩展（v2.1.1，九平台）**：箱子 JSON 可选 `fishing_rate`（收竿时按箱独立掷骰，中奖箱子加入渔获）与 `chest_rate`（右键未开启过的原版随机容器时掷骰，中奖箱子以掉落物落在容器处；容器真被打开后不再触发，天然防刷）；两者都复用实体掉落线的 CSPRNG 静态随机源与全服掉率倍率
+- **库存存储组件 `csgobox:weapon_crate`（v2.1.1）**：专门收纳箱子与终端机的方块——全格合计 1000 件、同种无限叠、终端按箱定义合并；54 格分页 + 箱名搜索 + 缩写计数，服务端权威，拆块掉落内容物。存储箱与武库拆解台均为**石斧级**采集：任意斧有挖掘加速，但只有石斧及以上才正常掉落
 
 ### 配置表达力（v2.0.1）
 
@@ -66,6 +68,7 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 - **随机附魔 `enchant`** 快捷写法
 - **Minecraft 1.21+ Data Components**：`components` 字段（同时兼容旧版 `tag` 字符串）
 - **联动门控与身份**：`requires`（缺模组整箱跳过）、`enabled`、每箱 `icon`；未知物品 id 区分「模组未装 vs 拼写错」
+- **存档/服务器生效范围 `scope`（v2.1.1）**：箱子 JSON（终端机同用）可选顶层 `{"only": [...]}` 白名单 / `{"except": [...]}` 黑名单；标识来自可选的 `config/csbox/_server.json` 显式 `id` + 世界文件夹名（单人另加存档显示名），`/csbox scope` 列出当前标识。专用服务器进服时还会把当前生效的箱子配置与价格表自动保存到玩家本地 `config/csbox/` 并统一打上该服务器范围（价格表只补本地缺失键）
 - **JSON Schema**：[docs/box-schema/box.schema.json](./docs/box-schema/box.schema.json)，IDE 补全与校验
 - **工具脚本**：`scripts/boxgen.py` 生成箱子配置、`scripts/check-ids.py` 核查物品 id
 
@@ -80,8 +83,8 @@ CS2-Box 把 CS:GO 的开箱逻辑搬到 Minecraft：手持箱子右键打开预�
 - **配方查看**：JEI / REI / EMI（可选客户端 mod，自动检测）
 - **准星信息**：Jade / WTHIT / The One Probe（可选，自动检测）
 - **Create 机械动力**：武库拆解台开放物品处理（机械臂/传送带/管道可自动化拆解），机械手可自动开箱（详见 [docs/CREATE-COMPAT.md](./docs/CREATE-COMPAT.md)）
-- **TACZ 永恒枪械工坊**：1.21.1 与 1.20.1 平台检视视口集成，未安装时自动降级
-- **KubeJS**：开箱/终端事件钩子（详见 [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md)）
+- **TACZ 永恒枪械工坊**：`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1` / `forge_1_18_2` 检视视口集成，未安装时自动降级
+- **KubeJS**：开箱/终端/实体掉落/回收事件钩子，v2.1.1 扩充 `GradeRolledEvent` / `PityTriggerEvent` / `DropRateEvent` / `BoxFishedEvent` / `BoxChestEvent` / `TradeUpAttemptEvent`（详见 [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md)）
 - **Cloth Config（可选）**：安装后可获得配置 GUI；TOML 仍是唯一持久化来源
 - **联动数据包示例**：[compat-packs/](./compat-packs/README.md) 提供 Apotheosis / Iron's Spells / TACZ 示例箱配置
 
@@ -283,7 +286,10 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 
 - `config/csgobox.toml`：TOML 配置（动画速度、稀有度权重、音量、调试开关等）—— 见 [docs/CONFIGURATION.md](./docs/CONFIGURATION.md)
 - `config/csbox/*.json`：箱子数据文件，文件名即箱子 ID —— schema 见 [docs/CONFIGURATION.md](./docs/CONFIGURATION.md)
-- `config/csbox/_prices.json`：全局价格表（终端机售价与拆解产出依据，未定价物品不可拆解）
+- `config/csbox/_prices.json`：全局价格表（终端机售价与拆解产出依据，未定价物品不可拆解；支持限域 `scope` 多档价）
+- `config/csbox/_tradeups.json`：可选 Trade Up 规则（逐档开关 / 目标覆盖 / 跨箱开关 / 数量 5 或 9）
+- `config/csbox/_server.json`：可选显式服务器标识 `{"id": "..."}`（供 `scope` 匹配）
+- `config/csbox/text/*.json`：检视页描述文字块（样式/匹配器/文本）
 - 配置持久化统一走 NeoForge/Forge 原生 `ModConfigSpec`（TOML 是唯一持久化来源）；安装可选 mod Cloth Config 可获得配置 GUI
 - **资源路径必须单数** `data/csgobox/recipe/`（Minecraft `RecipeManager` 的 `Registries.elementsDirPath(Registries.RECIPE)` 要求）
 
@@ -304,7 +310,9 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 | [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md) | KubeJS 事件参考 |
 | [docs/BIOME-INTEGRATION.md](./docs/BIOME-INTEGRATION.md) | 让武库商小屋在模组群系/村庄生成（纯数据 + `add-biome.py` 脚本） |
 | [docs/SHADER-COMPAT.md](./docs/SHADER-COMPAT.md) | Iris/Oculus shader 兼容策略与回归清单（3D 预览降级 2D） |
-| [docs/TESTING.md](./docs/TESTING.md) | NeoForge GameTest 测试指南 |
+| [docs/TESTING.md](./docs/TESTING.md) | 测试实操总览（九平台构建矩阵、六平台 GameTest、单测与手工回归入口） |
+| [docs/TESTING-PIPELINE.md](./docs/TESTING-PIPELINE.md) | 测试分层（L1–L5）与 GameTest 编写须知 |
+| [docs/CI-PROTECTION.md](./docs/CI-PROTECTION.md) | 分支保护与 17 个必需 check 清单 |
 | [docs/PORTING-fabric.md](./docs/PORTING-fabric.md) | Fabric 1.21.1 平台移植记录（dev 环境限制与 TACZ 适配） |
 | [docs/PORTING-forge-1182.md](./docs/PORTING-forge-1182.md) | Forge 1.18.2 平台移植记录（API 降级与结构缺失说明） |
 | [CHANGELOG.md](./CHANGELOG.md) | 各版本发布记录 |
@@ -323,7 +331,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 
 ### 开发环境
 
-- JDK 21（v1_21_1）/ JDK 25（v26_1_2、v26_2，需 `--enable-preview`）
+- JDK 17（`forge_1_18_2` / `forge_1_20_1`）/ JDK 21（`v1_21_1` / `fabric_1_21_1`）/ JDK 25 + `--enable-preview`（`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2`）/ JDK 25 无 preview（`fabric_26_1_2`）
 - Gradle（wrapper 自带 9.5.1，无需手动安装）
 - 编辑 `gradle.properties` 的 `active_versions` 切换构建目标
 
@@ -347,7 +355,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 
 - **`common/` 不得 `import net.minecraft.*` 或 `import net.neoforged.*`** —— 版本敏感代码留在平台模块。该约束由 `:common:checkCommonArchitecture` Gradle task 自动挂载在编译上
 - 跨平台改动先改基准模块：新功能以 `v26_1_2` 为基准，legacy 唯一模块 `v1_21_1` 直接改；纯新增文件用 `scripts/mirror.sh new`，有适配差异的文件定点合入；**禁止用 `v26_1_2` 整文件覆盖 `v26_2` / `forge_26_1_2`**（会破坏平台适配）
-- 新增 `AnimRenderOps` 渲染原语须**三平台同步补**，否则 `scripts/check-animops-drift.sh` 漂移检查失败（CI 已接线）
+- 新增/改动 `AnimRenderOps` 公开原语须同步漂移门禁覆盖的**四个平台**（`v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2`），否则 `scripts/check-animops-drift.sh` 漂移检查失败（CI 已接线）；其余五平台按镜像纪律手工同步
 - `CONFIG` 是 `public static final`，不要写 `null` 守卫
 - 升级版本号时四处同步：`gradle.properties` 的 `mod_version` + 各平台 `neoforge.mods.toml`（模板变量自动注入）+ `CHANGELOG.md` + `README.md`；一致性由 `scripts/check-version.sh` 守护
 - **`premium_supply_box` / `ItemPremiumBox` 已永久移除（2026-08-19）**：该「军火商高级箱」物品及其全部痕迹（代码 / 资源 / 配置 / 文档）已被彻底删除，**请勿再次引入**——`forge_26_1_2` / `forge_26_2` 的 `PlatformSmokeTest` 反向守卫会直接断言失败
@@ -370,6 +378,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 <details>
 <summary><strong>近期进度</strong>（详见 <a href="./CHANGELOG.md">CHANGELOG.md</a>）</summary>
 
+- **2.1.1**：Trade Up 升级合成、掉落源扩展（`fishing_rate` / `chest_rate`）、KubeJS 事件扩充（`GradeRolledEvent` / `PityTriggerEvent` / `DropRateEvent` / `BoxFishedEvent` / `BoxChestEvent` / `TradeUpAttemptEvent`）、第九平台 `fabric_26_1_2` 首发、库存存储组件 `csgobox:weapon_crate`、`scope` 限域生效与进服自动保存到配置文件、检视页 CS2 化界面批量更新；发布后补存储加固（网格交换与克隆、540 种类上限、重建追踪）、Jade 武器箱 provider 与石斧级采集要求
 - **2.1.0**：检视与预览大版本——预览策略链统一（`ItemPreviewStrategies`）、实体预览泛化（八平台）、预览/检视音频两个开放接口、Epic Fight / 拔刀剑 / TACZ 检视扩展、终端机 UI 优化批次、`/csbox nbt look` 三类目标、Box JSON 解析内核下沉 common、20+ 模组联动数据包
 - **平台扩张（2.0.4 首发）**：`fabric_1_21_1`（Loom + TaCZ: Refabricated 检视/3D 枪械渲染，JEI/REI/EMI/Jade/WTHIT/Cloth/Mod Menu 全接入）与 `forge_1_18_2`（无 GuiGraphics、GUI 全 PoseStack 重写，TACZ 数据级联动）入树，八平台 CI 全量编译 + 冒烟测试
 - **Superb Warfare 联动（2.0.4）**：零依赖命名空间门控，`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1` 对 SBW 枪械改用 FIXED 透视渲染真实 3D 模型，配套 `compat-packs/superb-warfare-pack/`
@@ -381,7 +390,7 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 - **2.0.0**：批量开箱恢复 + UI 打磨（无二次确认、可滚动「显示全部」网格）、终端机谈判会话（随机磨损 + 无耐久物品磨损点数惩罚）、武库商小屋世界生成结构、JEI 开箱概率分类、`blurRadius` 背景模糊
 - **1.0.6**：容器化布局、per-item 视觉基线、三档设计 token、动态 box item、教程系统、开箱排行榜、TACZ 检视视口、v26_2 平台扩展
 - **mcshared 跨时代源码根**：跨平台逐字节一致、只依赖稳定 MC API 的类下沉 `common/src/main/mcshared/` 直编去重
-- **AnimRenderOps 渲染门面**：6 屏 + 3 助手渲染调用全部收口到每平台唯一的 `utils/AnimRenderOps.java`（13 个公开 op），零原始 draw 调用残留，签名一致性由 `scripts/check-animops-drift.sh` 守护
+- **AnimRenderOps 渲染门面**：6 屏 + 3 助手渲染调用全部收口到每平台唯一的 `utils/AnimRenderOps.java`（当前基准 `v1_21_1` 25 个公开 op，按 `public static` 方法计含重载），零原始 draw 调用残留，`v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2` 签名一致性由 `scripts/check-animops-drift.sh` 守护
 - **forge_26_2 追平 2.0.0 线**：以 `forge_26_1_2` 为基准迁移，5 平台 `clean compileJava` 全通过，门禁 7/7 PASS
 - **forge_1_20_1 回移**：MC 1.20.1 正式发布线（SRG 重映射、SimpleChannel 网络、NBT 存储、JEI/REI 接入）
 

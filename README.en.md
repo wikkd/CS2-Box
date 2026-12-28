@@ -53,6 +53,9 @@ For installation details and per-platform requirements, see [Installation](#inst
 - **Achievements**: "A Brand New Start" (first active open) + hidden purple challenge "Salesperson" (200 active opens)
 - **Stats live on the vanilla page**: open count and terminal purchases accumulate through vanilla custom stats, visible under "Custom" on the Minecraft statistics screen ("CS Boxes Opened" / "Terminal Purchases") and persisted with vanilla player data; the mod ships no separate stats or leaderboard command
 - **5 keys**: copper / iron / gold / diamond / netherite (copper key = 3 copper ingots; netherite **only** via smithing-table upgrade of `csgo_key2`)
+- **Trade Up crafting (v2.1.1, all nine platforms)**: place N same-tier stamped items into the vanilla 3×3 grid (count configurable as 5 or 9, bounded by the grid) to craft one item of the next tier; the output is rolled from the target tier's item pool of the source boxes by weight (pity does not apply), with wear and random enchants rolled as usual and tier/box stamps preserved. Optional rules file `config/csbox/_tradeups.json` (defaults: all tiers enabled, target +1, same-box pool, count 9), hot-reloaded by `/csbox reload`
+- **Extra drop sources (v2.1.1, all nine platforms)**: optional crate fields `fishing_rate` (independent per-crate roll on reeling in, the crate joins the catch) and `chest_rate` (roll on right-clicking an unopened vanilla random container, the crate drops at the container; once the container is actually opened it never triggers again, a natural anti-farm gate). Both reuse the entity-drop CSPRNG source and the global drop-rate multiplier
+- **Weapon crate storage `csgobox:weapon_crate` (v2.1.1)**: a block dedicated to storing crates and terminals — 1000 items total across all slots, infinite stacking of identical entries, terminals normalised by their box definition; 54-slot pages + name search + abbreviated counts, server-authoritative, drops its contents on break. Both the weapon crate and the Armory Recycler are **stone-axe tier**: any axe speeds mining, but only stone axes or better drop the block normally
 
 ### Configuration Power (v2.0.1)
 
@@ -65,6 +68,7 @@ For installation details and per-platform requirements, see [Installation](#inst
 - **Random enchantment `enchant`** shorthand
 - **Minecraft 1.21+ Data Components**: `components` field (legacy `tag` strings still supported)
 - **Compat gating & identity**: `requires` (skip a whole crate when a mod is missing), `enabled`, per-crate `icon`; unknown item ids distinguish "mod not installed" from "typo"
+- **Per-save/server scope `scope` (v2.1.1)**: optional top-level `{"only": [...]}` allow-list / `{"except": [...]}` deny-list on crate JSON (terminals included); identity keys come from the optional explicit `id` in `config/csbox/_server.json` plus the world folder name (single-player adds the save display name), and `/csbox scope` prints the current keys. On dedicated servers, joining also auto-saves the active crate configs and price table into the player's local `config/csbox/`, scoped to that server (price table only fills missing local keys)
 - **JSON Schema**: [docs/box-schema/box.schema.json](./docs/box-schema/box.schema.json) for IDE completion and validation
 - **Tooling scripts**: `scripts/boxgen.py` generates crate configs, `scripts/check-ids.py` audits item ids
 
@@ -79,8 +83,8 @@ For installation details and per-platform requirements, see [Installation](#inst
 - **Recipe viewers**: JEI / REI / EMI (optional client mods, auto-detected)
 - **Crosshair info**: Jade / WTHIT / The One Probe (optional, auto-detected)
 - **Create compat**: the Armory Recycler exposes item handling (automatable with deployers/belts/pipes), and deployers can auto-open crates — see [docs/CREATE-COMPAT.md](./docs/CREATE-COMPAT.md)
-- **TACZ (Timeless and Classics Zero)**: inspect-viewport integration on 1.21.1 and 1.20.1, graceful degradation when absent
-- **KubeJS**: crate-opening and terminal events — see [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md)
+- **TACZ (Timeless and Classics Zero)**: inspect-viewport integration on `v1_21_1` / `forge_1_20_1` / `fabric_1_21_1` / `forge_1_18_2`, graceful degradation when absent
+- **KubeJS**: crate-opening, terminal, entity-drop and recycler event hooks; v2.1.1 adds `GradeRolledEvent` / `PityTriggerEvent` / `DropRateEvent` / `BoxFishedEvent` / `BoxChestEvent` / `TradeUpAttemptEvent` — see [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md)
 - **Cloth Config (optional)**: install it for a config GUI; TOML remains the single source of truth
 - **Official compat-pack examples**: [compat-packs/](./compat-packs/README.md) with Apotheosis / Iron's Spells / TACZ sample crates
 
@@ -99,7 +103,7 @@ The repo is a multiloader workspace; switch the active build target via `active_
 | `forge_1_20_1/` | 1.20.1 | MinecraftForge 47.4.22 | 17 | Released: 1.20.1 backport (ForgeGradle 7.x) |
 | `fabric_1_21_1/` | 1.21.1 | Fabric Loader 0.16.14 (Loom 1.17.21) | 21 | New platform: first released in 2.0.4 |
 | `forge_1_18_2/` | 1.18.2 | MinecraftForge 40.3.0 | 17 | New platform: first released in 2.0.4 |
-| `fabric_26_1_2/` | 26.1.2 | Fabric Loader 0.20.1 (fabric-loom 1.15.5) | 25 (no preview) | New platform: first released in 2.1.1 (non-obfuscation era, no remapping) |
+| `fabric_26_1_2/` | 26.1.2 | Fabric Loader 0.20.1 (fabric-loom 1.15.5) | 25 (no preview) | Released: first launched in 2.1.1 (non-obfuscation era, no remapping) |
 
 <details>
 <summary><strong>Archived (EOL) platforms</strong></summary>
@@ -282,7 +286,10 @@ Crate data lives in `config/csbox/<boxId>.json` — **the file name is the box I
 
 - `config/csgobox.toml`: TOML config (animation speed, rarity weights, volume, debug toggles…) — see [docs/CONFIGURATION.md](./docs/CONFIGURATION.md)
 - `config/csbox/*.json`: crate data files, file name = box ID — schema in [docs/CONFIGURATION.md](./docs/CONFIGURATION.md)
-- `config/csbox/_prices.json`: global price table (drives terminal prices and recycler yields; unpriced items cannot be recycled)
+- `config/csbox/_prices.json`: global price table (drives terminal prices and recycler yields; unpriced items cannot be recycled; supports multi-entry scoped prices)
+- `config/csbox/_tradeups.json`: optional Trade Up rules (per-tier toggle / target override / cross-box toggle / count 5 or 9)
+- `config/csbox/_server.json`: optional explicit server identity `{"id": "..."}` (matched by `scope`)
+- `config/csbox/text/*.json`: inspect-page description text blocks (styles/matchers/text)
 - Config persistence always goes through native NeoForge/Forge `ModConfigSpec` (TOML is the single source of truth); the optional Cloth Config mod adds a GUI on top
 - **Resource paths must be singular**: `data/csgobox/recipe/` (required by `RecipeManager` via `Registries.elementsDirPath(Registries.RECIPE)`)
 
@@ -303,7 +310,9 @@ Crate data lives in `config/csbox/<boxId>.json` — **the file name is the box I
 | [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md) | KubeJS event reference |
 | [docs/BIOME-INTEGRATION.md](./docs/BIOME-INTEGRATION.md) | Make the arms-dealer cabin generate in modded biomes/villages (pure data + `add-biome.py`) |
 | [docs/SHADER-COMPAT.md](./docs/SHADER-COMPAT.md) | Iris/Oculus shader compat strategy and regression checklist (3D preview falls back to 2D) |
-| [docs/TESTING.md](./docs/TESTING.md) | NeoForge GameTest guide |
+| [docs/TESTING.md](./docs/TESTING.md) | Testing overview (nine-platform build matrix, six-platform GameTest, unit tests and manual regression entry points) |
+| [docs/TESTING-PIPELINE.md](./docs/TESTING-PIPELINE.md) | Test layers (L1–L5) and GameTest authoring notes |
+| [docs/CI-PROTECTION.md](./docs/CI-PROTECTION.md) | Branch protection and the 17 required checks |
 | [docs/PORTING-fabric.md](./docs/PORTING-fabric.md) | Fabric 1.21.1 porting notes (dev-environment limits and TACZ adaptation) |
 | [docs/PORTING-forge-1182.md](./docs/PORTING-forge-1182.md) | Forge 1.18.2 porting notes (API degradations and missing structures) |
 | [CHANGELOG.md](./CHANGELOG.md) | Release history |
@@ -322,7 +331,7 @@ Issues and PRs are welcome — full workflow in [CONTRIBUTING.md](./CONTRIBUTING
 
 ### Development environment
 
-- JDK 21 (v1_21_1) / JDK 25 (v26_1_2, v26_2 with `--enable-preview`)
+- JDK 17 (`forge_1_18_2` / `forge_1_20_1`) / JDK 21 (`v1_21_1` / `fabric_1_21_1`) / JDK 25 with `--enable-preview` (`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2`) / JDK 25 without preview (`fabric_26_1_2`)
 - Gradle (wrapper ships 9.5.1, no manual install)
 - Switch build targets via `active_versions` in `gradle.properties`
 
@@ -346,7 +355,7 @@ Issues and PRs are welcome — full workflow in [CONTRIBUTING.md](./CONTRIBUTING
 
 - **`common/` must not `import net.minecraft.*` or `import net.neoforged.*`** — version-sensitive code stays in platform modules; enforced by the `:common:checkCommonArchitecture` Gradle task wired into compilation
 - Cross-platform changes start in the baseline module: new features in `v26_1_2`, legacy's sole module `v1_21_1` directly; pure new files via `scripts/mirror.sh new`, adapted files merged manually; **never overwrite `v26_2` / `forge_26_1_2` wholesale with `v26_1_2`** (it destroys platform adaptations)
-- New `AnimRenderOps` render primitives must be added to **all three NeoForge platforms** or `scripts/check-animops-drift.sh` fails (CI-gated)
+- New/changed public `AnimRenderOps` primitives must be added to the **four platforms covered by the drift gate** (`v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2`) or `scripts/check-animops-drift.sh` fails (CI-gated); the other five platforms are mirrored manually per the mirror discipline
 - `CONFIG` is `public static final` — no `null` guards
 - Version bumps sync four places: `mod_version` in `gradle.properties`, per-platform `neoforge.mods.toml` (template-injected), `CHANGELOG.md`, `README.md`; guarded by `scripts/check-version.sh`
 - **`premium_supply_box` / `ItemPremiumBox` is permanently removed (2026-08-19)**: the "Arms Dealer Premium Crate" and every trace of it (code / assets / config / docs) was fully deleted — **do not reintroduce it**; the `PlatformSmokeTest` guard in `forge_26_1_2` / `forge_26_2` will fail the build
@@ -369,6 +378,7 @@ Open them on [GitHub Issues](https://github.com/wikkd/CS2-Box/issues). Bug repor
 <details>
 <summary><strong>Recent progress</strong> (see <a href="./CHANGELOG.md">CHANGELOG.md</a>)</summary>
 
+- **2.1.1**: Trade Up crafting, extra drop sources (`fishing_rate` / `chest_rate`), KubeJS event expansion (`GradeRolledEvent` / `PityTriggerEvent` / `DropRateEvent` / `BoxFishedEvent` / `BoxChestEvent` / `TradeUpAttemptEvent`), ninth platform `fabric_26_1_2` debut, weapon crate storage `csgobox:weapon_crate`, scoped `scope` activation with auto-save to the local config folder on server join, CS2-style inspect-page batch update; post-release: storage hardening (grid swap/clone, 540-kind cap, rebuild tracking), Jade weapon-crate providers and stone-axe-tier mining requirement
 - **2.1.0**: inspect/preview overhaul — unified preview strategy chain, generalized entity previews (8 platforms), preview & inspect audio APIs, Epic Fight / SlashBlade / TACZ inspect extensions, terminal UI polish, `/csbox nbt look` with three target kinds, Box JSON parsing kernel sunk into `common`, 20+ mod compat packs
 - **Platform expansion (first released in 2.0.4)**: `fabric_1_21_1` (Loom + TaCZ: Refabricated inspect/3D gun rendering, JEI/REI/EMI/Jade/WTHIT/Cloth/Mod Menu all wired) and `forge_1_18_2` (no GuiGraphics, all GUI rewritten on PoseStack, data-level TACZ integration) in-tree, 8-platform CI compile + smoke tests
 - **Superb Warfare compat (2.0.4)**: zero-dependency namespace gating; `v1_21_1` / `forge_1_20_1` / `fabric_1_21_1` render SBW guns as real 3D models via FIXED display context, plus `compat-packs/superb-warfare-pack/`
@@ -380,7 +390,7 @@ Open them on [GitHub Issues](https://github.com/wikkd/CS2-Box/issues). Bug repor
 - **2.0.0**: bulk opening restored + UI polish (no confirmation screen, scrollable "show all" grid), terminal negotiation sessions (random wear + wear-point penalty for undamageable items), arms-dealer cabin world structure, JEI odds category, `blurRadius` background blur
 - **1.0.6**: containerized layout, per-item visual baseline, 3-tier design tokens, dynamic box item, tutorial system, opening leaderboard, TACZ inspect viewport, v26_2 platform
 - **mcshared cross-era source root**: classes byte-identical across platforms and depending only on stable MC APIs are sunk into `common/src/main/mcshared/` and compiled directly to dedupe
-- **AnimRenderOps facade**: all rendering from 6 screens + 3 helpers funneled through the per-platform `utils/AnimRenderOps.java` (13 public ops), zero raw draw calls left, signature consistency guarded by `scripts/check-animops-drift.sh`
+- **AnimRenderOps facade**: all rendering from 6 screens + 3 helpers funneled through the per-platform `utils/AnimRenderOps.java` (25 public ops on the current `v1_21_1` baseline, counted by `public static` method incl. overloads), zero raw draw calls left, `v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2` signature consistency guarded by `scripts/check-animops-drift.sh`
 - **forge_26_2 caught up**: migrated from `forge_26_1_2` as baseline, 5-platform `clean compileJava` all green, gates 7/7 PASS
 - **forge_1_20_1 backport**: MC 1.20.1 release line (SRG remap, SimpleChannel networking, NBT storage, JEI/REI integration)
 

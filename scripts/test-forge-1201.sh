@@ -13,7 +13,7 @@
 #   S1b checkDistSafety                —— issue #2 回归门（入口类常量池不得引用 net/minecraft/client）
 #   S2  renameJar + 产物校验           —— -srg.jar 文件名/非空/mods.toml 版本 + SRG 字节码
 #   S3  scripts/check-version.sh       —— 版本四同步
-#   S4  scripts/check-animops-drift.sh —— 三平台渲染门面漂移（forge 按设计不在内）
+#   S4  scripts/check-animops-drift.sh —— 四平台渲染门面漂移（v1_21_1 / v26_1_2 / v26_2 / fabric_26_1_2；forge 按设计不在内）
 #   S5  :forge_1_20_1:test             —— PlatformSmokeTest（入口可加载，不初始化 MC 运行时）
 #
 # 用法:
@@ -227,7 +227,7 @@ fi
 if [ "${SKIP_DRIFT}" -eq 0 ]; then
   log "S4 check-animops-drift.sh..."
   bash scripts/check-animops-drift.sh >/dev/null 2>&1
-  stage S4 "check-animops-drift.sh (3 平台渲染门面)" "$?"
+  stage S4 "check-animops-drift.sh (4 平台渲染门面)" "$?"
 else
   warn "S4 skipped (--skip-drift)"
   CASES_XML+="    <testcase classname=\"forge-1201.S4\" name=\"animops-drift\" time=\"0\"><skipped/></testcase>"$'\n'

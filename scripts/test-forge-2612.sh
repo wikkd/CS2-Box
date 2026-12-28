@@ -9,7 +9,7 @@
 #   S1  clean + compileJava            —— 防增量缓存假象，含 common 架构约束检查
 #   S2  jar + 产物校验                 —— 文件名/非空/mods.toml 版本 = mod_version
 #   S3  scripts/check-version.sh       —— 版本四同步
-#   S4  scripts/check-animops-drift.sh —— 三平台渲染门面漂移（forge 按设计不在内）
+#   S4  scripts/check-animops-drift.sh —— 四平台渲染门面漂移（v1_21_1 / v26_1_2 / v26_2 / fabric_26_1_2；forge 按设计不在内）
 #   S5  :forge_26_1_2:test             —— PlatformSmokeTest（入口可加载 + 1.0.6 基线守卫）
 #
 # 用法:
@@ -188,7 +188,7 @@ fi
 if [ "${SKIP_DRIFT}" -eq 0 ]; then
   log "S4 check-animops-drift.sh..."
   bash scripts/check-animops-drift.sh >/dev/null 2>&1
-  stage S4 "check-animops-drift.sh (3 平台渲染门面)" "$?"
+  stage S4 "check-animops-drift.sh (4 平台渲染门面)" "$?"
 else
   warn "S4 skipped (--skip-drift)"
   CASES_XML+="    <testcase classname=\"forge-2612.S4\" name=\"animops-drift\" time=\"0\"><skipped/></testcase>"$'\n'

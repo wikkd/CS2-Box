@@ -32,15 +32,26 @@ forge_1_20_1 = **MinecraftForge 1.20.1-47.4.22**（Java 17，ForgeGradle 7.x）�
 
 ## 3. 自动化验证（L0-L3）
 
-暂无专属门禁脚本（`test-forge-1201.sh` 未建，模块成熟后按
-`test-forge-2612.sh` 模式补齐），手动执行等价命令：
+专属一键门禁脚本（L0–L3，与 `test-forge-2612.sh` / `test-forge-262.sh` 同形态）：
+
+```bash
+./scripts/test-forge-1201.sh
+```
+
+阶段与判定：
 
 | 阶段 | 命令 | 通过条件 |
 |---|---|---|
-| L0 clean 编译 | `./gradlew :forge_1_20_1:clean :forge_1_20_1:compileJava -Pactive_versions=forge-1.20.1` | exit 0（含 common 架构检查） |
-| L1 jar 产物 | `./gradlew :forge_1_20_1:renameJar -Pactive_versions=forge-1.20.1` | 产出 `csgobox-forge-1.20.1-<mod_version>-srg.jar` 非空，`META-INF/mods.toml` 版本与 `mod_version` 一致，且字节码为 SRG 名（见 §3.1） |
-| L2 版本一致性 | `./scripts/check-version.sh` | 四同步通过（mods.toml 走模板变量注入） |
-| L3 冒烟测试 | `./gradlew :forge_1_20_1:test -Pactive_versions=forge-1.20.1` | `PlatformSmokeTest`（入口类可加载，不初始化 MC 运行时）通过 |
+| S1 | `./gradlew :forge_1_20_1:clean :forge_1_20_1:compileJava -Pactive_versions=forge-1.20.1` | exit 0（含 common 架构检查） |
+| S1b | `./gradlew :forge_1_20_1:checkDistSafety -Pactive_versions=forge-1.20.1` | 入口类常量池不含 `net/minecraft/client` 引用（issue #2 回归门） |
+| S2 | `./gradlew :forge_1_20_1:renameJar -Pactive_versions=forge-1.20.1` + 产物校验 | 产出 `csgobox-forge-1.20.1-<mod_version>-srg.jar` 非空，`META-INF/mods.toml` 版本与 `mod_version` 一致，且字节码为 SRG 名（见 §3.1） |
+| S3 | `./scripts/check-version.sh` | 四同步通过（mods.toml 走模板变量注入） |
+| S4 | `./scripts/check-animops-drift.sh` | 4 平台渲染门面签名一致（forge 渲染门面按设计不在门禁内） |
+| S5 | `./gradlew :forge_1_20_1:test -Pactive_versions=forge-1.20.1` | `PlatformSmokeTest`（入口类可加载，不初始化 MC 运行时）通过 |
+
+常用参数：`--skip-compile` / `--skip-jar` / `--skip-version` / `--skip-drift` /
+`--skip-test`；`FORGE_TEST_TIMEOUT=3600` 覆盖 Gradle 阶段超时（默认 1800s）。
+报告输出到 `build/test-reports/forge-1201.xml`（JUnit XML）。
 
 ### 3.1 生产 jar SRG 校验（必做）
 
@@ -143,7 +154,7 @@ python scripts/check-official-remap.py --deps   # 附带缺前置依赖告警
 ## 5. 已知待办
 
 - [x] JEI 集成（`cfd750f`，JEI 15.x 开箱概率查询——`jei/` 4 文件 + `BoxJeiSync` 桥 + `mods.toml` 可选依赖）
-- [ ] `scripts/test-forge-1201.sh` 门禁脚本（L0-L3 自动化）
+- [x] `scripts/test-forge-1201.sh` 门禁脚本（L0-L3 自动化）
 - [ ] 运行时 L4 回归报告（`docs/TEST-REPORT-FORGE-1201-*.md`，含 JEI 分类 E2E 抽查，见第 4 节）
 
 ### 5.1 dev 客户端启动崩溃：Epic Fight 物品扫描 × 第三方背包（2026-11-20 定位）

@@ -52,6 +52,8 @@
 | [RUNTIME-UI-TESTING.md](RUNTIME-UI-TESTING.md) | 运行时 UI 回归清单 |
 | [LIVECHECK.md](LIVECHECK.md) | 真实客户端 `D:\minceraft` + 专用服务端 LiveCheck（随机联动模组排列、收包/同步） |
 | [LIVECHECK-REPORT.md](LIVECHECK-REPORT.md) | LiveCheck 首轮结果（2026-12-23，83 PASS / 0 FAIL / 1 WARN） |
+| [LIVECHECK-ALL-VERSIONS.md](LIVECHECK-ALL-VERSIONS.md) | 九平台 LiveCheck 全版本回归记录 |
+| [TEST-REPORT-2.1.1.md](TEST-REPORT-2.1.1.md) | 2.1.1 发布前测试报告历史快照（2026-12-23，571 用例） |
 | [TEST-HELPER-MOD-SPEC.md](TEST-HELPER-MOD-SPEC.md) | TestHelper dev 模组（全输入日志） |
 
 ## 兼容与公开 API

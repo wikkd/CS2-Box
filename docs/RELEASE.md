@@ -1,6 +1,6 @@
 # Release Process
 
-> 适用于 2.0.3+ 的九平台发布流程（NeoForge 3 + Forge 4 + Fabric 2，共享同一 `mod_version`；`fabric_1_21_1` / `forge_1_18_2` 已随 2.0.4 首发，`fabric_26_1_2` 随 2.1.x 首发待发布）。版本矩阵见 `gradle.properties` 的 `active_versions`。
+> 适用于 2.0.3+ 的九平台发布流程（NeoForge 3 + Forge 4 + Fabric 2，共享同一 `mod_version`；`fabric_1_21_1` / `forge_1_18_2` 已随 2.0.4 首发，`fabric_26_1_2` 已随 2.1.1 首发）。版本矩阵见 `gradle.properties` 的 `active_versions`。
 
 ## 1. 版本号同步（四处在升级时必须一致）
 
@@ -36,28 +36,30 @@ done
 
 > 已归档（EOL）平台 v1_21_0 / v1_21_3 / v1_21_4 / v1_21_5 / v1_21_8 / v1_21_10 / v1_21_11 自 2026-08-09 起不再构建发布，最后状态见 tag `eol-legacy-21x-1.0.6`。
 
-> Forge 三模块（`forge_26_1_2` / `forge_26_2` / `forge_1_20_1`）自 2.0.0 起纳入
+> Forge 四模块（`forge_26_1_2` / `forge_26_2` / `forge_1_20_1` / `forge_1_18_2`）纳入
 > **正式发布**（与对应 NeoForge 平台保持特性同步，同步纪律见 AGENTS.md「forge_26_1_2 同步」）；
 > 发布门禁独立运行 `scripts/test-forge-2612.sh` /
-> `scripts/test-forge-262.sh` / `docs/TESTING-FORGE-1201.md` 对应的门禁脚本（L0-L3）
-> + L4 运行时 E2E；`forge_1_18_2` / `fabric_1_21_1` 已随 2.0.4 首发，运行时回归按各自
-> `docs/PORTING-forge-1182.md` / `docs/PORTING-fabric.md` 的限制说明做运行时回归。
+> `scripts/test-forge-262.sh` / `scripts/test-forge-1201.sh`（对应 `docs/TESTING-FORGE-1201.md`）
+> 等门禁脚本（L0-L3）+ L4 运行时 E2E；`forge_1_18_2` 自 2.0.4 起、`fabric_1_21_1` 自 2.0.4 起
+> 发布，运行时回归按各自 `docs/PORTING-forge-1182.md` / `docs/PORTING-fabric.md` 的限制说明做运行时回归。
 
 产物命名：NeoForge `<module>/build/libs/csgobox-<mc>-<mod_version>.jar`、Forge `<module>/build/libs/csgobox-forge-<mc>-<mod_version>.jar`、Fabric `fabric_*/build/libs/csgobox-fabric-<mc>-<mod_version>.jar`（如 `csgobox-26.1.2-2.1.1.jar` / `csgobox-forge-26.1.2-2.1.1.jar`）。**例外：`forge_1_20_1` / `forge_1_18_2` 的发布产物是 `build/libs/csgobox-forge-<mc>-<mod_version>-srg.jar`**（SRG 重映射版，`renameJar` 任务产出）；`jar` 直出产物只用于 dev/内部，进生产会因 SRG 命名域不匹配而崩溃（如 2.0.0-beta 的 `NoSuchMethodError: CriteriaTriggers.register`）。
 
 ## 3. 质量门（发布前必须全绿）
 
 0. **静态门禁一键全绿**：`scripts/preflight.sh --strict-jar --require-jars`
-   （版本四同步 / 漂移 / compat id / 热类可选模组引用 / 语言键集与占位符 /
-   时代副本 / 物品模型定义 / jar 内容 + 陈旧 / dev 缓存完整性 / 门禁自测；
-   `--with-gradle` 追加单测与架构约束）。九平台 jar 未齐时该步会红——这正是
-   发布前该看到的。
+   （默认 11 道静态门禁：门禁自测 / 版本四同步 / AnimRenderOps 漂移 / 平台镜像漂移 /
+   compat-pack id / 热类可选模组引用 / 语言键集与占位符 / 时代副本 / 物品模型定义 /
+   jar 内容 + 陈旧 / dev 缓存完整性；`--with-gradle` 追加 common 单测与架构约束）。
+   九平台 jar 未齐时该步会红——这正是发布前该看到的。
 1. **9 平台 clean 编译**：`./gradlew :<module>:clean compileJava -Pactive_versions=<v>`（防止增量缓存假象——曾有模块因 build 产物残留而"假通过"）
-2. **common 单元测试 + GameTest**：`./gradlew :common:test`（574 用例，含成就资源、
-   终端 3 小时边界、村民价格配置、坏箱子诊断、库存存储规则）；六平台 `gameTestServer`
-   （12–13 用例：6 条开箱主链 + 终端超时销毁 / 坏配置优雅报错 / 指令树全量 /
-   item-spec count+NBT·组件 / 同步包全注册表 wire 往返 / 军火商报价解析，
-   forge_1_20_1 另有库存存储组件用例，命令见 `docs/TESTING-PIPELINE.md` §L3）
+2. **common 单元测试 + GameTest**：`./gradlew :common:test`（574 用例 / 60 个测试类，
+   含成就资源、终端 3 小时边界、村民价格配置、坏箱子诊断、库存存储规则）；六平台
+   `gameTestServer`（`v1_21_1` / `forge_1_18_2` 各 12 用例，`v26_1_2` / `v26_2` /
+   `fabric_26_1_2` 各 13 个本模组用例 + vanilla `always_pass` = 14，`forge_1_20_1` 15 用例：
+   6 条开箱主链 + 终端超时销毁 / 坏配置优雅报错 / 指令树全量 / item-spec count+NBT·组件 /
+   同步包全注册表 wire 往返 / 军火商报价解析 / 26.x 配方加载，`forge_1_20_1` 另有库存存储
+   组件三例，命令见 `docs/TESTING-PIPELINE.md` §L3）
 3. **运行时回归**（至少 26.1.2 + 1.21.1 两个代表平台）：
    - 开箱动画 + 3D 拖拽旋转（PIP）
    - 批量开箱（Shift+右键 → 总览屏点「开启」直接开箱 → 流水结果屏；「显示全部」网格滚轮 / ↑↓ 滚动浏览，不被收集按钮遮挡）

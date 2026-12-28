@@ -1,6 +1,6 @@
 # CS2-Box 路线图
 
-> 阶段性总体规划（非历史快照）。当前版本基线：**2.1.0**（2026-11-29 发布，八平台同步，CI 全绿；`fabric_26_1_2` 自 2.1.1 起补入，现为九平台）。
+> 阶段性总体规划（非历史快照）。当前版本基线：**2.1.1**（2026-12-23 发布，九平台同步，CI 全绿；`fabric_26_1_2` 随 2.1.1 首发）。
 > 每个方向给出目标、复用点、影响面与前置条件；**不承诺排期**，由维护者按收益/成本取舍。
 > 落地进度的权威记录仍是 `CHANGELOG.md`，本文件只做方向目录与决策依据。
 
@@ -26,7 +26,7 @@
 
 ### 0.2 已交付能力（截至 2.1.x）
 
-- **开箱线**：5 档稀有度、4 档钥匙、自定义 JSON 箱子、批量开箱、滚动动画、3D 检视、磨损、保底（pity）、档内权重、count 区间、tag / loot_table 条目、随机附魔、`enabled/requires` 门控、`/csbox` 命令族（info / reload / validate / editor / nbt hand）
+- **开箱线**：5 档稀有度、5 档钥匙、自定义 JSON 箱子、批量开箱、滚动动画、3D 检视、磨损、保底（pity）、档内权重、count 区间、tag / loot_table 条目、随机附魔、`enabled/requires` 门控、`/csbox` 命令族（info / reload / validate / editor / nbt hand / scope）
 - **经济线**：终端机（5 轮谈判、批量购买、3 小时倒计时）、军火商村民、武库拆解台、`_prices.json` 全局价格表（固定价 / 区间价 / 变体键）、钥匙合成与锻造
 - **配置与工具**：`config/csbox/*.json` 热重载、`box.schema.json` / `prices.schema.json`、`box-editor/` 网页工具、`scripts/boxgen.py` / `check-ids.py`、在线双语教程（Gitee，`/csbox help` 可点击链接）
 - **联动**：JEI/REI/EMI 概率面板、Jade/WTHIT/TOP、TACZ 枪械（变体 / NBT / 检视）、KubeJS 事件（开箱 / 终端购买 / 实体掉落 / 拆解）、**Create**（机械手开箱 + 拆解台自动化，反射零编译依赖）
@@ -36,6 +36,7 @@
 - **平台扩张批次（2.0.4 已发布）**：`fabric_1_21_1` / `forge_1_18_2` 首发（八平台 CI 全量编译 + 冒烟 + 五平台 GameTest 门禁）、Superb Warfare 零依赖 3D 预览（`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1`）、村民经济防套利修复（key1 双输入报价、铁收购锚定 key0）
 - **2.0.4 玩法批次**：可配置档位（顶层 `grades`，≤64 档）+ 玩法字段一批（`keys` 多钥匙 / `wear` / `bonus` / `announce_above` / 时间窗 / `open_cost` / `pity.first_open` / `negotiation` / `/csbox upgrade` / `sound` / `hide_odds` / `allow_bulk`）、1.18.2 / 1.20.1 时代资源映射修复（共享配方 / 成就 / 小屋结构恢复生效）
 - **2.1.0 检视/预览大批次（2026-11-29 发布）**：模组预览策略链统一 + 实体预览泛化（八平台）+ 预览/检视音频开放接口（mcshared `api/preview` / `api/audio`）、Epic Fight / 拔刀剑 / TACZ 检视扩展、终端机 UI 优化批次、`/csbox nbt look` 三类目标、村民经济扩展；Box JSON 解析内核下沉 common + 终端/命令/GUI 内核下沉 mcshared（两轮合计净删约 1.75 万行）、20+ 模组数据包收编
+- **2.1.1 玩法与平台批次（2026-12-23 发布）**：Trade Up 升级合成（RP-01，九平台）、掉落源扩展 `fishing_rate` / `chest_rate`（RP-04 第一部分与第二部分，九平台）、KubeJS 事件扩充（RP-05：`GradeRolledEvent` / `PityTriggerEvent` / `DropRateEvent` / `TradeUpAttemptEvent` 等）、第九平台 `fabric_26_1_2` 首发、库存存储组件 `csgobox:weapon_crate`（九平台，1000 总量 / 540 种分页）、`scope` 限域生效与进服自动保存到配置文件（`/csbox scope`、`_server.json`）、发布后存储加固（网格交换与克隆、540 种类上限、重建追踪）与 Jade 武器箱 provider、石斧级采集要求（`weapon_crate` / `armory_recycler`）
 
 ### 0.3 硬边界（历史决策，勿翻案）
 
@@ -51,10 +52,10 @@
 
 | 编号 | 方向 | 类别 | 成本 | 前置/依赖 | 收益 |
 |---|---|---|---|---|---|
-| RP-01 | Trade Up 升级合成 | 玩法 | S–M | 无（复用 grade 印记 + 价格表） | 高：垃圾回收第二通道 + 追梦玩法 |
+| RP-01 | Trade Up 升级合成（**已结项**：2.1.1 落地，九平台，`config/csbox/_tradeups.json`） | 玩法 | — | 无（复用 grade 印记 + 价格表） | 已结项 |
 | RP-03 | 限时活动箱时间窗（**已结项**：2.0.4 `available_from`/`available_until`；`serverEvents` 全服加成 2026-12-24 决议砍掉） | 玩法/运营 | — | 无 | 已结项 |
 | RP-04 | 掉落源扩展（**钓鱼/宝箱 loot 已落地** 2.1.1；结构战利品表字面注入冻结待拍板，形态 C 数据包约定文档见 `docs/STRUCTURE-LOOT.md`） | 玩法 | S–M | 无（事件监听即可） | 中 |
-| RP-05 | KubeJS 事件扩充 | 联动 | S | 无（仿既有事件） | 中高：脚本服主 |
+| RP-05 | KubeJS 事件扩充（**已结项**：2.1.1 落地 `GradeRolledEvent` / `PityTriggerEvent` / `DropRateEvent` / `TradeUpAttemptEvent` 等） | 联动 | — | 无（仿既有事件） | 已结项 |
 | RP-06 | Create 26.x 适配 | 联动 | M | **上游 Create 26.x 构建** | 中（平台一致性） |
 | RP-07 | JEI/REI 26.x Forge 补齐 | 联动 | S | **上游 Modrinth 构建** | 中（平台一致性） |
 | RP-09 | 统计与稀有掉落广播（**已收敛**：广播 2.0.4 `announce_above`；统计只走原版统计页，独立命令/排行榜已下架——2026-12-13 决议） | 运营 | — | 无（原版 `Stats.CUSTOM` 已覆盖开箱/终端计数） | 已结项 |
@@ -64,13 +65,15 @@
 
 ## 2. 方向明细
 
-### RP-01 · Trade Up 升级合成（CS:GO "10 换 1"）
+### RP-01 · Trade Up 升级合成（已结项，2.1.1 落地）
+
+**进度（2.1.1，九平台）**：已随 2.1.1 交付——N 件同档盖章物品合成 1 件高一档物品，原版合成格交付（3x3 满格 9 件，数量可配 5 或 9），产出从来源箱目标档物品池按权重掷取、保底不参与、产出携带档位与来源箱印记；规则文件 `config/csbox/_tradeups.json`（可选，缺省全档开启、目标 +1、同箱池内、数量 9，支持逐档开关/目标覆盖/跨箱开关），随 `/csbox reload` 热重载；合成预览独立掷骰、确认时服务端权威重掷。原 0.2 条目中的“默认 10 / 可配 5/10”因合成格上限调整为 5/9。
 
 **目标**：N 件**同档盖章物品**（带 `csgobox:grade`）合成 1 件**高一档**物品——保留磨损/附魔随机，产出从该档物品池按权重抽取。
 
 - **复用点**：`common/box/GradeMapCache`（物品池）、`BoxGrades`（档位序）、grade 印记校验（拆解台资格逻辑）、`PriceTable`（可选：合成产物定价提示）
 - **形态**：优先 Crafting（shaped 9 格 × N）或专属「升级台」独立交互界面——需遵守「不新增方块」约束，若选界面则挂在现有方块/手持物品上（类似终端机入口），或纯合成配方
-- **配置**：`config/csbox/*.json` 或单独 `_tradeups.json`：档位、所需数量 N（默认 10，可配 5/10）、目标档、是否允许跨箱（默认同箱池内）
+- **配置**：`config/csbox/*.json` 或单独 `_tradeups.json`：档位、所需数量 N（可配 5/9，受合成格上限约束）、目标档、是否允许跨箱（默认同箱池内）
 - **影响面**：common（规则 + 单测）+ 九平台（注册/配方/界面各一处）；可用事件 hook（`TradeUpAttemptEvent`）留给 KubeJS
 - **验证**：`common` 单测（N 守恒、同档校验、权重抽取、保底不参与）、九平台 compile、JEI 配方页展示
 
@@ -94,7 +97,9 @@
 - **复用点**：`BoxEntityDropEvent` → 新增 `BoxFishedEvent` / `BoxLootTableEvent`（或统一 `BoxDropSourceEvent`），RNG 纪律与现有实体掉落一致（CSPRNG 派生、可取消、可调概率）
 - **影响面**：common（事件定义 + drop 概率表扩展）+ 九平台（钓鱼事件监听 / loot 注入各一处）
 
-### RP-05 · KubeJS 事件扩充
+### RP-05 · KubeJS 事件扩充（已结项，2.1.1 落地）
+
+**进度（2.1.1，九平台）**：已随 2.1.1 交付 `PityTriggerEvent`（保底触发，可广播/通知）、`GradeRolledEvent`（掷骰结果只读，供统计/广播）、`TradeUpAttemptEvent`（配合 RP-01）、`DropRateEvent`（全局掉落率查询/覆盖），以及钓鱼/宝箱掉落源相关事件；详见 `docs/KUBEJS-EVENTS.md`。
 
 **目标**：补齐运营向事件：`PityTriggerEvent`（保底触发，可广播/通知）、`GradeRolledEvent`（掷骰结果只读，供统计/广播）、`TradeUpAttemptEvent`（配合 RP-01）、`DropRateEvent`（全局掉落率查询/覆盖）。
 

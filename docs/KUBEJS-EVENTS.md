@@ -2,7 +2,7 @@
 
 ## 概述
 
-CS2-Box 通过 **NeoForge 原生事件总线**（forge 实验模块为 Forge 事件总线）暴露开箱 / 终端 / 回收事件，无需任何额外依赖。
+CS2-Box 通过各平台事件总线（NeoForge `NeoForge.EVENT_BUS`、Forge `MinecraftForge.EVENT_BUS` / 26.x 新 `EventBus` 接口、Fabric 模组内 `CsgoBus`）暴露开箱 / 终端 / 回收 / 掉落源 / 升级合成事件，无需任何额外依赖。
 当服务器安装了 KubeJS 时，整合包作者可以直接在 JavaScript 脚本中监听这些事件。
 
 > **KubeJS 不是 CS2-Box 的前置模组。** 无论是否安装 KubeJS，CS2-Box 均正常运行。
@@ -106,16 +106,21 @@ NeoForgeEvents.onEvent(BOX_EVENT, event => {
 
 ### 事件类全限定名
 
-不同 MC 版本的包名不同：
+不同平台模块的事件类包名不同；所有事件类（`BoxOpeningEvent` / `BoxOpenedEvent` / `TerminalBuyEvent` / `TerminalBuyAttemptEvent` / `ArmoryRecycleEvent` / `BoxEntityDropEvent` / `GradeRolledEvent` / `PityTriggerEvent` / `DropRateEvent` / `BoxFishedEvent` / `BoxChestEvent` / `TradeUpAttemptEvent`）在平台自身包下同名：
 
-| MC 版本 | 事件类 |
-|---------|--------|
-| 1.21.1 | `com.reclizer.csgobox.v1_21_1.event.BoxOpeningEvent` / `BoxOpenedEvent` |
-| 26.1.2 | `com.reclizer.csgobox.v26_1_2.event.BoxOpeningEvent` / `BoxOpenedEvent` |
-| 26.2 | `com.reclizer.csgobox.v26_2.event.BoxOpeningEvent` / `BoxOpenedEvent` |
-| forge_26_1_2（实验） | `com.reclizer.csgobox.forge_26_1_2.event.BoxOpeningEvent` / `BoxOpenedEvent`（KubeJS 用 `ForgeEvents.onEvent`） |
+| 平台模块 | 事件类包 | 监听方式 |
+|---------|----------|----------|
+| `v1_21_1` | `com.reclizer.csgobox.v1_21_1.event.*` | `NeoForge.EVENT_BUS`（KubeJS `NeoForgeEvents.onEvent`） |
+| `v26_1_2` | `com.reclizer.csgobox.v26_1_2.event.*` | `NeoForge.EVENT_BUS`（KubeJS `NeoForgeEvents.onEvent`） |
+| `v26_2` | `com.reclizer.csgobox.v26_2.event.*` | `NeoForge.EVENT_BUS`（KubeJS `NeoForgeEvents.onEvent`） |
+| `forge_26_1_2` | `com.reclizer.csgobox.forge_26_1_2.event.*` | Forge 26.x `EventBus`（KubeJS `ForgeEvents.onEvent`） |
+| `forge_26_2` | `com.reclizer.csgobox.forge_26_2.event.*` | Forge 26.x `EventBus`（KubeJS `ForgeEvents.onEvent`） |
+| `forge_1_20_1` | `com.reclizer.csgobox.forge_1_20_1.event.*` | `MinecraftForge.EVENT_BUS`（KubeJS `ForgeEvents.onEvent`） |
+| `forge_1_18_2` | `com.reclizer.csgobox.forge_1_18_2.event.*` | `MinecraftForge.EVENT_BUS`（KubeJS `ForgeEvents.onEvent`） |
+| `fabric_1_21_1` | `com.reclizer.csgobox.fabric_1_21_1.event.*` | 模组内 `CsgoBus`（Java / mixin 注册；未桥接 Fabric API 事件） |
+| `fabric_26_1_2` | `com.reclizer.csgobox.fabric_26_1_2.event.*` | 模组内 `CsgoBus`（Java / mixin 注册；未桥接 Fabric API 事件） |
 
-> 已归档（EOL）平台（1.21.0 / 1.21.3 / 1.21.4 / 1.21.5 / 1.21.8 / 1.21.10 / 1.21.11，最后状态见 tag `eol-legacy-21x-1.0.6`）的事件类名规则相同：`com.reclizer.csgobox.v1_21_X.event.BoxOpenedEvent`。
+> KubeJS 示例以 NeoForge / Forge 平台为准（`NeoForgeEvents.onEvent` / `ForgeEvents.onEvent`）。已归档（EOL）平台（1.21.0 / 1.21.3 / 1.21.4 / 1.21.5 / 1.21.8 / 1.21.10 / 1.21.11，最后状态见 tag `eol-legacy-21x-1.0.6`）的事件类名规则相同：`com.reclizer.csgobox.v1_21_X.event.BoxOpenedEvent`。
 
 ---
 
@@ -512,7 +517,7 @@ if (BoxJsonLoader.hasLoadErrors()) {
 
 ## Java 模组监听
 
-其他 Java 模组可以直接通过 NeoForge 事件总线监听：
+其他 Java 模组可以直接通过事件总线监听（下方为 NeoForge 示例；Forge 四平台订阅各自事件的 `BUS`，Fabric 两平台用 `CsgoBus.register(BoxOpenedEvent.class, listener)`，mixin 场景同理）：
 
 ```java
 @EventBusSubscriber(modid = "your_mod_id")

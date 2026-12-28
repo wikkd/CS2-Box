@@ -28,6 +28,7 @@
 | `forge_1_20_1/` | 17 | 1.20.1 | MinecraftForge 47.4.22 | 9.5.1 | ForgeGradle 7.0.31 |
 | `forge_1_18_2/` | 17 | 1.18.2 | MinecraftForge 40.3.0 | 9.5.1 | ForgeGradle 7.0.31 |
 | `fabric_1_21_1/` | 21 | 1.21.1 | Fabric Loader 0.16.14 + Fabric API 0.116.17+1.21.1 | 9.5.1 | Loom 1.17.21 |
+| `fabric_26_1_2/` | 25（无 preview） | 26.1.2 | Fabric Loader 0.20.1 + Fabric API 0.155.4+26.1.2 | 9.5.1 | fabric-loom 1.15.5（无重映射） |
 
 Gradle Wrapper 自带,无需系统安装。
 
@@ -45,7 +46,7 @@ cd CS2-Box
 `gradle.properties`:
 
 ```properties
-active_versions=1.21.1  # 可选：1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / forge-1.18.2
+active_versions=1.21.1  # 可选：1.21.1 / 26.1.2 / 26.2 / forge-26.1.2 / forge-26.2 / forge-1.20.1 / fabric-1.21.1 / fabric-26.1.2 / forge-1.18.2
 ```
 
 ### 3. 引导依赖（可选，通常可跳过）
@@ -102,8 +103,10 @@ Fabric 平台（jar 名 `csgobox-fabric-<mc>-<mod_version>.jar`）：
 # 专用服务端
 ./gradlew :v26_1_2:runServer
 
-# GameTest 集成测试
-./gradlew gameTestServer
+# GameTest 集成测试（headless 专用服务器，单平台一条调用）
+./gradlew :v26_1_2:gameTestServer -Pactive_versions=26.1.2
+# 其他可跑平台：v1_21_1 / v26_2 / forge_1_18_2 / forge_1_20_1 / fabric_26_1_2
+# （forge_* 的 gameTestServer 是 runGameTestServer 别名，fabric_* 是 runGametest 别名；详见 docs/TESTING.md §3.3）
 ```
 
 ## 构建命令
@@ -116,8 +119,13 @@ Fabric 平台（jar 名 `csgobox-fabric-<mc>-<mod_version>.jar`）：
 | `./gradlew :v26_1_2:runServer` | 启动 v26_1_2 专用服务端 |
 | `./gradlew :v1_21_1:runClient` | 启动 v1_21_1 客户端 |
 | `./gradlew :fabric_1_21_1:runClient` | 启动 fabric_1_21_1 客户端（Loom 默认 run 配置） |
+| `./gradlew :fabric_26_1_2:runClient` | 启动 fabric_26_1_2 客户端（Loom 1.15.5，无重映射） |
+| `./gradlew :fabric_26_1_2:jar -Pactive_versions=fabric-26.1.2` | 构建 fabric_26_1_2 发布 jar（非混淆时代 plain `jar` 即产物） |
 | `./gradlew :forge_1_20_1:renameJar -Pactive_versions=forge-1.20.1` | Forge 1.20.1 生产 jar（SRG 重映射，产出 `-srg.jar`；直接 `jar` 产物只供 dev） |
-| `./gradlew gameTestServer` | 在测试服务器中运行集成测试 |
+| `./gradlew :forge_1_18_2:renameJar -Pactive_versions=forge-1.18.2` | Forge 1.18.2 生产 jar（SRG 重映射，产出 `-srg.jar`；直接 `jar` 产物只供 dev） |
+| `./gradlew :<module>:gameTestServer -Pactive_versions=<v>` | 在测试服务器中运行集成测试（六平台支持，见 `docs/TESTING.md` §3.3） |
+| `bash scripts/preflight.sh` | 11 道静态门禁（秒级、不调 Gradle）；`--with-gradle` 追加 `:common:test` + 架构约束 |
+| `scripts/local-test-pipeline.sh` | 本地 L1/L2/L3 串行全量流水线（带并发探测、负载门与 `--max-workers=2`） |
 | `./gradlew clean` | 删除所有 build/ 目录 |
 | `./gradlew tasks --all` | 列出所有可用 Gradle 任务 |
 
@@ -136,7 +144,7 @@ Fabric 平台（jar 名 `csgobox-fabric-<mc>-<mod_version>.jar`）：
 
 - **`common/` 不允许** `import net.minecraft.*` 或 `import net.neoforged.*` / `net.minecraftforge.*`（`:common:checkCommonArchitecture` 自动拦截）
 - 所有 GUI / Attachment / 网络上下文 / 注册表访问留在平台模块
-- 修改 `common/` 后**必须**在全部受影响平台重新构建验证；**每次 Gradle 调用只能构建一个 MC 版本**，用 `-Pactive_versions=<v>` 指定（`1.21.1` / `26.1.2` / `26.2` / `forge-26.1.2` / `forge-26.2` / `forge-1.20.1` / `fabric-1.21.1` / `forge-1.18.2`）
+- 修改 `common/` 后**必须**在全部受影响平台重新构建验证；**每次 Gradle 调用只能构建一个 MC 版本**，用 `-Pactive_versions=<v>` 指定（`1.21.1` / `26.1.2` / `26.2` / `forge-26.1.2` / `forge-26.2` / `forge-1.20.1` / `fabric-1.21.1` / `fabric-26.1.2` / `forge-1.18.2`）
 - 验证一律带 `clean`（增量缓存可能造假象）：
 
 ```bash
@@ -147,7 +155,7 @@ Fabric 平台（jar 名 `csgobox-fabric-<mc>-<mod_version>.jar`）：
 ./gradlew :forge_26_1_2:clean :forge_26_1_2:compileJava -Pactive_versions=forge-26.1.2
 ```
 
-- **镜像纪律**：跨平台改动先改基准 `v26_1_2`（legacy 线直接改 `v1_21_1`），再定点合入其余平台；**禁止整文件覆盖** `v26_2` / `forge_*` / `fabric_*`（有 API 适配差异），纯新增文件用 `scripts/mirror.sh new <rel-path>`，forge/fabric 同步用 `scripts/port-forge-2612.py` / `port-forge-262.py` / `port-fabric-1211.py` / `port-forge-1182.py`（仅机械转换）+ 手工适配；镜像漂移基线见 `scripts/check-platform-drift.py` + `scripts/drift-baseline.json`
+- **镜像纪律**：跨平台改动先改基准 `v26_1_2`（legacy 线直接改 `v1_21_1`），再定点合入其余平台；**禁止整文件覆盖** `v26_2` / `forge_*` / `fabric_*`（有 API 适配差异），纯新增文件用 `scripts/mirror.sh new <rel-path>`，forge/fabric 同步用 `scripts/port-forge-2612.py` / `port-forge-262.py` / `port-forge-1182.py` / `port-fabric-1211.py` / `port-fabric-2612.py`（仅机械转换）+ 手工适配；镜像漂移基线见 `scripts/check-platform-drift.py` + `scripts/drift-baseline.json`，静态门禁总入口 `scripts/preflight.sh`
 - `CONFIG` 是 `public static final`,**不要写 `null` 守卫**
 
 ### 多平台 API 差异
@@ -184,12 +192,14 @@ CS2-Box/
 │   ├── src/main/java/com/reclizer/csgobox/
 │   │   ├── box/                         # BoxGrades / BoxRegistryStore / BoxStripGenerator / 价格表 / schema 校验 / EditorPack
 │   │   ├── logic/                       # GradeMap / OddsCalculator / OpenBlockGuard / PityPolicy(保底) / 约束追踪
+│   │   ├── storage/                     # StorageRules / StorageCountFormat（库存存储组件规则内核）
 │   │   ├── config/                      # CsboxConfigDefaults（九平台配置默认值唯一来源）
 │   │   ├── terminal/                    # NegotiationModel 谈判状态机 / 磨损 / 库存
 │   │   └── utils/                       # ColorTools / OverlayColor / GuiRegion 等
 │   ├── src/main/mcshared/               # 跨时代共享 MC 绑定源码根（各平台 srcDir 直编）
-│   ├── src/test/java/                   # JUnit 5 单测
-│   └── src/main/resources/              # 共享资源(纹理、配方、advancement、lang、音效、内嵌教程)
+│   ├── src/main/mcshared26/             # 26.x 专属共享源码根（仅 5 个 26.x 平台直编）
+│   ├── src/test/java/                   # JUnit 5 单测（60 测试类 / 574 用例）
+│   └── src/main/resources/              # 共享资源(纹理、配方、advancement、lang、音效、战利品表等；教程仅在线版)
 │
 ├── v1_21_1/                             # MC 1.21.1 / NeoForge 21.1.248 / Java 21（legacy era）
 │   └── src/main/java/com/reclizer/csgobox/v1_21_1/
@@ -217,6 +227,7 @@ CS2-Box/
 ├── forge_26_2/                          # MC 26.2 / MinecraftForge 65.1.1 / Java 25（forge_26_1_2 + 26.2 适配）
 ├── forge_1_20_1/                        # MC 1.20.1 / MinecraftForge 47.4.22 / Java 17（SRG 发布、SimpleChannel、NBT）
 ├── fabric_1_21_1/                       # MC 1.21.1 / Fabric Loader 0.16.14 / Java 21（Loom，modCompileOnly TACZ）
+├── fabric_26_1_2/                       # MC 26.1.2 / Fabric Loader 0.20.1 / Java 25（fabric-loom 1.15.5 无重映射、无 preview）
 ├── forge_1_18_2/                        # MC 1.18.2 / MinecraftForge 40.3.0 / Java 17（无 GuiGraphics，全 PoseStack）
 │
 ├── settings.gradle                       # 模块注册 + active_versions 切换

@@ -31,15 +31,15 @@
 ./gradlew :common:test                                 # common 单元测试 (JUnit 5)
 ```
 
-- **提交前静态门禁**：`scripts/preflight.sh`（默认 10 道，秒级，不调 Gradle；
+- **提交前静态门禁**：`scripts/preflight.sh`（默认 11 道，秒级，不调 Gradle；
   `--with-gradle` 追加 `:common:test` + 架构约束；发布前用 `--strict-jar
   --require-jars`）。新增检查项时必须同步在 `scripts/check-gates-selftest.py`
   里补一条「坏夹具必须失败」的用例——否则门禁可能悄悄退化成 no-op。
 
-- **Java**: 21（legacy 平台）/ 25 + `--enable-preview`（v26_1_2/v26_2）/ 25 **无** preview（fabric_26_1_2：fabric-api 不带 preview 类，我们的 jar 不能要求玩家 JVM 开 preview）。toolchain 由各模块 build.gradle 指定。
+- **Java**: 17（Forge 1.18.2 / 1.20.1）/ 21（v1_21_1 / fabric_1_21_1）/ 25 + `--enable-preview`（v26_1_2 / v26_2 / forge_26_1_2 / forge_26_2）/ 25 **无** preview（fabric_26_1_2：fabric-api 不带 preview 类，我们的 jar 不能要求玩家 JVM 开 preview）。toolchain 由各模块 build.gradle 指定。
 - **每次 Gradle 调用只能构建一个 MC 版本**（NeoGradle userdev IDEA 扩展冲突，历史限制）。用 `-Pactive_versions=<v>` 覆盖 `gradle.properties` 的默认值（当前默认 1.21.1，便于 IDEA 直接导入 v1_21_1 模块；CI 与各 run 配置均显式传 `-P`，不受默认影响）。
 - **NeoGradle 全平台统一 7.1.38**（含 v1_21_1/3/4/5——曾用 7.0.171，与 Gradle wrapper 9.5.1 配置阶段不兼容已升级）。wrapper 9.5.1 满足全部模块（forge_26_1_2 的 ForgeGradle 7 要求 ≥9.3）。
-- **forge_1_20_1 发布产物必须走 `:forge_1_20_1:renameJar`**（`net.minecraftforge.renamer` 插件，official→SRG 重映射）：1.20.1 生产运行时是 SRG 名，`jar` 直出产物会在第一个改名过的 Minecraft 成员调用处 `NoSuchMethodError`/`NoSuchFieldError`（2.0.0-beta 的 `CriteriaTriggers.register` 线上事故即此因）；发布物为 `build/libs/csgobox-forge-1.20.1-<mod_version>-srg.jar`，普通 `jar` 产物仅 dev 用。
+- **`forge_1_20_1` 与 `forge_1_18_2` 发布产物必须走各自 `:forge_1_20_1:renameJar` / `:forge_1_18_2:renameJar`**（`net.minecraftforge.renamer` 插件，official→SRG 重映射）：两线生产运行时都是 SRG 名，`jar` 直出产物会在第一个改名过的 Minecraft 成员调用处 `NoSuchMethodError`/`NoSuchFieldError`（2.0.0-beta 的 `CriteriaTriggers.register` 线上事故即此因）；发布物为 `build/libs/csgobox-forge-<mc>-<mod_version>-srg.jar`，普通 `jar` 产物仅 dev 用。
 - **物品注册表必须是编译期常量**（v2.0.1 联机事故教训）：**禁止**在 `RegisterEvent` 里按 `config/csbox/` 内容或本地模组环境注册物品——物品注册表是同步且启动期冻结的，客户端与服务端一旦不同就会以「Failed to synchronize registry data from server / 模组版本不匹配」拒绝连接（两侧版本号还会显示成一样，极难排查）。箱子 = **数据**（`config/csbox/*.json` + 物品的 `csgobox:box_id` 标签 + 服务端同步的 `BoxRegistry`），发放走 `/csbox give <玩家> <箱子> [数量]`；要新增"随模组发布的默认箱子"就在各平台 `ModItems` 里加一个固定物品（`fixedBoxItem`），**不要**恢复动态注册。
 ## 架构约束（CONSTRAINT-001）
 

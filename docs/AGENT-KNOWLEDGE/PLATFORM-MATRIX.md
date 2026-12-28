@@ -1,6 +1,6 @@
 # 平台差异矩阵（自 AGENTS.md 迁出 · 2026-11-29）
 
-### 平台 Java 文件差异矩阵（2026-12-21 重数：含 2.1.1 线的 Trade Up 配方/掉落源事件/KubeJS 事件扩充/库存存储组件等）
+### 平台 Java 文件差异矩阵（2026-12-28 重数：含 2.1.1 线 Trade Up / 掉落源 / KubeJS 事件扩充 / 库存存储组件 / Jade 武器箱 provider 等）
 
 | 文件 | v1_21_1 | v26_1_2 | v26_2 | forge_26_1_2 | forge_26_2 | forge_1_20_1 |
 |------|:-------:|:-------:|:-----:|:------------:|:----------:|:------------:|
@@ -10,37 +10,37 @@
 | JEI (4 文件) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | REI (3 文件) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | EMI (3 文件) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Jade (3 文件) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Jade (5 文件：box / recycler / weapon crate) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | The One Probe (3 文件) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | WTHIT (3 文件) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `PacketSyncBoxDefinitions` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Networking`（Forge 专用） | — | — | — | ✅ | ✅ | ✅ |
 | Create 集成 | 4 文件 | ❌ | ❌ | — | — | 4 文件 |
-| 库存存储组件（`WeaponCrate*` + `PacketStorageState/View`，6 文件） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **文件数** | **127** | **116** | **117** | **103** | **104** | **132** |
+| 库存存储组件（`WeaponCrate*` + `PacketStorageState/View`，6 文件；Jade 另 2 文件见 Jade 行） | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **文件数** | **134** | **118** | **119** | **103** | **104** | **138** |
 
 - **刷新纪律**：文件数格子易过期（上一次「刷新」只改了标题没改数字），改矩阵必须实际 `find <module>/src/main/java -name '*.java' | wc -l` 重数后再填。
 
-### 新平台补充矩阵（2026-12-21 重数，`fabric_1_21_1` / `forge_1_18_2` / `fabric_26_1_2`，文件数实数）
+### 新平台补充矩阵（2026-12-28 重数，`fabric_1_21_1` / `forge_1_18_2` / `fabric_26_1_2`，文件数实数）
 
 | 项目 | fabric_1_21_1 | forge_1_18_2 | fabric_26_1_2 |
 |---|---|---|---|
 | TACZ compat | ✅ 2 文件（`compat/TaczInspectViewport(Impl)`，TaCZ: Refabricated，FP 检视 + 3D 枪械渲染） | ✅ 2 文件（`compat/TaczInspectViewport(Impl)`，**FP 检视接入**（2026-11-27，见「1.18.2 TACZ 检视接入」条）；数据级联动：物品校验，编译对**包内签名桩**——`scripts/tacz-stub-1182-src/` 由 Gradle `taczStubJar` 任务在构建内编译，fresh clone 零准备） | ❌（Refabricated 无 26.1.2 线，同 v26_1_2） |
 | JEI / REI / EMI | ✅ 4 / ✅ 3 / ✅ 3 | ✅ 4 / ✅ 3 / ❌（1.18.2 无 EMI 构建；旧 `BoxEmiReload` 守卫桩已于 2026-12-18 删除） | ✅ 4（JEI 29.x）/ ✅ 3（REI 26.1.819，rei_client entrypoint+architectury compileOnly）/ ❌（26.x 无 EMI，同 v26_1_2） |
-| Jade / TOP / WTHIT | ✅ 3 / ❌ / ✅ 2（+mcshared 1） | ✅ 3 / ❌ / ❌（1.18.2 无 WTHIT 构建，mcshared/wthit 排除编译） | ✅ 3（Jade 26.1.11+fabric）/ ❌（无 fabric 构建）/ ✅ 3（WTHIT fabric-19.0.2） |
+| Jade / TOP / WTHIT | ✅ 5 / ❌ / ✅ 2（+mcshared 1） | ✅ 5 / ❌ / ❌（1.18.2 无 WTHIT 构建，mcshared/wthit 排除编译） | ✅ 5（Jade 26.1.11+fabric，含武器箱 provider）/ ❌（无 fabric 构建）/ ✅ 3（WTHIT fabric-19.0.2） |
 | Create | ❌（无 Fabric 构建；旧 `CreatePlatformItems` 反射降级件已于 2026-12-18 删除） | ❌（1.18.2 API 差异未移植 deployer；旧件同日删除） | ❌（无 26.1.2 fabric 构建，同 v26_1_2 降级集） |
 | `PacketSyncBoxDefinitions` / Networking | ✅ / —（Fabric custom payload） | ✅ / `Networking`（SimpleChannel，FG5） | ✅ / `net/Networking`+`FabricPayloadContext`（26.x fabric: PayloadTypeRegistry.serverboundPlay/clientboundPlay） |
 | 库存存储组件（6 文件） | ✅ | ✅ | ✅ |
 | 3D 检视/预览 | `utils/CsboxPreviewManager`+`ItemPreviewStrategies`（FIXED 上下文直渲） | 同左（1.21.1 镜像） | **PIP 六件+AnimRenderOps 整体平移**（fabric rendering-v1 `PictureInPictureRendererRegistry` 等价 NeoForge 注册事件；AW 放开 GuiGraphicsExtractor.guiRenderState 字段提交） |
-| **文件数** | **121** | **109** | **119（2026-12-21 重数）** |
+| **文件数** | **125** | **111** | **121（2026-12-28 重数）** |
 
 - **fabric_26_1_2 首建要点（2026-12-05，非混淆时代）**：MC 26.1+ 无混淆 → Fabric 原生 mojmap 运行、新 Loom 插件 `net.fabricmc.fabric-loom`（无 mappings 行、无 mod* 配置、plain jar 即产物）；AW 头 `accessWidener v1 official`；compile 用 `release=25` 无 `--enable-preview`（NeoForge 线专属）；dev loader 0.20.1（0.18.4 内置 MixinExtras 0.5.4 与 Fabric Mixin 0.17.4 编译的 @Redirect 不兼容→FishingHook 变换崩，jar 内嵌 0.5.5 兜底旧 loader，artifact 从 loader jar 提取入 local-repo——maven.llamalad7.dev 校园网不可达）；gametest API 不在 fat jar、显式钉 4.0.19+867b87624c（fabric 自带 @GameTest 注解，vanilla 注解已删）；26.x 专属坑（javap 实证）：`GuiGraphicsExtractor.submitPictureInPictureRenderState`/`MenuScreens.register`/`BlockEntityType` 构造器+BlockEntitySupplier/`PoiTypes.registerBlockStates` 均 NeoForge 补丁或已私有化（AW 四条解决）、`CreativeModeTab.builder` 需 (Row,int) 且无 withTabsBefore、`Item.Properties` 必须 `setId(ResourceKey)`、配方材料=裸字符串（时代副本见 RECIPE-AND-TESTING.md）、`PayloadTypeRegistry.playC2S/S2C→serverboundPlay/clientboundPlay`、`UseItemCallback` 返回 InteractionResult。GameTest **在跑且绿**（All 13 required tests passed，无 1.21.1 fabric 的 LanguageMixin 阻断）。
 
 - TACZ：`v1_21_1`（unofficial 1.21.1 port，`scripts/download-tacz.sh`）、`forge_1_20_1`（official 1.20.1，`scripts/download-tacz-1201.sh`）与 `fabric_1_21_1`（TaCZ: Refabricated 1.21.1 Fabric 移植，`scripts/download-tacz-fabric.sh`，modCompileOnly）有 `compileOnly` 依赖，其它平台不需要；`forge_1_20_1` 的 gun NBT 在 ItemStack 顶层 tag（无 DataComponent 系统），`BoxItemCodec.validateTacz` 直接读写 `stack.getTag()`，枪 tag 的 `GunFireMode` 规范化在内联修正
-- ButtonPalette：`v26_1_2`/`v26_2` 的 26.x 辅助类，Forge 三平台已同步移植（forge_1_20_1 亦接入），仅 `v1_21_1` 未采用（非功能阻塞）
+- ButtonPalette：`v26_1_2`/`v26_2` 的 26.x 辅助类，Forge 四平台已同步移植（forge_1_20_1 亦接入），仅 `v1_21_1` 未采用（非功能阻塞）
 - JEI：NeoForge 3 平台已同步；`forge_1_20_1` 已接入（JEI 15.x，`mods.toml` 可选依赖 `[15.20,)`）；**`forge_26_1_2` / `forge_26_2` 缺失**（已知待办，Modrinth 无 JEI 26.x Forge 构建）
 - REI：`v1_21_1`（16.x）/`v26_1_2`（26.1.x）/`v26_2`（26.2.x）NeoForge 已同步——`@REIPluginClient` + 动态显示生成器（`/csbox reload` / 文件热重载后无需手动刷新），`forge_1_20_1` 已接入（REI 12.x，`mods.toml` 可选依赖 `[12.0,)`）；**`forge_26_1_2` / `forge_26_2` 缺失**（与 JEI 同策略，暂不接入）
-- Networking vs PacketSyncBoxDefinitions：Forge 用 `SimpleChannel`，NeoForge 用 `CustomPacketPayload`，平台差异正常；`forge_1_20_1` 同为 `SimpleChannel`（Forge 47.x API）。**Forge 三平台已补齐全量定义同步**（`PacketSyncBoxDefinitions`，`sync_box_definitions`：玩家加入 / `/csbox reload` / 文件热重载时服务端广播整份 `BoxRegistry`，客户端 `clear + register` 覆盖，`forge_1_20_1` 同时刷新 JEI），与 NeoForge 三平台架构对齐——专用服务器下客户端定义内容（权重/价格/物品清单/JEI 概率）始终以服务端为准。**forge 两线同步包携带 name 的 ARGB 原色（2026-11-28 GameTest 往返用例抓到的真 bug）**：1.20.1/1.18.2 的 `TextColor` 组件 JSON 解码拒收 `>#FFFFFF` 的 hex，彩色箱子名（loader 用 `0xFF000000|rgb`）到客户端后 style 被静默剥掉——`BoxDefinition.encode/decode` 在 writeComponent 旁加 writeBoolean+writeInt 携带原始颜色、read 侧 `withColor` 还原
+- Networking vs PacketSyncBoxDefinitions：Forge 用 `SimpleChannel`，NeoForge 用 `CustomPacketPayload`，平台差异正常；`forge_1_20_1` 同为 `SimpleChannel`（Forge 47.x API）。**Forge 四平台已补齐全量定义同步**（`PacketSyncBoxDefinitions`，`sync_box_definitions`：玩家加入 / `/csbox reload` / 文件热重载时服务端广播整份 `BoxRegistry`，客户端 `clear + register` 覆盖，`forge_1_20_1` 同时刷新 JEI），与 NeoForge 三平台架构对齐——专用服务器下客户端定义内容（权重/价格/物品清单/JEI 概率）始终以服务端为准。**forge 两线同步包携带 name 的 ARGB 原色（2026-11-28 GameTest 往返用例抓到的真 bug）**：1.20.1/1.18.2 的 `TextColor` 组件 JSON 解码拒收 `>#FFFFFF` 的 hex，彩色箱子名（loader 用 `0xFF000000|rgb`）到客户端后 style 被静默剥掉——`BoxDefinition.encode/decode` 在 writeComponent 旁加 writeBoolean+writeInt 携带原始颜色、read 侧 `withColor` 还原
 - Validator：`BoxJsonSchemaValidator` 走 `common/` 唯一实现（九平台共用，无平台本地副本）。教程**仅在线版**（Gitee `docs/tutorials/`，`/csbox help` 可点击链接，九平台同文）：包内嵌教程复制器、`/csbox reload tutorial` 子命令与死字段 `MODVERSION` 已随本地教程功能移除（联网下载类 `TutorialFetcher` / `TutorialSources` 更早随 v2.0.1 删除），运行时零网络外联
 - **1.18.2 资源扫描 API 坑（2026-11-26 实测，已修）**：目录列举必须用 `ResourceManager#listResources(String path, Predicate<String>)`（1.18.2 接口自带，跨全部命名空间、返回 `Collection<ResourceLocation>`、无匹配返回空集），再 `getResource(id)` 精确取流；**`getResources(ResourceLocation)` 是精确文件查找**（`FallbackResourceManager` 逐包 `hasResource` 后抛 `FileNotFoundException`），拿目录 id 调它永远查不到。检视音频声明层曾据此写成 `getNamespaces()` 循环，结果第一个没有 `csgobox_inspect_audio/` 的命名空间（`minecraft`）就把整层扫描掀翻、JSON 声明完全失效（运行时 `java.io.FileNotFoundException: minecraft:csgobox_inspect_audio`）；1.20.1+ 各平台本来就用 listResources，镜像无涉，只改 `forge_1_18_2/utils/CsboxInspectAudioManager` 一处
 - **1.18.2 dev 第三方模组集（2026-11-26 维护者「这些都装上」）**：`scripts/remap-1182.sh` + `scripts/remap-1182-manifest.txt`（`remap-1201.sh` 的 1.18.2 孪生：同一套 TaczDeobf/refmap 改写/门禁工具，tsrg 指向 mavenizer 缓存 `mcp_config/1.18.2-20220404.173914/data/mapings/official/1.18.2/official-1.18.2-obf.tsrg.gz`——同 1.20.1 的「-obf 实为 official→SRG tsrg2」）；源 jar 放 `local-repo/dev-mods-staging-1182/`，产物 `*-official.jar` 部署 `forge_1_18_2/run/mods/`。**当前装了 7 件**：TaCZ 1.18.2-1.1.4-hotfix2（门面在 1.18.2 恒不可用，只验不崩/物品可进箱）、Create 0.5.1.i（jarjar 内 **flywheel 0.6.11 + Registrate 1.1.3 一并重映射**；其 mods.toml 强制 flywheel `[0.6.11,0.6.12)`，**不要**再单独放 flywheel 0.6.8）、JEI 10.81、REI 8.4.737（强制 architectury `[4.5.75,)` + cloth_config `[6.0,)`，故装 architectury 4.12.94 + cloth 6.4.87）、Jade 5.3.2、architectury 4.12.94、**cloth-config 6.4.87（必须用重映射副本，build.gradle 的 `runtimeOnly cloth` 已删）**。**踩坑**：cloth 生产 jar 是 SRG 名，挂在 Gradle runtimeOnly 上未经重映射 → REI 初始化 `InputConstants$Key.getType`（SRG `m_84868_`）直接 `NoSuchMethodError` 且 CONSTRUCT 阶段致命崩端；修法=cloth 走 remap-1182 部署进 run/mods，build.gradle 只留 compileOnly。同批顺手修 `ClothConfigHook` 反射目标：1.18.2 的配置屏扩展点是 **`net.minecraftforge.client.ConfigGuiHandler$ConfigGuiFactory`**（`ConfigScreenHandler` 是 1.19 才改的名，此前 1.18.2 上 Configure 按钮因 CNFE 从不出现）。验证：服务端 `Done (3.213s)` + 11 箱全载（TACZ 的 `CompatRegistry` 在专用服务器构建事件处理器时报一条 `Screen invalid dist` ERROR，属 TACZ 自身噪音，不影响启动）；客户端到主菜单、0 ERROR、`[REI] Registered plugin provider CsgoBoxReiPlugin`、Jade 加载 `CsgoBoxJadePlugin`、TACZ/Create/Flywheel/JEI 全载。REI 8.4.737 不在 Modrinth，走 `https://maven.shedaniel.me/me/shedaniel/RoughlyEnoughItems-forge/8.4.737/...`。**模组对应测试箱（2026-11-27 补齐）**：装模组当日 1.18.2 只有 11 个通用箱，TACZ/Create 无对应箱——已补 `tacz_210_test.json`（镜像 forge_1_20_1 版去 daffa 段；`grip_cobra` 不在 1.18.2 默认枪包 52 配件内，换 `grip_vertical_military`，枪/弹 id `ak47`/`m4a1`/`ai_awp`/`762x39`/`556x45` 对 jar 内 `assets/tacz/custom/tacz_default_gun/data/tacz/index/` 实测存在；TACZ 数据级校验对 1.18.2 数据时序无恙，runServer 全载）与 `create_crate.json`（14 物品全对 0.5.1.i `models/item` 实测，价格沿用 `compat-packs/create-pack/_prices.json` 既有值，缺的按量级补）；价格表 97→115（TACZ 枪/弹 30 键此前随 1.20.1 表拷贝已在，只补 4 配件键 + 14 Create 键）。注意 1.18.2 Create 0.5.1.i 与 6.x 物品集不同（无 `create:schematic` 有 `schematic_and_quill`），compat-pack 6.x 箱不能直接搬。Jade=HUD 对任意已放置箱生效、JEI/REI=概率页覆盖全部箱、architectury/cloth=前置库无箱，均无需专属箱。

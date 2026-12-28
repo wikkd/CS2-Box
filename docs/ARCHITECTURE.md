@@ -1,9 +1,9 @@
-<!-- regenerated: 2026-10-30 for 2.0.3 (eight-platform); platform-count refresh 2026-12-06 (nine platforms, fabric_26_1_2 joined) -->
+<!-- regenerated: 2026-10-30 for 2.0.3 (eight-platform); platform-count refresh 2026-12-06 (nine platforms, fabric_26_1_2 joined); release refresh 2026-12-28 (2.1.1) -->
 # CS2-Box 架构
 
 > 九平台 CS:GO 风格开箱模组的模块拓扑、核心抽象、数据流、渲染管线与工程门禁。
-> 当前发布版本 **`2.1.0`**（开发中 `2.1.1`）；`fabric_1_21_1` / `forge_1_18_2` 随 2.0.4 首发，
-> `fabric_26_1_2` 随 2.1.1 加入（九平台）。
+> 当前发布版本 **`2.1.1`**（2026-12-23）；`fabric_1_21_1` / `forge_1_18_2` 随 2.0.4 首发，
+> `fabric_26_1_2` 随 2.1.1 首发（九平台）。
 
 ## 1. 项目概览
 
@@ -13,7 +13,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
 
 **关键事实**：
 
-- 模组 ID：`csgobox`；当前发布版本 `2.1.0`（开发中 `2.1.1`）；License MIT
+- 模组 ID：`csgobox`；当前发布版本 `2.1.1`（2026-12-23）；License MIT
 - **九平台矩阵**：NeoForge `1.21.1` / `26.1.2` / `26.2` + Forge `1.20.1` / `26.1.2` / `26.2` / `1.18.2` + Fabric `1.21.1` / `26.1.2`，共享同一 `mod_version`
 - Java toolchain：`v1_21_1` / `fabric_1_21_1` 用 21；`v26_1_2` / `v26_2` / `forge_26_1_2` / `forge_26_2` 用 25 + `--enable-preview`；
   `fabric_26_1_2` 用 25（**无** preview，fabric-api 不带 preview 类）；`forge_1_20_1` / `forge_1_18_2` 用 17
@@ -106,7 +106,7 @@ CS2-Box 是用 Java 17 / 21 / 25 编写的 NeoForge + Forge + Fabric 模组，�
   平台 `BoxRegistry` 是只提供键型（`ResourceLocation` / `Identifier`）与 `GradeMapCache` 失效回调的薄壳
 - **`BoxStripGenerator`** — 泛型开箱滚动条生成（`Strip<T>` = items / grades / winningIndex），
   经 `GradeMap.isValid` 定位中奖位；平台传 `ItemStack.EMPTY` 作空值
-- **`BoxJsonSchemaValidator`** — JSON schema 校验（common 单测主力，34 用例），产出 `SchemaIssue` 列表
+- **`BoxJsonSchemaValidator`** — JSON schema 校验（common 单测主力，68 用例；17 个根 XML 经 `@Nested` 展开），产出 `SchemaIssue` 列表
 - **`BoxDefaults`** — 默认配置写入与遗留 `terminal.json` 一次性 `type` 迁移（`_villager_prices.json`
   兜底写入；损坏 terminal 保留原位 + `corrupt-<时间戳>` 备份副本）。本地教程安装器已随本地教程功能移除：
   教程改为**仅在线版**（`/csbox help` 的 Gitee 链接，源在 `docs/tutorials/`）
@@ -288,19 +288,21 @@ sequenceDiagram
 **每个平台唯一一份** `utils/AnimRenderOps.java`，是动画渲染的**唯一适配点**。6 个 Screen +
 3 个渲染助手全部经它调用渲染原语，**零原始 draw 调用残留**。
 
-13 个公开 op：
+当前基准 `v1_21_1` 共 **25 个公开 op**（按 `public static` 方法计，含重载；`scripts/check-animops-drift.sh`
+实测打印 `reference: v1_21_1 (25 ops)`）：
 
 | 类别 | op |
 |---|---|
 | 纹理 | `blitTextured`（3 个重载：基础 / 带纹理尺寸 / 带 UV 区域） |
 | 纯色 | `fill` / `fillGradient` |
 | 裁剪 | `scissor` / `scissorDisable` |
-| 状态 | `setBlendNormal` / `flush` |
+| 状态 | `setBlendNormal` / `flush` / `clearDepth` |
 | 背景 | `renderBlurredBackground` |
-| 物品 | `renderItem2D` / `renderItem3D` / `supports3D` |
+| 物品 | `renderItem2D` / `renderItem3D` / `renderItem3DUnclipped` / `supports3D` |
+| 生物/人物预览 | `hasPreviewMobInstance` / `clearPreviewMobInstance` / `tickPreviewMobAnimations` / `resetPreviewMobAnimation` / `personPreviewSkin` / `setPersonPreviewSkin` / `personPreviewPlayerUuid` / `personPreviewPlayerName` / `setPersonPreviewPlayer` / `renderPersonHeldPreview` |
 
-> `gunModelCenter` 是 `v1_21_1` 独有的 TACZ op（依赖 `compileOnly` 的 TACZ），
-> 漂移检查脚本对它单独豁免。
+> **新增/改动公开 op 须同步漂移门禁覆盖的四个平台**（`v1_21_1` / `v26_1_2` / `v26_2` /
+> `fabric_26_1_2`），其余五平台按镜像纪律手工同步（见下方注记）。
 >
 > **Superb Warfare 零依赖门控**：`v1_21_1` / `forge_1_20_1` / `fabric_1_21_1` 的 `renderItem3D`
 > 内含 `isSuperbWarfareItem` 命名空间分支（不引用任何 SBW 类），SBW 枪械改用
@@ -550,7 +552,8 @@ Forge / Fabric 侧的机械移植脚本：`scripts/port-forge-2612.py`（`v26_1_
 | 版本四同步 | `scripts/check-version.sh` | `gradle.properties` + `mods.toml` + `CHANGELOG.md` + `README.md` / `README.en.md` |
 | 平台冒烟测试 | `./gradlew :<module>:test` | 九平台均有 `PlatformSmokeTest` |
 | 客户端类隔离 | `checkDistSafety`（NeoForge 三 + Forge 四平台 build.gradle，挂 `check`） | 扫描入口类编译产物常量池是否引用 `net/minecraft/client`（fabric 经 entrypoint 结构天然隔离，无此任务） |
-| Forge 门禁 | `scripts/test-forge-2612.sh` / `test-forge-262.sh` | Forge 26.x 模块（7 项） |
+| Forge 门禁 | `scripts/test-forge-2612.sh` / `test-forge-262.sh` / `test-forge-1201.sh` | Forge 三线门禁（26.x 各 7 项；1.20.1 见 `docs/TESTING-FORGE-1201.md`） |
+| 静态门禁一键入口 | `scripts/preflight.sh` | 默认 11 道静态门禁 + `--with-gradle` 追加单测/架构 |
 | box-editor 冒烟 | Playwright（CI `box-editor-smoke.yml`） | 网页配置工具 |
 
 CI（`.github/workflows/build.yml`）矩阵覆盖**全部 9 平台**（compileJava + `PlatformSmokeTest` + jar，

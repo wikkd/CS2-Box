@@ -62,14 +62,17 @@ scripts/local-test-pipeline.sh --rerun --continue      # 强制 --rerun-tasks，
 | 语言键集/占位符 | `scripts/check-lang-parity.py` | 缺键回落原始键名、`%s` 数量不一致导致 `String.format` 运行时抛错、重复键静默覆盖 |
 | 时代副本 | `scripts/check-era-resources.py` | common 加了配方/战利品/成就却漏补 1.18.2/1.20.1 复数副本或 26.x 裸串副本 |
 | 物品模型定义 | `scripts/check-item-definitions.py` | 26.x `assets/<ns>/items/` 家族集合漂移、模型/贴图引用悬空（紫黑图标，dev 不可见） |
-| 发布 jar 内容 | `scripts/check-jar-contents.py` | 元数据/版本注入/关键资源缺失、jar 比源码旧（2026-12-23 陈旧 jar 事故） |
-| dev 缓存完整性 | `scripts/check-dev-cache.py` | launch classpath 里的 jar 坏一个条目就报 vanilla 类 ASM 错（2026-12-23 Forge 1.20.1 `DropperBlockEntity.class` CRC 事故） |
 | 门禁自测（meta） | `scripts/check-gates-selftest.py` | 门禁本身退化成 no-op：每个门禁必须拒绝它的坏夹具 |
+
+> `check-jar-contents.py` 不在 `common-test` 里：它在 `build` 矩阵每行 assemble 之后运行
+> （见 L2）；`check-dev-cache.py` 不在 `build.yml` 中，只由本地 `preflight.sh`（默认十一道
+> 静态门禁）执行，用于 launch classpath 里的 jar 坏一个条目就报 vanilla 类 ASM 错
+> （2026-12-23 Forge 1.20.1 `DropperBlockEntity.class` CRC 事故）。
 
 本地等价入口：`scripts/preflight.sh`（默认十一道静态门禁，秒级；`--with-gradle`
 追加单测与架构约束；`--strict-jar --require-jars` 为发布前口径）。
 
-**三条门禁对应的历史事故**（新增检查时优先补同类门禁，而不是只修当时那一处）：
+**几条门禁对应的历史事故**（新增检查时优先补同类门禁，而不是只修当时那一处）：
 
 - `check-hot-class-refs.py` ← 2.1.0 拆解台崩溃：`AnimRenderOps` 直接持有
   `BedrockModel` 等 TACZ 类型，未装 TACZ 的客户端一碰就崩。门禁在**源码**
@@ -101,22 +104,25 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 跑完 `System.exit(失败用例数)`，CI 拿退出码当门禁。
 
 **6 平台矩阵**（2026-11-07 扩展并实跑全绿，2026-11-27 扩到 11 用例，2026-12-05 接入 fabric_26_1_2，
-2026-12-19 起 12–13 用例）：同一套用例（6 条开箱主链 + 终端机 3 小时超时销毁、坏箱子配置优雅报错、
-指令树全量、item-spec 的 count/NBT·组件解析、`PacketSyncBoxDefinitions` 全注册表 wire 往返、
-军火商报价解析）在六个代表平台上跑，`forge_1_20_1` 另有库存存储组件用例（gt13）——每个平台的
-开箱执行器、GRADE 印记、mock 玩家 API、模板时代都不一样，平台移植本身就是回归面
-（Inventory.add 消耗语义 bug 只在 packet 族四平台修、26.x OpenService 家族本来就不经同一代码）。
-26.x 平台上 vanilla 数据包自带 1 个 `always_pass` 示例用例，所以 26.x 总数比本模组多 1。
+2026-12-19 起 12–13 用例，2026-12-28 当前 12 / 15 / 13+vanilla）：同一套用例（6 条开箱主链 +
+终端机 3 小时超时销毁、坏箱子配置优雅报错、指令树全量、item-spec 的 count/NBT·组件解析、
+`PacketSyncBoxDefinitions` 全注册表 wire 往返、军火商报价解析）在六个代表平台上跑，
+26.x 另有配方加载用例（`gametestRecipesLoadWithoutErrors`），`forge_1_20_1` 另有库存存储组件
+与存储包负向边界用例（共 15 个）——每个平台的开箱执行器、GRADE 印记、mock 玩家 API、模板时代
+都不一样，平台移植本身就是回归面（Inventory.add 消耗语义 bug 只在 packet 族四平台修、
+26.x OpenService 家族本来就不经同一代码）。26.x 三个运行平台（`v26_1_2` / `v26_2` /
+`fabric_26_1_2`）上 vanilla 数据包自带 1 个 `always_pass` 示例用例，所以这三平台总数
+比本模组方法多 1（13 个本模组方法 + 1 = 14）。
 
 | 平台 | 任务 | 注册机制 | 模板目录 / DataVersion | mock 玩家 | 实跑 |
 |---|---|---|---|---|---|
 | v1_21_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structure/` 3955 | `makeMockPlayer(GameType)` | ✅ 12/12 |
-| v26_1_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4790 | `makeMockPlayer(GameType)` | ✅ 12/12+vanilla |
-| v26_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4903 | `makeMockPlayer(GameType)` | ✅ 12/12+vanilla |
+| v26_1_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4790 | `makeMockPlayer(GameType)` | ✅ 13/13+vanilla |
+| v26_2 | `gameTestServer`（别名） | `RegisterGameTestsEvent` 事件 | `structure/` 4903 | `makeMockPlayer(GameType)` | ✅ 13/13+vanilla |
 | forge_1_18_2 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 2975 | `makeMockPlayer()`（无参） | ✅ 12/12 |
 | forge_1_20_1 | `gameTestServer`（别名） | `@GameTestHolder` 注解扫描 | `structures/` 3465 | `makeMockSurvivalPlayer()`（无参） | ✅ 15/15（含存储组件 + 存储包负向边界） |
-| fabric_1_21_1 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ⛔ 见下 |
-| fabric_26_1_2 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint（@GameTest 注解 v1，无 FabricGameTest 接口） | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ✅ 12/12+vanilla（本地 gameTestServer，2026-12-05） |
+| fabric_1_21_1 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint（`FabricGameTest` 接口） | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ⛔ 见下 |
+| fabric_26_1_2 | `runGametest`（别名 `gameTestServer`） | `fabric-gametest` entrypoint（@GameTest 注解 v1，无 FabricGameTest 接口） | 复用 fabric-api `EMPTY_STRUCTURE` | `makeMockPlayer(GameType)` | ✅ 13/13+vanilla（本地 gameTestServer，2026-12-05） |
 
 **已知平台限制**：
 - `forge_26_1_2` / `forge_26_2` 暂无 GameTest 覆盖——MinecraftForge 26.x 保留了
@@ -132,7 +138,9 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 
 - **用例位置**：各平台 `<module>/src/main/java/…/gametest/CsgoBoxGameTests.java`
   （26.x 走 `RegisterGameTestsEvent` + TEST_FUNCTION 注册表 + 每用例独立
-  environment；其余走 `@GameTestHolder` 注解；fabric 实现 `FabricGameTest`）。
+  environment；其余走 `@GameTestHolder` 注解；fabric 走 `fabric-gametest` entrypoint——
+  1.21.1 实现 `FabricGameTest` 接口，26.x 用 fabric-api 的 `@GameTest` 注解 v1、无
+  `FabricGameTest` 接口）。
   用例覆盖：config→registry 加载（含 `_prices.json` 定价联动）、单开 E2E
   （发放/消耗/GRADE 印记/10-tick 防连点）、缺钥匙拒开、first_open 保底强制、
   max_per_player 上限、terminal 被 box executor 拒绝；扩展四例（2026-11-27）：
@@ -147,13 +155,17 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
   1.20.1/1.18.2 的 `TextColor` 组件 JSON 解码拒收 ARGB hex（`>#FFFFFF`），
   彩色箱子名同步到客户端后掉色——修法为同步包在 writeComponent 旁携带原始
   int 颜色、read 侧 `withColor` 还原（forge 两线 `BoxDefinition.encode/decode`）。
-  后续扩展两例：军火商报价解析（`gametestArmsDealerOffersResolve`，2026-12 批）、
-  库存存储组件规则（`gametestWeaponCrateStorageRules`，仅 `forge_1_20_1`；
+  后续扩展：军火商报价解析（legacy 命名 `gametestArmsDealerOffersResolve`；
+  26.x / fabric_26_1_2 改为 TradeSet 命名 `gametestArmsDealerTradeSetsResolve`，2026-12 批）、
+  26.x 三平台配方加载（`gametestRecipesLoadWithoutErrors`，2026-12-23 批，防 8 份裸串
+  配方解析失败）、库存存储组件规则（`gametestWeaponCrateStorageRules`，仅 `forge_1_20_1`；
   同种合并 / 终端按箱定义归一 / 总量上限 / 搜索 / 包往返 / 服务端整形点击 /
   整箱掉落携带库存，2026-12-19；2026-12-25 改为潜影盒式战利品表复制 `Entries` + 单堆叠禁入容器 + 活塞保留内容物；同日补 55 种跨页 / 按需快照断言）。
   存储包负向边界（`gametestStoragePacketBounds`，`forge_1_20_1`，2026-12-23）：
   超长 query 解码拒绝、负数页号/负数页容量拒绝、55 格页在分配前拒绝、
   54 格与 >99 计数往返保真——客户端伪造包的解码面都在 GameTest 内闭合。
+  存储组件自动化与比较器（`gametestWeaponCrateAutomationAndComparator`，`forge_1_20_1`）：
+  漏斗/投掷器自动化只收箱子与终端机、比较器信号与占格比例一致。
 - **开箱执行器接缝**：packet 族四平台直接调
   `BoxOpenExecutor.execute(player, box, true, true)`；NeoForge 26.x 族调
   `OpenService.openSingle(player, box)`（2026-11-07 从 packet handler 里
@@ -232,8 +244,8 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
 
 清单与口径见 `docs/RELEASE.md` 质量门。与自动化互补的两项重点：
 
-- **生产 jar boot 冒烟**：`renameJar`（1.20.1 为 SRG 重映射产物）后装进
-  正式 NeoForge/Forge 服务端 boot——历史上 2.0.0-beta
+- **生产 jar boot 冒烟**：`renameJar`（1.18.2 / 1.20.1 为 SRG 重映射产物
+  `-srg.jar`）后装进正式 NeoForge/Forge 服务端 boot——历史上 2.0.0-beta
   `CriteriaTriggers.register` 事故即「dev 全绿、生产 remap 炸」，dev 链路
   永远测不到这一层。
 - **双客户端连接同步**：专用服 + 2 客户端连入，检查

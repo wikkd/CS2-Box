@@ -9,7 +9,7 @@
 
 1. 安装 **Git**（Windows 上会附带 bash；JDK 无需手动安装——Gradle toolchain 经 foojay 自动下载 17/21/25）
 2. 克隆仓库：`git clone https://github.com/wikkd/CS2-Box.git && cd CS2-Box`
-3. 配置活动版本（默认 `1.21.1`）：编辑 `gradle.properties` 中的 `active_versions`，可选值 `1.21.1` / `26.1.2` / `26.2` / `forge-26.1.2` / `forge-26.2` / `forge-1.20.1` / `fabric-1.21.1` / `forge-1.18.2`
+3. 配置活动版本（默认 `1.21.1`）：编辑 `gradle.properties` 中的 `active_versions`，可选值 `1.21.1` / `26.1.2` / `26.2` / `forge-26.1.2` / `forge-26.2` / `forge-1.20.1` / `fabric-1.21.1` / `fabric-26.1.2` / `forge-1.18.2`
 4. 验证构建：`./gradlew :v26_1_2:build` 或 `./gradlew :v1_21_1:build`。v1_21_1 / forge_1_20_1 / fabric_1_21_1 首次编译会自动补齐不入库的 TACZ/Create 依赖（详见 [docs/DEVELOPMENT.md §引导依赖](docs/DEVELOPMENT.md)）；国内网络慢可先跑 `bash scripts/bootstrap-dev.sh` 并按需设置镜像变量
 5. 启动开发客户端：`./gradlew :v26_1_2:runClient`（或 `:v1_21_1:runClient` / `:v26_2:runClient`）
 
@@ -24,9 +24,10 @@
 | `forge-26.2` | `:forge_26_2` | `./gradlew :forge_26_2:compileJava` | `./gradlew :forge_26_2:runClient` |
 | `forge-1.20.1` | `:forge_1_20_1` | `./gradlew :forge_1_20_1:compileJava` | `./gradlew :forge_1_20_1:runClient` |
 | `fabric-1.21.1` | `:fabric_1_21_1` | `./gradlew :fabric_1_21_1:compileJava` | `./gradlew :fabric_1_21_1:runClient` |
+| `fabric-26.1.2` | `:fabric_26_1_2` | `./gradlew :fabric_26_1_2:compileJava` | `./gradlew :fabric_26_1_2:runClient` |
 | `forge-1.18.2` | `:forge_1_18_2` | `./gradlew :forge_1_18_2:compileJava` | `./gradlew :forge_1_18_2:runClient` |
 
-由于 NeoGradle 7.x 在同一 Gradle invocation 中只能加载一个版本（参考 `settings.gradle` 注释），每次构建只启用一个 `active_versions`。CI / 手工 build 需要串行切换各版本。
+由于 NeoGradle 7.x 在同一 Gradle invocation 中只能加载一个版本（参考 `settings.gradle` 注释），每次构建只启用一个 `active_versions`。CI / 手工 build 需要串行切换各版本（本地可用 `scripts/local-test-pipeline.sh` 串行跑 L1–L3）。
 
 ### 项目结构
 
@@ -39,10 +40,13 @@ CS2-Box/
 │       ├── java/com/reclizer/csgobox/
 │       │   ├── box/                  # BoxDefaults / BoxGrades / BoxRegistryStore / BoxStripGenerator / schema 校验
 │       │   ├── logic/                # GradeMap / OddsCalculator / OpenBlockGuard
+│       │   ├── storage/              # StorageRules / StorageCountFormat(库存存储组件规则内核)
 │       │   ├── config/               # CsboxConfigDefaults(九平台配置默认值唯一来源)
 │       │   ├── terminal/             # NegotiationModel / TerminalAnims / WearBands / WearPenalty(平台无关)
 │       │   └── utils/                # ColorTools / OverlayColor / GuiRegion / EntityChineseMap / Easing 等
-│       └── resources/                # 共享资源(纹理、音效、配方、advancement)
+│       ├── mcshared/                 # 跨时代共享 MC 绑定源码根(九平台直编)
+│       ├── mcshared26/               # 26.x 专属共享源码根(5 个 26.x 平台直编)
+│       └── resources/                # 共享资源(纹理、音效、配方、advancement、lang、战利品表)
 ├── v1_21_1/                         # MC 1.21.1 / NeoForge 21.1.248 / Java 21
 │   └── src/main/java/com/reclizer/csgobox/v1_21_1/
 │       ├── CsgoBox.java              # 模组入口
@@ -66,7 +70,7 @@ CS2-Box/
 │   └── src/main/java/com/reclizer/csgobox/v26_2/
 │       ├── (与 v26_1_2 镜像结构,当前代码为 v26_1_2 复制 + 包名替换)
 │       └── (含 26.2 decoupled API 适配:setScreenAndShow / HudVisibility 等)
-├── forge_26_1_2/                    # MC 26.1.2 / MinecraftForge 26.1.2-64.1.0 / Java 25(实验模块)
+├── forge_26_1_2/                    # MC 26.1.2 / MinecraftForge 26.1.2-64.1.0 / Java 25（正式发布模块）
 │   └── src/main/java/com/reclizer/csgobox/forge_26_1_2/
 │       └── (与 v26_1_2 特性同步,loader 为 MinecraftForge;经 scripts/port-forge-2612.py + 手工适配)
 ├── forge_26_2/                      # MC 26.2 / MinecraftForge 26.2-65.1.1 / Java 25（正式发布模块）
@@ -75,10 +79,12 @@ CS2-Box/
 ├── forge_1_20_1/                    # MC 1.20.1 / MinecraftForge 47.4.22 / Java 17（正式发布模块，1.20.1 回移）
 │   └── src/main/java/com/reclizer/csgobox/forge_1_20_1/
 │       └── (以 forge_26_1_2 为基准回移，复用 common/ 纯 Java 逻辑；Networking/Capability/渲染三大重写)
+├── forge_1_18_2/                    # MC 1.18.2 / MinecraftForge 40.3.0 / Java 17（正式发布模块，无 GuiGraphics）
+├── fabric_1_21_1/                   # MC 1.21.1 / Fabric Loader 0.16.14 / Java 21（Loom，modCompileOnly TACZ）
+├── fabric_26_1_2/                   # MC 26.1.2 / Fabric Loader 0.20.1 / Java 25（fabric-loom 1.15.5 无重映射）
 ├── settings.gradle                  # 模块注册 + active_versions 动态 include
-├── gradle.properties                # mod_version / pack_format / active_versions / 26.2 占位块
-├── settings.gradle                  # 模块注册 + active_versions 切换
 ├── gradle.properties                # mod_version / pack_format / active_versions
+├── scripts/                         # 构建/镜像/门禁/测试脚本（preflight.sh、local-test-pipeline.sh 等）
 └── docs/                            # 项目文档
 ```
 
@@ -100,7 +106,8 @@ CS2-Box/
   - `./gradlew :v26_1_2:runClient` — 启动 v26_1_2 客户端
   - `./gradlew :v1_21_1:runClient` — 启动 v1_21_1 客户端
   - `./gradlew :v26_1_2:runServer` — 启动 v26_1_2 服务端
-  - `./gradlew gameTestServer` — 运行 GameTest 集成测试
+  - `./gradlew :v26_1_2:gameTestServer -Pactive_versions=26.1.2` — 运行 GameTest 集成测试（六平台支持，模块名与 `-Pactive_versions` 按平台替换）
+  - `bash scripts/preflight.sh` — 11 道静态门禁（秒级、不调 Gradle）；`scripts/local-test-pipeline.sh` — 本地 L1–L3 串行全量流水线
 - **依赖方向**:`common/` **不得**直接 `import net.minecraft.*` 或 `import net.neoforged.*`(版本敏感代码留在平台模块)
 
 ## 分支约定

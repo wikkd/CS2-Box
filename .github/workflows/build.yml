@@ -187,7 +187,7 @@ jobs:
       - name: Check version sync (gradle.properties / CHANGELOG / README / mods.toml)
         run: scripts/check-version.sh
 
-      - name: Check AnimRenderOps drift (3 platforms)
+      - name: Check AnimRenderOps drift (4 platforms)
         run: scripts/check-animops-drift.sh
 
       - name: Check platform mirror drift (v26_1_2↔v26_2, forge_26_1_2↔forge_26_2)

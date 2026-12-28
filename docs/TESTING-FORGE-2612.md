@@ -21,7 +21,7 @@ forge_26_1_2 = **MinecraftForge 26.1.2-64.1.0**（Java 25，ForgeGradle 7），
 | 设施 | 适用 forge？ | 说明 |
 |---|---|---|
 | `scripts/check-version.sh` | ✅ | 版本四同步（含 forge 的 `META-INF/mods.toml` 模板校验） |
-| `scripts/check-animops-drift.sh` | ✅（旁路） | 只查 3 个 NeoForge 平台；forge 渲染门面**按设计不在内** |
+| `scripts/check-animops-drift.sh` | ✅（旁路） | 只查 4 个平台（`v1_21_1` / `v26_1_2` / `v26_2` / `fabric_26_1_2`，25 op）；forge 渲染门面**按设计不在内** |
 | `:common:checkCommonArchitecture` | ✅ | 随任何 `compileJava` 自动触发 |
 | `scripts/fullcheck/` + mc_tools MCP | ✅ | TestHelper 已新增 forge-26.1.2 构建目标（`src/main/java-forge`），L4 已可 MCP 黑盒自动化（见 §5.3） |
 | `:forge_26_1_2:test`（本流程新增） | ✅ | JUnit 冒烟测试，不启动 MC 运行时 |
@@ -60,7 +60,7 @@ forge_26_1_2 = **MinecraftForge 26.1.2-64.1.0**（Java 25，ForgeGradle 7），
 | S1 | `./gradlew :forge_26_1_2:clean :forge_26_1_2:compileJava -Pactive_versions=forge-26.1.2` | exit 0（含 common 架构检查） |
 | S2 | `./gradlew :forge_26_1_2:jar` + 产物校验 | jar 存在非空、文件名 `csgobox-forge-26.1.2-<ver>.jar`、`mods.toml` 内 `version="<ver>"` 已展开 |
 | S3 | `scripts/check-version.sh` | 版本四同步 OK |
-| S4 | `scripts/check-animops-drift.sh` | 3 平台渲染门面签名一致 |
+| S4 | `scripts/check-animops-drift.sh` | 4 平台渲染门面签名一致（forge 渲染门面按设计不在门禁内） |
 | S5 | `./gradlew :forge_26_1_2:test` | JUnit 全绿（入口类可加载；`ITEM_ARMORY_POINT` 已声明且 `ITEM_PREMIUM_BOX` 永不回归；`terminal` 已转动态注册无静态字段） |
 
 常用参数：`--skip-compile` / `--skip-jar` / `--skip-version` / `--skip-drift` /

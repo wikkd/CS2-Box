@@ -111,7 +111,7 @@ OfferRegion 行距 `ROW_H = 15`。目标：气泡行高 20px（单行），双�
 
 - **font.width() 必须乘 scale** 才能用于居中/宽度计算（P1）：实际渲染宽
   = `Math.round(font.width(text) * scale)`。
-- 新增字距调用只走 `RenderFontTool.drawSpacedText`（三平台同步，
-  不属 AnimRenderOps 13-op 冻结范围，但需镜像纪律 + 每平台编译）。
+- 新增字距调用只走 `RenderFontTool.drawSpacedText`（九平台同步，
+  不属 AnimRenderOps 25-op 漂移门禁范围，但需镜像纪律 + 每平台编译）。
 - 排版参数只读本表，禁止在 4 区域散落 magic 数字。
-- 改动以 v26_1_2 为基准 → 定点合入 v26_2 / v1_21_1（禁整文件覆盖）。
+- 改动以 v26_1_2 为基准（legacy 直接改 v1_21_1）→ 定点合入其余平台（禁整文件覆盖）。

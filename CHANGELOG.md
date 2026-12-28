@@ -1,5 +1,27 @@
 # 更新日志
 
+## [Unreleased]
+
+> 2.1.1 发布后的加固与修复批次（`1a62adfc` / `17bba752`）；版本号仍为 `2.1.1`，未发版。
+
+### 修复
+
+- **库存存储组件加固（九平台）**：
+  - 网格 SWAP（数字键 / 副手 F）、THROW 与 CLONE（创造中键）统一由服务端处理：SWAP 按栈真实消耗热键物品并把旧种类返还、修复空位存入时物品被复制的问题，非创造 CLONE 拒绝并保持光标为空；`WeaponCrateMenu.filteredEntries` 按 `(query, revision)` 缓存，BE 维护 `cachedTotal` / `revision` 与 `insertNormalized`，避免重复求和/归一/克隆；搜索输入 60ms 防抖，格内计数、页码与容量标签按服务端快照预计算；`StorageCountFormat` 改纯整数截断（零 `Formatter` 分配）。
+  - 种类上限从 54 格页面解耦为 `StorageRules.MAX_KINDS = 540`（10 页 × 54 格），`WorldlyContainer` / `IItemHandler` 自动化窗口仍保持 54 槽；`PacketStorageState` 只发送当前页实际可见格（0..54），超页内容不再被截断。
+  - 掉落改为**潜影盒同款**机制：`weapon_crate` 物品单堆叠（`stacksTo(1)`）且 `canFitInsideContainerItems() = false` 防嵌套；BE 经 `collectImplicitComponents`（1.21+ `BLOCK_ENTITY_DATA`）或 `saveAdditional`（1.18.2 / 1.20.1）暴露手写 `Entries`；方块破坏走战利品表（1.21+/26.x `loot_table/blocks/weapon_crate.json` 用 `copy_components` 复制 `block_entity_data`，1.18.2 / 1.20.1 `loot_tables/blocks/weapon_crate.json` 用 `copy_name` + `copy_nbt` 把 `Entries` 写入 `BlockEntityTag.Entries`），创造模式 `playerWillDestroy` 显式补发带内容物的箱子，拆块只掉 1 个物品实体。
+- **Jade 库存存储组件提示（7 个有 Jade 的平台）**：`v1_21_1` / `v26_1_2` / `v26_2` / `forge_1_20_1` / `forge_1_18_2` / `fabric_1_21_1` / `fabric_26_1_2` 各新增 `WeaponCrateBlockProvider` + `WeaponCrateDataProvider`（在 `CsgoBoxJadePlugin` 注册），悬停显示 10 格存储进度条与 `已存储 / MAX_TOTAL` 读数（新 lang 键 `jade.csgobox.weapon_crate.progress`）；`forge_26_1_2` / `forge_26_2` 上游无 Jade 构建，不包含。
+- **终端机渲染缓存（九平台）**：mcshared 新增 `TerminalText` 无参数翻译缓存（按 `Language.getInstance()` 失效，上限 256 条，覆盖五件套区域）；`TerminalOfferItems` 缓存每回合展示名并在语言切换时重建；`TerminalChatRegion` 缓存按 `(Font, text, width, maxLines)` 键控的换行结果（资源包重载换 `Font` 自动失效）；`TerminalOfferRegion` 缓存当前报价的磨损值格式化文本。
+- **开箱概率与计数减负（common）**：`OddsCalculator.pickGrade` / `pickGradeWithPity` 去掉累计表/档位表分配与切片复制，保留与旧 `Precomputed` 路径逐位一致的 RNG 抽样序列（新增 2000 次保底序列一致性单测）；`StorageCountFormat` 同步去掉 `Locale`/`String.format` 路径（新增随机数属性测试）。
+- **石斧级采集要求（九平台）**：`WeaponCrateBlock` 全部补 `.requiresCorrectToolForDrops()`（`ArmoryRecyclerBlock` 原本已有）；库存存储组件与武库拆解台均挂 `minecraft:mineable/axe` + `minecraft:needs_stone_tool` 双标签——common 单数 `data/minecraft/tags/block/*.json`，`forge_1_18_2` / `forge_1_20_1` 另补复数 `data/minecraft/tags/blocks/*.json` 时代副本并在 `processResources` 排除 common 单数目录。任意斧可加速挖掘，但只有石斧及以上才正常掉落（空手 / 木斧 / 镐无掉落）。
+- **武库拆解台补齐方块战利品表（九平台）**：此前缺少独立掉落表导致挖掉不掉落；新增 common 单数 `data/csgobox/loot_table/blocks/armory_recycler.json` 与 `forge_1_18_2` / `forge_1_20_1` 的复数 `loot_tables/blocks/armory_recycler.json` 时代副本。
+
+### 开发侧
+
+- **本地完整测试管线**：新增 `scripts/local-test-pipeline.sh`（L1 静态门禁 + common 单测 → L2 九平台编译/产物门禁 → L3 六平台 GameTest；全程串行、`--max-workers=2`、启动前并发探测与机器负载门，支持 `--dry-run` / `--layer` / `--module` / `--release` / `--rerun`）。`scripts/preflight.sh` 保持 11 道静态门禁，`--with-gradle` 的 `GRADLE_USER_HOME` 不再硬编码 `E:/Gradle/.gradle`（仅 Windows 且目录存在时回退）。
+- **构建仓库作用域**：`settings.gradle` / `build.gradle` / `v1_21_1/build.gradle` 给 NeoForged 与 NeoGradle 的 `NeoForm Maven` 加 `content` 限定（仅 `net.neoforged*`，`v1_21_1` 另含 `cpw.mods` / `net.minecraftforge`），避免不可达仓库拖垮无关依赖解析；`fabric_1_21_1` 补 `libraries.minecraft.net` 以取得 macOS 版 lwjgl-freetype natives。
+- **测试与文档**：common 达 60 测试类 / 70 XML suite / 574 用例（`StorageRulesTest` 9、`StorageRulesPropertyTest` 3、`BoxJsonSchemaValidatorTest` 68）；`forge_1_20_1` GameTest 扩至 15 个，storage 用例新增 55 种跨页 / 按需快照 / SWAP 消耗与返还 / 第 56 种 / 非创造 CLONE 拒绝 / 单物品掉落携带 `Entries` 等断言；同步刷新架构、测试、平台矩阵与 Agent 知识库文档（含九平台 / 四平台 AnimRenderOps 漂移门禁 / Jade 5 文件 / CI 17 个必需 check 口径）。
+
 ## [2.1.1] - 2026-12-23
 
 > 工程收口 + 玩法批次（Trade Up / 掉落源 / 事件扩充）；第九平台 `fabric_26_1_2` 随本版首发。
