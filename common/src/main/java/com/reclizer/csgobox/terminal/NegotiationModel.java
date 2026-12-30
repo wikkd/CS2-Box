@@ -13,8 +13,12 @@ import java.util.Random;
  * <pre>
  *   IDLE --presentRound--> TYPING --(1100ms)--> PENDING
  *        PENDING --acceptNow--> ACCEPT_BUSY --(0ms)--> CLOSED (next tick)
- *        PENDING --rejectNow--> REJECT_BUSY --(450ms)--> round<5 ? TYPING(round+1) : FAILED
+ *        PENDING --rejectNow--> REJECT_BUSY --(450ms)--> round&lt;roundCap ? TYPING(round+1) : FAILED
  * </pre>
+ *
+ * <p>The regular script is {@link #MAX_ROUNDS} rounds; a server session may
+ * unlock one extra {@link #BONUS_ROUND} when the pity rule in
+ * {@link TerminalBonusRule} fires, so {@code roundCap} can be 5 or 6.</p>
  *
  * Pure Java (no MC imports — CONSTRAINT-001). Drive with {@link #tick(long)}
  * every frame using the client clock; state transitions take timestamps so
@@ -66,6 +70,10 @@ public final class NegotiationModel {
     // ---- script (HTML LINES / SKINS / ROUNDS) ----
 
     public static final int MAX_ROUNDS = 5;
+    /** Optional pity offer after the regular script (see {@link TerminalBonusRule}). */
+    public static final int BONUS_ROUND = 6;
+    /** Dealer line for the bonus sixth offer. */
+    public static final String LINE_BONUS = "csgobox.terminal.line.bonus";
     /** Dealer line pool: 5 classic script lines plus the arms-dealer quips. */
     public static final String[] LINES = {
             "csgobox.terminal.line.0",
@@ -177,8 +185,8 @@ public final class NegotiationModel {
     private long timeoutMs = COUNT_INITIAL_MS;
     private long lastTickMs;
     private Offer pending;
-    /** Dealer lines for this session's rounds: 5 unique picks from {@link #LINES}. */
-    private final int[] roundLine = new int[MAX_ROUNDS];
+    /** Dealer lines for this session's rounds: unique picks from {@link #LINES}. */
+    private final int[] roundLine = new int[BONUS_ROUND];
 
     // ---- lifecycle ----
 
@@ -196,6 +204,16 @@ public final class NegotiationModel {
         if (timeoutMs > 0L) {
             this.timeoutMs = timeoutMs;
         }
+    }
+
+    /** Server-only: unlock the pity sixth offer for this negotiation. Call before {@link #start(long)}. */
+    public void extendToBonusRound() {
+        this.roundCap = Math.max(this.roundCap, BONUS_ROUND);
+    }
+
+    /** Highest round index this model can present (roundCap may be 5 or 6). */
+    private int maxAllowedRound() {
+        return Math.max(MAX_ROUNDS, roundCap);
     }
 
     public void start(long nowMs) {
@@ -223,7 +241,7 @@ public final class NegotiationModel {
             idx[i] = idx[j];
             idx[j] = t;
         }
-        System.arraycopy(idx, 0, roundLine, 0, MAX_ROUNDS);
+        System.arraycopy(idx, 0, roundLine, 0, BONUS_ROUND);
     }
 
     /** Replace the whole state with a server-provided snapshot (reopen resume). */
@@ -235,6 +253,12 @@ public final class NegotiationModel {
         }
         status = snap.status();
         round = snap.round();
+        // The snapshot payload does not carry roundCap; a session whose offer
+        // source has a sixth offer unlocks the bonus round on restore (server
+        // reload and client reopen alike).
+        if (offerSource != null && offerSource.offerFor(BONUS_ROUND) != null) {
+            this.roundCap = Math.max(this.roundCap, BONUS_ROUND);
+        }
         generation = snap.generation();
         cap = snap.cap();
         countdownDeadlineMs = snap.countdownDeadlineMs();
@@ -395,7 +419,7 @@ public final class NegotiationModel {
         if (status == Status.CLOSED || status == Status.FAILED) {
             return;
         }
-        if (round < 1 || round > MAX_ROUNDS) {
+        if (round < 1 || round > maxAllowedRound()) {
             return;
         }
         this.round = round;
@@ -537,7 +561,7 @@ public final class NegotiationModel {
 
     /** The server's model never ticks, so an offer card may be missing — add it. */
     private void ensureOfferEntry(long nowMs) {
-        if (round < 1 || round > MAX_ROUNDS) {
+        if (round < 1 || round > maxAllowedRound()) {
             // No valid round — nothing to build an offer card for (a fresh
             // model must never turn round 0 into a card / crash on ROUND_SKIN).
             return;
@@ -556,7 +580,8 @@ public final class NegotiationModel {
         roundStartMs = nowMs;
         statusSinceMs = nowMs;
         pending = null;
-        appendHistory(new LineEntry(round, LINES[roundLine[round - 1]], nowMs));
+        appendHistory(new LineEntry(round,
+                round == BONUS_ROUND ? LINE_BONUS : LINES[roundLine[round - 1]], nowMs));
     }
 
     private void becomePending(long nowMs) {
@@ -568,7 +593,7 @@ public final class NegotiationModel {
     }
 
     private Offer currentOffer() {
-        if (round < 1 || round > MAX_ROUNDS) {
+        if (round < 1 || round > maxAllowedRound()) {
             // No offer exists outside a scripted round; callers must skip null.
             return null;
         }
@@ -581,7 +606,7 @@ public final class NegotiationModel {
                 return offered;
             }
         }
-        int skinIdx = ROUND_SKIN[round - 1];
+        int skinIdx = ROUND_SKIN[(round - 1) % ROUND_SKIN.length];
         // Wear is rolled the same way as box opening: uniform 0..1, server
         // authoritative in real sessions (this fallback only guards paths
         // without an offer source).

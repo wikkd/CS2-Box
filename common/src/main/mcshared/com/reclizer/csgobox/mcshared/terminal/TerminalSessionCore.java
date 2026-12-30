@@ -11,6 +11,7 @@ import com.reclizer.csgobox.box.BoxGrades;
 import com.reclizer.csgobox.box.PriceRange;
 import com.reclizer.csgobox.logic.OddsCalculator;
 import com.reclizer.csgobox.terminal.NegotiationModel;
+import com.reclizer.csgobox.terminal.TerminalBonusRule;
 import com.reclizer.csgobox.terminal.TerminalStockManager;
 import com.reclizer.csgobox.terminal.TierStockManager;
 import net.minecraft.world.item.ItemStack;
@@ -24,8 +25,12 @@ import net.minecraft.world.item.Items;
  * sampled offer + actual item per round, plus the region-10 slot item).
  *
  * <p>The lock releases itself when the negotiation finishes: a completed
- * buy ({@code CLOSED}) or five rejected rounds ({@code FAILED}) — the next
+ * buy ({@code CLOSED}) or all rejected rounds ({@code FAILED}) — the next
  * open then starts a fresh negotiation with newly sampled items.</p>
+ *
+ * <p>When the regular rounds end with a streak of high-wear, low-grade
+ * offers, {@link TerminalBonusRule} may add a sixth, upgraded offer with
+ * lower wear and a strictly higher grade.</p>
  *
  * <p>2026-11-29 terminal-logic sink: moved verbatim from the eight platform
  * {@code TerminalSession} copies. The box id is a String here (the id type
@@ -56,7 +61,8 @@ public final class TerminalSessionCore {
     }
 
     /**
-     * Sample a fresh negotiation for the box: rounds 1..5 + the slot item.
+     * Sample a fresh negotiation for the box: rounds 1..5 (+ optional pity
+     * round 6) + the slot item.
      * {@code nowMs} is the WORLD clock (game ticks × 50) — the countdown
      * deadline lives on the world clock so it expires only while the world
      * runs (see {@link NegotiationModel#start(long)}).
@@ -80,6 +86,7 @@ public final class TerminalSessionCore {
         }
         Random rnd = new Random(SECURE_RANDOM.nextLong());
         Map<Integer, TerminalRoundData> sampled = new LinkedHashMap<>();
+        int regularRounds = Math.max(1, Math.min(def.effectiveRounds(), NegotiationModel.MAX_ROUNDS));
         for (int r = 1; r <= NegotiationModel.MAX_ROUNDS; r++) {
             int skinIdx = NegotiationModel.ROUND_SKIN[r - 1];
             NegotiationModel.Offer offer = new NegotiationModel.Offer(
@@ -87,17 +94,68 @@ public final class TerminalSessionCore {
                     rnd.nextInt(5),                    // style 0..4 (style.* keys)
                     1000 + rnd.nextInt(900),           // serial no
                     rnd.nextInt(1000),                 // pattern
-                    r == NegotiationModel.MAX_ROUNDS);
+                    false);                            // final flag set after the pity roll
             Sample sample = sampleItem(boxId, def, 1 + rnd.nextInt(5), rnd);
             if (sample == null) {
                 continue; // defensive: create's pre-check guarantees one priced item
             }
             sampled.put(r, new TerminalRoundData(r, offer, sample.item(), sample.grade(), sample.price()));
         }
+        // Pity rule: consecutive high-wear, low-grade offers at the tail of
+        // the regular script may unlock a sixth, upgraded offer. Only the
+        // full five-round script applies — BONUS_ROUND is pinned to round 6,
+        // so a shorter configured script would otherwise leak rounds 4..5.
+        TerminalBonusRule.Streak streak = regularRounds == NegotiationModel.MAX_ROUNDS
+                ? TerminalBonusRule.trailingStreak(
+                        regularRounds,
+                        r -> {
+                            TerminalRoundData rd = sampled.get(r);
+                            return rd == null ? 0F : rd.offer().wearVal();
+                        },
+                        r -> {
+                            TerminalRoundData rd = sampled.get(r);
+                            return rd == null ? 0 : rd.grade();
+                        })
+                : null;
+        boolean bonus = TerminalBonusRule.shouldTrigger(streak, rnd);
+        if (bonus) {
+            Sample bonusSample = sampleBonusItem(boxId, def, streak, rnd);
+            if (bonusSample == null) {
+                // No higher-grade priced & offerable item exists — never promise
+                // an upgrade that the box cannot deliver.
+                bonus = false;
+            } else {
+                int bonusRound = TerminalBonusRule.BONUS_ROUND;
+                NegotiationModel.Offer bonusOffer = new NegotiationModel.Offer(
+                        bonusRound, NegotiationModel.ROUND_SKIN[0],
+                        rnd.nextFloat() * TerminalBonusRule.bonusWearCeiling(streak),
+                        rnd.nextInt(5),
+                        1000 + rnd.nextInt(900),
+                        rnd.nextInt(1000),
+                        true);
+                sampled.put(bonusRound, new TerminalRoundData(
+                        bonusRound, bonusOffer, bonusSample.item(), bonusSample.grade(), bonusSample.price()));
+            }
+        }
+        // Exactly one offer is styled as the final offer: the last regular
+        // round, unless a bonus round took its place.
+        if (!bonus) {
+            TerminalRoundData last = sampled.get(regularRounds);
+            if (last != null) {
+                NegotiationModel.Offer o = last.offer();
+                sampled.put(regularRounds, new TerminalRoundData(regularRounds,
+                        new NegotiationModel.Offer(o.round(), o.skinIdx(), o.wearVal(), o.style(),
+                                o.no(), o.pattern(), true),
+                        last.item(), last.grade(), last.price()));
+            }
+        }
         ItemStack slotItem = sampleSessionItem(def, rnd);
 
         NegotiationModel model = new NegotiationModel();
         model.setParams(def.effectiveRounds(), def.effectiveTimeoutMs());
+        if (bonus) {
+            model.extendToBonusRound();
+        }
         model.setOfferSource(r -> {
             TerminalRoundData rd = sampled.get(r);
             return rd == null ? null : rd.offer();
@@ -139,7 +197,7 @@ public final class TerminalSessionCore {
                 Math.max(0, Math.min(statusOrdinal, NegotiationModel.Status.values().length - 1))];
         // A corrupted persisted round must never index ROUND_SKIN[round-1]
         // out of bounds (e.g. round 0 on the next reject).
-        int safeRound = Math.max(1, Math.min(round, NegotiationModel.MAX_ROUNDS));
+        int safeRound = Math.max(1, Math.min(round, NegotiationModel.BONUS_ROUND));
         model.restore(new NegotiationModel.Snapshot(
                 safeRound, status, generation, cap, countdownDeadlineMs, pending, history), nowMs);
         return new TerminalSessionCore(playerUuid, terminalUid, boxId, model, restored, sessionItem);
@@ -201,6 +259,35 @@ public final class TerminalSessionCore {
             }
             PriceRange range = gradeGroup.priceForIndex(idx);
             int price = range.sample(rnd::nextInt);
+            price = def.discountedPrice(price);
+            price = (int) def.biasedPrice(price);
+            return new Sample(gradeGroup.items().get(idx).copy(), g, price);
+        }
+        return null;
+    }
+
+    /**
+     * Sample the pity sixth offer from a grade strictly above the bad streak's
+     * highest grade, honouring intra-grade weights, pricing and tier stock.
+     * Returns null when no higher grade can deliver a priced, offerable item —
+     * the caller then declines to unlock the bonus round at all.
+     */
+    private static Sample sampleBonusItem(String boxId, TerminalBoxView def,
+                                          TerminalBonusRule.Streak streak, Random rnd) {
+        int minGrade = TerminalBonusRule.bonusMinGrade(streak);
+        for (int g = minGrade; g <= TerminalBonusRule.MAX_GRADE; g++) {
+            TerminalGradeView gradeGroup = findGrade(def, g);
+            if (gradeGroup == null || gradeGroup.items().isEmpty()) {
+                continue;
+            }
+            if (!TierStockManager.offerable(boxId, gradeGroup.id())) {
+                continue;
+            }
+            int idx = pickWeightedPricedIndex(gradeGroup, rnd);
+            if (idx < 0) {
+                continue;
+            }
+            int price = gradeGroup.priceForIndex(idx).sample(rnd::nextInt);
             price = def.discountedPrice(price);
             price = (int) def.biasedPrice(price);
             return new Sample(gradeGroup.items().get(idx).copy(), g, price);

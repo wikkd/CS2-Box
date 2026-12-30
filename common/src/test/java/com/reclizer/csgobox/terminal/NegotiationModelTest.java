@@ -455,6 +455,60 @@ final class NegotiationModelTest {
         }
     }
 
+    @Test
+    @DisplayName("bonus sixth round: dedicated dealer line, final offer, reject -> FAILED")
+    void bonusRoundFlow() {
+        NegotiationModel m = new NegotiationModel();
+        m.extendToBonusRound();
+        m.start(100_000L);
+        for (int r = 1; r <= 5; r++) {
+            m.rejectForced(100_000L + r * 1_000L);
+        }
+        assertEquals(6, m.round());
+        assertSame(NegotiationModel.Status.TYPING, m.status());
+        m.tick(100_000L + 6_000L + NegotiationModel.TYPING_MS);
+        assertSame(NegotiationModel.Status.PENDING, m.status());
+        assertNotNull(m.pending());
+        assertEquals(6, m.pending().round());
+        assertTrue(m.pending().finalRound());
+        NegotiationModel.LineEntry bonusLine = null;
+        for (Object e : m.history()) {
+            if (e instanceof NegotiationModel.LineEntry le && le.round() == 6) {
+                bonusLine = le;
+            }
+        }
+        assertNotNull(bonusLine, "round 6 must have a dealer line");
+        assertEquals(NegotiationModel.LINE_BONUS, bonusLine.textKey());
+        m.rejectForced(100_000L + 6_000L + NegotiationModel.TYPING_MS + 1L);
+        assertSame(NegotiationModel.Status.FAILED, m.status());
+    }
+
+    @Test
+    @DisplayName("restore derives the bonus round cap from the offer source")
+    void restoreBonusRound() {
+        NegotiationModel.Offer sixth = new NegotiationModel.Offer(6, 0, 0.1F, 1, 1234, 567, true);
+        NegotiationModel m = new NegotiationModel();
+        m.setOfferSource(r -> r == 6 ? sixth : null);
+        m.restore(new NegotiationModel.Snapshot(5, NegotiationModel.Status.TYPING,
+                1, NegotiationModel.CAP_UNLIMITED, 10_000_000L, null, java.util.List.of()), 100_000L);
+        m.rejectForced(200_000L);
+        assertEquals(6, m.round());
+        assertSame(NegotiationModel.Status.TYPING, m.status());
+        m.tick(200_000L + NegotiationModel.REJECT_BUSY_MS + NegotiationModel.TYPING_MS);
+        assertEquals(sixth, m.pending());
+    }
+
+    @Test
+    @DisplayName("syncClose accepts round 6 when the bonus round is unlocked")
+    void syncCloseBonusRound() {
+        NegotiationModel m = new NegotiationModel();
+        m.extendToBonusRound();
+        m.start(100_000L);
+        m.syncClose(6, false, 0, NegotiationModel.CAP_UNLIMITED, 200_000L);
+        assertEquals(6, m.round());
+        assertSame(NegotiationModel.Status.TYPING, m.status());
+    }
+
     private static NegotiationModel.OfferEntry lastOfferEntry(NegotiationModel m) {
         for (int i = m.history().size() - 1; i >= 0; i--) {
             if (m.history().get(i) instanceof NegotiationModel.OfferEntry oe) {

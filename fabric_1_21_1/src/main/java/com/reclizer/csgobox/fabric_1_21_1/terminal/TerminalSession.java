@@ -57,7 +57,7 @@ public final class TerminalSession {
     public static TerminalSession fromState(String playerUuid, PacketTerminalState state, long nowMs) {
         Map<Integer, TerminalRoundData> restored = new LinkedHashMap<>();
         for (PacketTerminalState.RoundItem ri : state.rounds()) {
-            if (ri.round() >= 1 && ri.round() <= NegotiationModel.MAX_ROUNDS) {
+            if (ri.round() >= 1 && ri.round() <= NegotiationModel.BONUS_ROUND) {
                 restored.put(ri.round(), new TerminalRoundData(ri.round(), ri.offer(), ri.item(), ri.grade(), ri.price()));
             }
         }
