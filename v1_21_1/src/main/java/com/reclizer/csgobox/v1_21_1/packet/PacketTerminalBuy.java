@@ -97,24 +97,37 @@ public record PacketTerminalBuy(
         if (sp.isRemoved() || !sp.isAlive()) {
             return invalid;
         }
-        // The player must still be holding the terminal that generated the offer.
+        // The purchase must belong to the session whose screen is open.
+        // Item mode still requires the held terminal and its uid; villager
+        // mode skips the hotbar check and takes the box from the session.
+        String openUid = TerminalSessionManager.openUidOf(sp.getStringUUID());
+        if (openUid == null) {
+            return invalid;
+        }
+        boolean villagerMode = TerminalSessionManager.isVillagerUid(openUid);
         ItemStack held = sp.getMainHandItem();
-        if (!(held.getItem() instanceof ItemTerminal)) {
-            return invalid;
-        }
-        ResourceLocation heldBox = ItemCsgoBox.getBoxId(held);
-        ResourceLocation sentBox = ItemCsgoBox.getBoxId(message.terminalStack());
-        if (heldBox == null || !heldBox.equals(sentBox)) {
-            return invalid;
-        }
-        // The purchase must belong to the terminal whose screen is open — a
-        // hotbar switch mid-screen would otherwise buy from (and destroy) a
-        // different terminal the player is not looking at.
-        if (!TerminalSessionManager.isOpenBinding(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held))) {
-            return invalid;
+        ResourceLocation heldBox;
+        if (villagerMode) {
+            TerminalSession villagerSession = TerminalSessionManager.getByUid(sp, openUid);
+            if (villagerSession == null) {
+                return invalid;
+            }
+            heldBox = villagerSession.boxId();
+        } else {
+            if (!(held.getItem() instanceof ItemTerminal)) {
+                return invalid;
+            }
+            heldBox = ItemCsgoBox.getBoxId(held);
+            ResourceLocation sentBox = ItemCsgoBox.getBoxId(message.terminalStack());
+            if (heldBox == null || !heldBox.equals(sentBox)) {
+                return invalid;
+            }
+            if (!openUid.equals(ItemCsgoBox.getTerminalUid(held))) {
+                return invalid;
+            }
         }
         // The offer must come from the locked session's current round.
-        TerminalSession session = TerminalSessionManager.getByUid(sp, ItemCsgoBox.getTerminalUid(held));
+        TerminalSession session = TerminalSessionManager.getByUid(sp, openUid);
         if (session == null || session.isFinished() || session.model().round() != message.offerRound()) {
             return invalid;
         }
@@ -165,9 +178,9 @@ public record PacketTerminalBuy(
         }
 
         // v2.0.1 stock gate: a stock-limited terminal refuses when exhausted.
-        BoxDefinition def = BoxRegistry.get(ItemCsgoBox.getBoxId(held));
+        BoxDefinition def = BoxRegistry.get(heldBox);
         int stock = def != null ? def.stock() : BoxDefinition.UNLIMITED;
-        if (!TerminalStockManager.available(ItemCsgoBox.getBoxId(held).toString(), stock)) {
+        if (!TerminalStockManager.available(heldBox.toString(), stock)) {
             session.model().addSystem("csgobox.terminal.sys.soldout", worldMs);
             TerminalSessionManager.markDirty();
             return new PacketTerminalBuyResult(message.requestId(),
@@ -200,7 +213,7 @@ public record PacketTerminalBuy(
         }
         // Consume one unit of stock (after the resolve, before granting);
         // consume() re-checks the remaining count itself.
-        if (!TerminalStockManager.consume(ItemCsgoBox.getBoxId(held).toString(), stock)) {
+        if (!TerminalStockManager.consume(heldBox.toString(), stock)) {
             session.model().addSystem("csgobox.terminal.sys.soldout", worldMs);
             TerminalSessionManager.markDirty();
             return new PacketTerminalBuyResult(message.requestId(),
@@ -223,7 +236,7 @@ public record PacketTerminalBuy(
             }
         }
         if (boughtTierId != null) {
-            com.reclizer.csgobox.terminal.TierStockManager.consume(ItemCsgoBox.getBoxId(held).toString(), boughtTierId);
+            com.reclizer.csgobox.terminal.TierStockManager.consume(heldBox.toString(), boughtTierId);
         }
         if (!creative) {
             consumeArmoryPoints(sp, price);
@@ -234,12 +247,9 @@ public record PacketTerminalBuy(
         toGive.setCount(1);
         // The wear comes from the server-sampled offer, never the client echo.
         PacketCsgoProgress.applyWearDamage(toGive, roundData.offer().wearVal());
-        toGive.set(ItemCsgoBox.GRADE.get(), grade);
+        ItemCsgoBox.setGrade(toGive, grade);
         // v2.1.1 RP-01: bought items carry their source box (trade-up provenance).
-        ResourceLocation boughtBoxId = ItemCsgoBox.getBoxId(held);
-        if (boughtBoxId != null) {
-            toGive.set(ItemCsgoBox.BOX_ID.get(), boughtBoxId);
-        }
+        toGive.set(ItemCsgoBox.BOX_ID.get(), heldBox);
         boolean added = sp.getInventory().add(toGive);
         if (!added && !toGive.isEmpty()) {
             sp.drop(toGive, false);
@@ -251,9 +261,11 @@ public record PacketTerminalBuy(
         }
         // A purchase consumes the terminal machine: the item and its uid are
         // destroyed, and the session lock is released immediately.
-        TerminalSessionManager.removeByUid(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held));
-        TerminalSessionManager.clearOpenIf(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held));
-        held.setCount(0);
+        TerminalSessionManager.removeByUid(sp.getStringUUID(), openUid);
+        TerminalSessionManager.clearOpenIf(sp.getStringUUID(), openUid);
+        if (!villagerMode) {
+            held.setCount(0);
+        }
         NeoForge.EVENT_BUS.post(new TerminalBuyEvent(sp, grade, price, roundData.offer().wearVal(), toGive.copy(), message.offerRound()));
         return new PacketTerminalBuyResult(message.requestId(),
                 PacketTerminalBuyResult.RESULT_SUCCESS, toGive, grade);

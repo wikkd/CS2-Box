@@ -1,5 +1,11 @@
 package com.reclizer.csgobox.fabric_26_1_2;
 
+import com.reclizer.csgobox.fabric_26_1_2.gui.BoxScreenOpener;
+import com.reclizer.csgobox.fabric_26_1_2.villager.ModVillagers;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.npc.villager.Villager;
+
 import com.reclizer.csgobox.fabric_26_1_2.box.BoxJsonLoader;
 import com.reclizer.csgobox.fabric_26_1_2.event.ClickEvent;
 import com.reclizer.csgobox.fabric_26_1_2.event.ScreenBlurBoost;
@@ -97,6 +103,21 @@ public final class CsgoBoxClient implements ClientModInitializer {
     private static void registerClientEvents() {
         ClickEvent.register();
         ScreenBlurBoost.register();
+        // Right-clicking an arms-dealer villager opens the terminal-style
+        // negotiation screen; sneak-right-click returns PASS so the vanilla
+        // trade list stays reachable. FAIL cancels further client processing
+        // without sending a vanilla interact packet — the screen itself
+        // sends PacketTerminalOpen carrying the villager entity id.
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (player.isShiftKeyDown()) {
+                return InteractionResult.PASS;
+            }
+            if (!(entity instanceof Villager villager) || !ModVillagers.isArmsDealer(villager)) {
+                return InteractionResult.PASS;
+            }
+            BoxScreenOpener.openVillagerTerminal(villager);
+            return InteractionResult.FAIL;
+        });
     }
 
     /** -1 = not started probing; 0..200 = ticks since the first probe;

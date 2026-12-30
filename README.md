@@ -310,18 +310,18 @@ java -version   # v1_21_1 应显示 21.x；v26_1_2 / v26_2 应显示 25.x
 | [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md) | KubeJS 事件参考 |
 | [docs/BIOME-INTEGRATION.md](./docs/BIOME-INTEGRATION.md) | 让武库商小屋在模组群系/村庄生成（纯数据 + `add-biome.py` 脚本） |
 | [docs/SHADER-COMPAT.md](./docs/SHADER-COMPAT.md) | Iris/Oculus shader 兼容策略与回归清单（3D 预览降级 2D） |
-| [docs/TESTING.md](./docs/TESTING.md) | 测试实操总览（九平台构建矩阵、六平台 GameTest、单测与手工回归入口） |
-| [docs/TESTING-PIPELINE.md](./docs/TESTING-PIPELINE.md) | 测试分层（L1–L5）与 GameTest 编写须知 |
+| [docs/TESTING.md](./docs/TESTING.md) | 测试实操总览（九平台构建矩阵、六平台 GameTest、单测与 L4 运行时回归入口） |
+| [docs/TESTING-PIPELINE.md](./docs/TESTING-PIPELINE.md) | 测试分层（L1–L5）、本机一键流程（L1–L3）与 L4 双平台命令、GameTest 编写须知 |
 | [docs/CI-PROTECTION.md](./docs/CI-PROTECTION.md) | 分支保护与 17 个必需 check 清单 |
 | [docs/PORTING-fabric.md](./docs/PORTING-fabric.md) | Fabric 1.21.1 平台移植记录（dev 环境限制与 TACZ 适配） |
 | [docs/PORTING-forge-1182.md](./docs/PORTING-forge-1182.md) | Forge 1.18.2 平台移植记录（API 降级与结构缺失说明） |
 | [CHANGELOG.md](./CHANGELOG.md) | 各版本发布记录 |
 
 <details>
-<summary><strong>设计文档（RFC / 草案）</strong></summary>
+<summary><strong>设计与协议（落地状态见各文档头部）</strong></summary>
 
-- [docs/DESIGN-rarity-mapping.md](./docs/DESIGN-rarity-mapping.md) — 稀有度映射协议 RFC（草案）
-- [docs/DESIGN-terminal-protocol.md](./docs/DESIGN-terminal-protocol.md) — 终端机谈判通用化设计（草案）
+- [docs/DESIGN-rarity-mapping.md](./docs/DESIGN-rarity-mapping.md) — 跨模组稀有度映射协议（已落地：协议 + 映射表 + 九平台接线；Apotheosis 桥留作后续）
+- [docs/DESIGN-terminal-protocol.md](./docs/DESIGN-terminal-protocol.md) — 终端机谈判 → 通用 NPC 交互协议（阶段 1 已落地：村民军火商谈判化）
 
 </details>
 

@@ -1,8 +1,17 @@
-"""Bring a Java client window (by PID) to the foreground on Windows."""
+"""Bring a Java client window (by PID) to the foreground (Windows / macOS)."""
 from __future__ import annotations
 import sys, time
 
 def focus_pid(pid: int) -> int:
+    if sys.platform == 'darwin':
+        import subprocess
+        script = (f'tell application "System Events" to set frontmost of '
+                  f'(first process whose unix id is {int(pid)}) to true')
+        try:
+            r = subprocess.run(['osascript', '-e', script], capture_output=True, timeout=8)
+            return 1 if r.returncode == 0 else 0
+        except Exception:
+            return 0
     if sys.platform != 'win32': return 0
     import ctypes
     from ctypes import wintypes

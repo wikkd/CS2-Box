@@ -159,6 +159,53 @@ public final class TerminalSessionManagerCore {
         return created;
     }
 
+    /** Stable uid of a villager-initiated negotiation (no item involved). */
+    public static String villagerUid(String villagerUuid) {
+        return TerminalSessionCore.VILLAGER_UID_PREFIX + villagerUuid;
+    }
+
+    /** True when the uid belongs to a villager-initiated (non-item) session. */
+    public static boolean isVillagerUid(String uid) {
+        return TerminalSessionCore.isVillagerUid(uid);
+    }
+
+    /**
+     * Active negotiation opened through an arms-dealer villager, creating
+     * one when none exists. Villager sessions bind to the villager's UUID
+     * uid ({@code villager:<uuid>}) and are always per-player, so two
+     * players bargaining with the same villager never block each other.
+     */
+    public static TerminalSessionCore getOrCreateVillager(ServerPlayer player, String villagerUuid, String boxId) {
+        if (villagerUuid == null || boxId == null) {
+            return null;
+        }
+        Hooks h = hooks();
+        TerminalBoxView def = h.boxDefinitionOf(boxId);
+        if (def == null) {
+            return null;
+        }
+        String uid = villagerUid(villagerUuid);
+        String key = player.getStringUUID() + ":" + uid;
+        TerminalSessionCore existing = SESSIONS.get(key);
+        if (existing != null && !existing.isFinished()) {
+            return existing;
+        }
+        long worldMs = h.worldNowMs(player);
+        TerminalSessionCore created = TerminalSessionCore.create(
+                player.getStringUUID(), uid, boxId, def, worldMs);
+        if (created == null) {
+            return null;
+        }
+        SESSIONS.put(key, created);
+        dirty = true;
+        return created;
+    }
+
+    /** Uid the player's open negotiation screen is currently bound to, or null. */
+    public static String openUidOf(String playerUuid) {
+        return OPEN_UID.get(playerUuid);
+    }
+
     /** Record that the player's open terminal screen is bound to this uid. */
     public static void bindOpen(String playerUuid, String terminalUid) {
         if (terminalUid != null) {
@@ -189,7 +236,8 @@ public final class TerminalSessionManagerCore {
      * then the raw uuid.
      */
     public static String activeOwnerName(String terminalUid, String playerUuid, ItemStack terminalStack) {
-        if (terminalUid == null) {
+        if (terminalUid == null || isVillagerUid(terminalUid)) {
+            // Villager negotiations are per-player and own no item to lock.
             return null;
         }
         for (TerminalSessionCore session : SESSIONS.values()) {
@@ -273,7 +321,7 @@ public final class TerminalSessionManagerCore {
         flush();
     }
 
-    /** Timeout self-destruct: destroy the terminal if the owner is online; else remember the uid for the next open. */
+    /** Timeout end: villager sessions only release the lock/UI; item sessions destroy the terminal if the owner is online, else remember the uid for the next open. */
     private static void destroyTerminal(MinecraftServer server, TerminalSessionCore session) {
         Hooks h = hooks();
         // Corrupted persisted uuid must not crash the tick.
@@ -282,6 +330,17 @@ public final class TerminalSessionManagerCore {
             player = server.getPlayerList().getPlayer(UUID.fromString(session.playerUuid()));
         } catch (IllegalArgumentException e) {
             player = null;
+        }
+        if (isVillagerUid(session.uid())) {
+            // Villager talks own no item: never touch inventories or
+            // DESTROYED_UIDS, just drop the session binding and tell the
+            // owner the dealer walked away.
+            if (player != null) {
+                h.sendSystemMessage(player, "csgobox.terminal.sys.timeout");
+            }
+            OPEN_UID.remove(session.playerUuid(), session.uid());
+            dirty = true;
+            return;
         }
         if (player != null) {
             boolean destroyedAny = false;

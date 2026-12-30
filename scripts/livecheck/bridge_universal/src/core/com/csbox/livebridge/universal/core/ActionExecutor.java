@@ -4,9 +4,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 
+import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import static com.csbox.livebridge.universal.core.Reflect.MISSING;
 import static com.csbox.livebridge.universal.core.Reflect.boolVal;
@@ -19,6 +23,7 @@ import static com.csbox.livebridge.universal.core.Reflect.loadClass;
 import static com.csbox.livebridge.universal.core.Reflect.newInstance;
 import static com.csbox.livebridge.universal.core.Reflect.publicMethod;
 import static com.csbox.livebridge.universal.core.Reflect.staticCall;
+import static com.csbox.livebridge.universal.core.Reflect.staticCallT;
 import static com.csbox.livebridge.universal.core.Reflect.staticField;
 import static com.csbox.livebridge.universal.core.Reflect.str;
 
@@ -104,6 +109,8 @@ final class ActionExecutor {
                 return doKey(mc, req);
             case "close":
                 return doClose(mc);
+            case "screenshot":
+                return doScreenshot(mc, req);
             case "use_item":
                 return doUseItem(mc);
             case "use_block":
@@ -117,7 +124,7 @@ final class ActionExecutor {
             case "stop":
                 return doStop(mc);
             default:
-                throw fail("unknown action: " + action + " (supported: command, chat, click, mouse_down, mouse_up, mouse_move, scroll, key, close, use_item, use_block, select_slot, open_bulk, open_screen, stop)");
+                throw fail("unknown action: " + action + " (supported: command, chat, click, mouse_down, mouse_up, mouse_move, scroll, key, close, screenshot, use_item, use_block, select_slot, open_bulk, open_screen, stop)");
         }
     }
 
@@ -550,6 +557,50 @@ final class ActionExecutor {
         JsonObject r = new JsonObject();
         r.addProperty("closed", true);
         addScreenAfter(r, mc);
+        return r;
+    }
+
+    /**
+     * Grabs the real framebuffer through vanilla's own Screenshot.grab path,
+     * which is faithful on every platform (GDI window capture returns a blank
+     * GL surface). The PNG is written on the IO pool, so the caller polls the
+     * returned directory. Covers 1.18.2/1.20.1/1.21.1 (4-arg grab) and 26.x
+     * (5-arg grab with downscale factor), with a 3-arg fallback.
+     */
+    private static JsonElement doScreenshot(Object mc, JsonObject req) {
+        String name = optString(req, "name", "csbox-livecheck");
+        Class<?> shotCls = loadClass("net.minecraft.client.Screenshot");
+        if (shotCls == null) {
+            throw fail("net.minecraft.client.Screenshot not found");
+        }
+        Object gameDir = field(mc, "gameDirectory");
+        if (!(gameDir instanceof File dir)) {
+            throw fail("Minecraft.gameDirectory not available");
+        }
+        Object target = call(mc, "getMainRenderTarget");
+        if (target == null || target == MISSING) {
+            throw fail("Minecraft.getMainRenderTarget not available");
+        }
+        Consumer<Object> noop = ignored -> {
+        };
+        List<String> errors = new ArrayList<>();
+        Object shotDir = staticField(shotCls, "SCREENSHOT_DIR");
+        String subDir = shotDir instanceof String s ? s : "screenshots";
+        String effectiveName = name;
+        boolean ok = staticCallT(shotCls, "grab", errors, dir, name, target, noop) != MISSING;
+        if (!ok) {
+            ok = staticCallT(shotCls, "grab", errors, dir, name, target, 1, noop) != MISSING;
+        }
+        if (!ok) {
+            effectiveName = null;
+            ok = staticCallT(shotCls, "grab", errors, dir, target, noop) != MISSING;
+        }
+        if (!ok) {
+            throw fail("no compatible Screenshot.grab signature: " + errors);
+        }
+        JsonObject r = new JsonObject();
+        r.addProperty("dir", new File(dir, subDir).getAbsolutePath());
+        r.addProperty("name", effectiveName);
         return r;
     }
 

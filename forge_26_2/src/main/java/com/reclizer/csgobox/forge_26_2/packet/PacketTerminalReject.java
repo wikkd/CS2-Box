@@ -50,17 +50,21 @@ public record PacketTerminalReject(int round) implements CustomPacketPayload {
             if (!(context.getSender() instanceof ServerPlayer sp)) {
                 return;
             }
+            // Resolve the open screen's session by its binding (item uid or
+            // villager uid). A hotbar switch mid-screen can never reject a
+            // different terminal than the one on screen.
+            String openUid = TerminalSessionManager.openUidOf(sp.getStringUUID());
+            if (openUid == null) {
+                return;
+            }
+            boolean villagerMode = TerminalSessionManager.isVillagerUid(openUid);
             ItemStack held = sp.getMainHandItem();
-            if (!(held.getItem() instanceof ItemTerminal)) {
+            if (!villagerMode
+                    && (!(held.getItem() instanceof ItemTerminal)
+                        || !openUid.equals(ItemCsgoBox.getTerminalUid(held)))) {
                 return;
             }
-            // The rejected negotiation must be the one whose screen is open:
-            // a hotbar switch mid-screen would otherwise reject (and on round
-            // 5, destroy) a DIFFERENT terminal the player is not looking at.
-            if (!TerminalSessionManager.isOpenBinding(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held))) {
-                return;
-            }
-            TerminalSession session = TerminalSessionManager.getByUid(sp, ItemCsgoBox.getTerminalUid(held));
+            TerminalSession session = TerminalSessionManager.getByUid(sp, openUid);
             if (session == null || session.isFinished()
                     || session.model().round() != message.round()) {
                 return;
@@ -75,14 +79,17 @@ public record PacketTerminalReject(int round) implements CustomPacketPayload {
             }
             session.model().rejectForced(worldMs);
             if (session.model().status() == NegotiationModel.Status.FAILED) {
-                // 谈崩（第 5 轮拒绝）与超时一致：终端机物品本身销毁并立即释放锁。
-                TerminalSessionManager.removeByUid(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held));
-                TerminalSessionManager.clearOpenIf(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held));
-                held.setCount(0);
-                sp.sendSystemMessage(Component.translatable("csgobox.terminal.sys.broke"));
-                if (CsgoBox.CONFIG.enableAchievements()) {
-                    TerminalBrokeTrigger.INSTANCE.trigger(sp);
+                // Item sessions destroy the terminal machine; villager talks own no
+                // item, so only the session lock is released.
+                TerminalSessionManager.removeByUid(sp.getStringUUID(), openUid);
+                TerminalSessionManager.clearOpenIf(sp.getStringUUID(), openUid);
+                if (!villagerMode) {
+                    held.setCount(0);
+                    if (CsgoBox.CONFIG.enableAchievements()) {
+                        TerminalBrokeTrigger.INSTANCE.trigger(sp);
+                    }
                 }
+                sp.sendSystemMessage(Component.translatable("csgobox.terminal.sys.broke"));
             } else {
                 TerminalSessionManager.markDirty();
             }

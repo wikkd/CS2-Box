@@ -1,5 +1,8 @@
 package com.reclizer.csgobox.fabric_26_1_2.event;
 
+import com.reclizer.csgobox.fabric_26_1_2.villager.ModVillagers;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.world.entity.npc.villager.Villager;
 import com.reclizer.csgobox.mcshared.util.WorldClock;
 import com.reclizer.csgobox.logic.OpenBlockGuard;
 import com.reclizer.csgobox.fabric_26_1_2.CsgoBox;
@@ -61,6 +64,20 @@ public final class ModEvents {
         ServerTickEvents.START_SERVER_TICK.register(ModEvents::serverTick);
         // v2.1.1 RP-04: chest / structure-loot roll on first open (handler below).
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> rightClickBlock(player, level, hitResult.getBlockPos()));
+        // Server-side half of the arms-dealer interaction: non-sneak
+        // right-clicks are consumed so the vanilla trade UI cannot open; the
+        // client half (CsgoBoxClient) opens the terminal screen and returns
+        // FAIL so no vanilla interact packet is sent in the first place.
+        // Sneak-right-click passes through to the vanilla trade list.
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
+            if (level.isClientSide() || player.isShiftKeyDown()) {
+                return InteractionResult.PASS;
+            }
+            if (!(entity instanceof Villager villager) || !ModVillagers.isArmsDealer(villager)) {
+                return InteractionResult.PASS;
+            }
+            return InteractionResult.FAIL;
+        });
     }
 
     /** Rolls each matching box definition independently when a configured entity dies. */

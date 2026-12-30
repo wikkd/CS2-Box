@@ -2,10 +2,11 @@
 """window_shot.py — 真实客户端窗口的像素截取与差分（视觉回归的最小闭环）
 
 LiveCheck 只能断言「屏幕类名 / 菜单字段」，无法发现「背景全黑」「模型没画」
-「文字压成一团」这类纯视觉回归。本模块用 Windows GDI 的
-`PrintWindow(PW_RENDERFULLCONTENT)` 抓取客户端窗口像素（GLFW/OpenGL 窗口在
-Windows 10+ 上通常可抓；抓不到时返回全黑，由调用方判定为跳过而不是失败），
-并提供：
+「文字压成一团」这类纯视觉回归。首选路径是 LiveBridge 的 `screenshot`
+动作（游戏内 `Screenshot.grab`，跨平台真实帧缓冲）；本模块提供窗口级兜底：
+Windows 用 GDI `PrintWindow(PW_RENDERFULLCONTENT)`, macOS 用 `screencapture`
+按前台窗口区域抓取（GLFW/OpenGL 窗口在 Windows 上可能抓成全黑，由调用方
+判定为跳过而不是失败），并提供：
 
 - `capture(pid, out_path)`：截图 + 统计（均值/标准差/纯黑占比）；
 - `compare(a, b)`：两张图的平均绝对差与变化像素占比；
@@ -64,8 +65,45 @@ def _find_window(pid: int | None) -> int:
     return best[0] or title_match[0]
 
 
+def _mac_window_bounds(pid: int | None) -> str:
+    """Return 'x,y,w,h' for the largest frontmost window owned by pid on macOS."""
+    import subprocess
+
+    if pid is None:
+        script = ('tell application "System Events" to tell front process\n'
+                  '  set w to first window\n'
+                  '  return (item 1 of position of w as text) & "," & (item 2 of position of w as text) & "," & (item 1 of size of w as text) & "," & (item 2 of size of w as text)\n'
+                  'end tell')
+    else:
+        script = (f'tell application "System Events" to tell (first process whose unix id is {int(pid)})\n'
+                  '  set w to first window\n'
+                  '  return (item 1 of position of w as text) & "," & (item 2 of position of w as text) & "," & (item 1 of size of w as text) & "," & (item 2 of size of w as text)\n'
+                  'end tell')
+    r = subprocess.run(['osascript', '-e', script], capture_output=True, text=True, timeout=12)
+    bounds = (r.stdout or '').strip()
+    if r.returncode != 0 or not bounds:
+        raise RuntimeError(f'no visible window for pid={pid}: {(r.stderr or "").strip()}')
+    return bounds
+
+
+def _capture_macos(pid: int | None, out_path) -> dict:
+    import subprocess
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    bounds = _mac_window_bounds(pid)
+    r = subprocess.run(['screencapture', '-x', '-R', bounds, str(out_path)],
+                       capture_output=True, text=True, timeout=20)
+    if r.returncode != 0 or not out_path.is_file():
+        raise RuntimeError(f'screencapture failed: {(r.stderr or "").strip()}')
+    return {'path': str(out_path), **stats(out_path), 'bounds': bounds}
+
+
 def capture(pid: int | None, out_path) -> dict:
     """Grab the client window into a PNG; returns image stats."""
+    if sys.platform == 'darwin':
+        return _capture_macos(pid, out_path)
+
     import ctypes
     from ctypes import wintypes
 

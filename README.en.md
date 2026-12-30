@@ -310,18 +310,18 @@ Crate data lives in `config/csbox/<boxId>.json` — **the file name is the box I
 | [docs/KUBEJS-EVENTS.md](./docs/KUBEJS-EVENTS.md) | KubeJS event reference |
 | [docs/BIOME-INTEGRATION.md](./docs/BIOME-INTEGRATION.md) | Make the arms-dealer cabin generate in modded biomes/villages (pure data + `add-biome.py`) |
 | [docs/SHADER-COMPAT.md](./docs/SHADER-COMPAT.md) | Iris/Oculus shader compat strategy and regression checklist (3D preview falls back to 2D) |
-| [docs/TESTING.md](./docs/TESTING.md) | Testing overview (nine-platform build matrix, six-platform GameTest, unit tests and manual regression entry points) |
-| [docs/TESTING-PIPELINE.md](./docs/TESTING-PIPELINE.md) | Test layers (L1–L5) and GameTest authoring notes |
+| [docs/TESTING.md](./docs/TESTING.md) | Testing overview (nine-platform build matrix, six-platform GameTest, unit tests and L4 runtime regression entry points) |
+| [docs/TESTING-PIPELINE.md](./docs/TESTING-PIPELINE.md) | Test layers (L1–L5), local one-command pipeline (L1–L3), cross-platform L4 commands and GameTest authoring notes |
 | [docs/CI-PROTECTION.md](./docs/CI-PROTECTION.md) | Branch protection and the 17 required checks |
 | [docs/PORTING-fabric.md](./docs/PORTING-fabric.md) | Fabric 1.21.1 porting notes (dev-environment limits and TACZ adaptation) |
 | [docs/PORTING-forge-1182.md](./docs/PORTING-forge-1182.md) | Forge 1.18.2 porting notes (API degradations and missing structures) |
 | [CHANGELOG.md](./CHANGELOG.md) | Release history |
 
 <details>
-<summary><strong>Design docs (RFCs / drafts)</strong></summary>
+<summary><strong>Designs &amp; protocols (status in each document header)</strong></summary>
 
-- [docs/DESIGN-rarity-mapping.md](./docs/DESIGN-rarity-mapping.md) — Rarity mapping protocol RFC (draft)
-- [docs/DESIGN-terminal-protocol.md](./docs/DESIGN-terminal-protocol.md) — Terminal negotiation generalization design (draft)
+- [docs/DESIGN-rarity-mapping.md](./docs/DESIGN-rarity-mapping.md) — Cross-mod rarity mapping protocol (landed: protocol + mapping table + nine-platform wiring; Apotheosis bridge deferred)
+- [docs/DESIGN-terminal-protocol.md](./docs/DESIGN-terminal-protocol.md) — Terminal negotiation → generic NPC interaction protocol (phase 1 landed: Arms Dealer villager negotiation)
 
 </details>
 

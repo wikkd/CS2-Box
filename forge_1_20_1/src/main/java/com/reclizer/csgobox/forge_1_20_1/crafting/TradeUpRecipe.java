@@ -51,6 +51,7 @@ public class TradeUpRecipe extends CustomRecipe {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
+        ItemCsgoBox.ensureRarity(stack);
         Integer grade = ItemCsgoBox.getGrade(stack);
         ResourceLocation boxId = ItemCsgoBox.getBoxId(stack);
         if (grade == null || boxId == null) {

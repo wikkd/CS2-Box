@@ -438,7 +438,9 @@ def _capture_visual(ctx, name: str) -> None:
             raise RuntimeError(result.get('error') or 'screenshot action failed')
         payload = result.get('result') or {}
         shot_dir = Path(payload.get('dir') or '')
-        prefix = payload.get('name') or f'csbox-{name}'
+        # A null name means the 3-arg vanilla grab fallback generated its own
+        # timestamped filename; match any fresh file in that directory.
+        prefix = payload.get('name') or '*'
         chosen = None
         deadline = time.time() + 8.0
         while time.time() < deadline and shot_dir.is_dir():

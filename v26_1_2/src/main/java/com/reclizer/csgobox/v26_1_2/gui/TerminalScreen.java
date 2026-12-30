@@ -101,15 +101,39 @@ public class TerminalScreen extends Screen {
     private final ItemStack terminalStack;
     /** Terminal item display name (config name or anvil rename). */
     private final Component terminalName;
+    /** Villager entity id for villager-initiated talks, 0 for item terminals. */
+    private final int villagerEntityId;
+    /** True when this screen negotiates with an arms-dealer villager (no item). */
+    private final boolean villagerMode;
 
     public TerminalScreen(ItemStack terminalStack) {
+        this(terminalStack, 0);
+    }
+
+    /** Villager-initiated negotiation: opens the same screen without a terminal item. */
+    public TerminalScreen(int villagerEntityId, Component villagerName) {
+        this(ItemStack.EMPTY, villagerEntityId, villagerName);
+    }
+
+    private TerminalScreen(ItemStack terminalStack, int villagerEntityId) {
+        this(terminalStack, villagerEntityId, terminalStack.getHoverName());
+    }
+
+    private TerminalScreen(ItemStack terminalStack, int villagerEntityId, Component terminalName) {
         super(Component.translatable("gui.csgobox.terminal.title"));
         OPEN_INSTANCE = this;
         this.terminalStack = terminalStack.copy();
-        this.terminalName = terminalStack.getHoverName();
+        this.terminalName = terminalName;
+        this.villagerEntityId = villagerEntityId;
+        this.villagerMode = villagerEntityId > 0;
+        sendOpen();
+    }
+
+    private void sendOpen() {
         ClientPacketListener conn = Minecraft.getInstance().getConnection();
         if (conn != null) {
-            conn.send(new ServerboundCustomPayloadPacket(new PacketTerminalOpen(this.terminalStack, requestId)));
+            conn.send(new ServerboundCustomPayloadPacket(new PacketTerminalOpen(
+                    terminalStack, requestId, villagerEntityId)));
         }
     }
 
@@ -133,9 +157,11 @@ public class TerminalScreen extends Screen {
         TerminalOfferItems.reset();
         // A stale reply from a previously opened terminal (or a server push)
         // must never leak into a different terminal's screen.
-        net.minecraft.resources.Identifier boxId = ItemCsgoBox.getBoxId(terminalStack);
-        if (boxId == null || !boxId.toString().equals(state.boxId())) {
-            return;
+        if (!villagerMode) {
+            net.minecraft.resources.Identifier boxId = ItemCsgoBox.getBoxId(terminalStack);
+            if (boxId == null || !boxId.toString().equals(state.boxId())) {
+                return;
+            }
         }
         this.stateReceived = true;
         this.terminalUid = state.terminalUid();
@@ -527,10 +553,7 @@ public class TerminalScreen extends Screen {
             stateReceived = false;
             requestId = System.nanoTime();
             openSentAtMs = worldNowMs();
-            ClientPacketListener conn = Minecraft.getInstance().getConnection();
-            if (conn != null) {
-                conn.send(new ServerboundCustomPayloadPacket(new PacketTerminalOpen(terminalStack, requestId)));
-            }
+            sendOpen();
         }
     }
 

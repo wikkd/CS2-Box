@@ -6,6 +6,9 @@ import java.util.stream.Collectors;
 import com.reclizer.csgobox.mcshared.terminal.TerminalSessionCore;
 import com.reclizer.csgobox.mcshared.terminal.TerminalSessionManagerCore;
 import com.reclizer.csgobox.mcshared.util.WorldClock;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.Villager;
+import com.reclizer.csgobox.fabric_1_21_1.villager.ModVillagers;
 import com.reclizer.csgobox.fabric_1_21_1.box.BoxDefinition;
 import com.reclizer.csgobox.fabric_1_21_1.box.BoxRegistry;
 import com.reclizer.csgobox.fabric_1_21_1.item.ItemCsgoBox;
@@ -106,6 +109,33 @@ public final class TerminalSessionManager {
     /** Active session for the player's terminal, creating one when none exists. */
     public static TerminalSession getOrCreate(ServerPlayer player, ItemStack terminalStack) {
         return wrap(TerminalSessionManagerCore.getOrCreate(player, terminalStack));
+    }
+
+    /** Active negotiation for an arms-dealer villager, or null when the target is invalid / unsellable. */
+    public static TerminalSession getOrCreateVillager(ServerPlayer player, int entityId) {
+        Entity entity = player.level().getEntity(entityId);
+        if (!(entity instanceof Villager villager) || villager.isRemoved() || !villager.isAlive()) {
+            return null;
+        }
+        if (player.distanceToSqr(villager) > 16.0D * 16.0D) {
+            return null;
+        }
+        ResourceLocation boxId = ModVillagers.terminalBoxFor(villager);
+        if (boxId == null) {
+            return null;
+        }
+        return wrap(TerminalSessionManagerCore.getOrCreateVillager(
+                player, villager.getUUID().toString(), boxId.toString()));
+    }
+
+    /** Uid the player's open negotiation screen is bound to, or null. */
+    public static String openUidOf(String playerUuid) {
+        return TerminalSessionManagerCore.openUidOf(playerUuid);
+    }
+
+    /** True when the uid belongs to a villager-initiated (non-item) session. */
+    public static boolean isVillagerUid(String uid) {
+        return TerminalSessionManagerCore.isVillagerUid(uid);
     }
 
     /** Record that the player's open terminal screen is bound to this uid. */

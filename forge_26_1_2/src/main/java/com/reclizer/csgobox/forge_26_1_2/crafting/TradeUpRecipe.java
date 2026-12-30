@@ -68,6 +68,7 @@ public class TradeUpRecipe extends CustomRecipe {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
+        ItemCsgoBox.ensureRarity(stack);
         Integer grade = stack.get(ItemCsgoBox.GRADE.get());
         Identifier boxId = stack.get(ItemCsgoBox.BOX_ID.get());
         if (grade == null || boxId == null) {
@@ -166,7 +167,7 @@ public class TradeUpRecipe extends CustomRecipe {
             return ItemStack.EMPTY;
         }
 
-        picked.set(ItemCsgoBox.GRADE.get(), plan.targetGrade());
+        ItemCsgoBox.setGrade(picked, plan.targetGrade());
         picked.set(ItemCsgoBox.BOX_ID.get(), boxId);
         // Fresh wear roll, same semantics as an open of the target grade.
         // 26.x drift: only DAMAGE is written (OpenService.applyWearDamage).

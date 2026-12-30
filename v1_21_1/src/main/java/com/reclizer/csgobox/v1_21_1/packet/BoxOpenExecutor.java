@@ -326,7 +326,7 @@ public final class BoxOpenExecutor {
         OpenBlockGuard.block(guardKey, player.level().getGameTime(), OpenBlockGuard.DEFAULT_COOLDOWN_TICKS);
 
         ItemStack stampedGive = giveItem.copy();
-        stampedGive.set(ItemCsgoBox.GRADE.get(), finalGrade);
+        ItemCsgoBox.setGrade(stampedGive, finalGrade);
         // v2.1.1 RP-01: rewards carry their source box (trade-up provenance;
         // same-box pooling keys off this stamp).
         if (boxId != null) {
@@ -720,7 +720,7 @@ public final class BoxOpenExecutor {
                 continue;
             }
             ItemStack toGive = r.resultItem().copy();
-            toGive.set(ItemCsgoBox.GRADE.get(), r.resultGrade());
+            ItemCsgoBox.setGrade(toGive, r.resultGrade());
             // v2.1.1 RP-01: rewards carry their source box (trade-up provenance).
             if (snapshot.boxId() != null) {
                 toGive.set(ItemCsgoBox.BOX_ID.get(), snapshot.boxId());

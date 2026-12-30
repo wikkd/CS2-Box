@@ -1,5 +1,6 @@
 package com.reclizer.csgobox.forge_1_20_1.item;
 
+import com.reclizer.csgobox.rarity.RarityProtocol;
 import com.reclizer.csgobox.box.BoxGrades;
 import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.forge_1_20_1.CsgoBox;
@@ -94,8 +95,55 @@ public class ItemCsgoBox extends Item {
         return null;
     }
 
+    /** Semantic rarity NBT tag (v2.2 rarity protocol, pre-component eras). */
+    public static final String TAG_RARITY = RarityProtocol.LEGACY_TAG;
+
     public static void setGrade(ItemStack stack, int grade) {
-        stack.getOrCreateTag().putInt(TAG_GRADE, grade);
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.putInt(TAG_GRADE, grade);
+        tag.putString(TAG_RARITY, RarityProtocol.semanticForGrade(grade));
+    }
+
+    /** Semantic rarity key carried by the stack, or null for unstamped items. */
+    public static String getSemanticRarity(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains(TAG_RARITY)) {
+            String stored = RarityProtocol.normalizeSemantic(tag.getString(TAG_RARITY));
+            if (stored != null) {
+                return stored;
+            }
+        }
+        Integer grade = getGrade(stack);
+        return grade == null ? null : RarityProtocol.semanticForGrade(grade);
+    }
+
+    /**
+     * Idempotent old-save migration: stamps the semantic rarity NBT tag on
+     * items that only carry a legacy grade.
+     */
+    public static String ensureRarity(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains(TAG_RARITY)) {
+            String stored = RarityProtocol.normalizeSemantic(tag.getString(TAG_RARITY));
+            if (stored != null) {
+                return stored;
+            }
+        }
+        Integer grade = getGrade(stack);
+        if (grade == null) {
+            return null;
+        }
+        String semantic = RarityProtocol.semanticForGrade(grade);
+        stack.getOrCreateTag().putString(TAG_RARITY, semantic);
+        return semantic;
+    }
+
+    /** Explicit semantic rarity override (protocol API; does not touch grade). */
+    public static void setRarity(ItemStack stack, String semantic) {
+        String normalized = RarityProtocol.normalizeSemantic(semantic);
+        if (normalized != null) {
+            stack.getOrCreateTag().putString(TAG_RARITY, normalized);
+        }
     }
 
     public static String getTerminalUid(ItemStack stack) {

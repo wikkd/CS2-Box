@@ -13,7 +13,7 @@
 | L1 平台冒烟 | `PlatformSmokeTest`（JUnit 5，入口类可加载） | `./gradlew :<module>:test -Pactive_versions=<v>` | 九平台全部有 |
 | L2 构建矩阵 | `compileJava` + 平台单测 + `checkDistSafety`（Fabric 跳过）+ assemble + jar 内容 + 热类字节码检查 | `.github/workflows/build.yml` / `scripts/local-test-pipeline.sh --layer l2` | 九平台 |
 | L3 GameTest | 真实专用服务器内跑服务端权威链路 | `./gradlew :<module>:gameTestServer -Pactive_versions=<v>` / `.github/workflows/gametest.yml` | 六平台（见下表） |
-| L4 运行时回归 | 生产 jar boot、GUI/动画/多人同步、LiveCheck | `docs/RELEASE.md` §3、`docs/RUNTIME-UI-TESTING.md`、`docs/LIVECHECK.md` | 发布前人工/脚本 |
+| L4 运行时 E2E | scope + 落盘、真实客户端/专用服 LiveCheck（14 场景 + 视觉/性能探针）、生产 jar boot、GUI/动画/多人同步人工抽查 | `scripts/test-scope-l4.sh`、`scripts/livecheck/`、`docs/RELEASE.md` §3、`docs/RUNTIME-UI-TESTING.md`、`docs/LIVECHECK.md` | 自动化（Windows / macOS）+ 发布前人工 |
 | L5 渠道 soak | beta 渠道 + 社区反馈 | `docs/RELEASE.md` | 发布后 |
 
 本地一键串行入口：`scripts/local-test-pipeline.sh`（L1/L2/L3，自动做并发探测与负载门，
@@ -181,8 +181,12 @@ GUI 渲染、动画、音效、多人同步与生产 SRG jar 无法由 L1–L3 �
 - GUI 自动化（CGEvent 驱动 + 帧缓冲像素断言）：`docs/RUNTIME-UI-TESTING.md`；
 - 真实客户端 LiveCheck（生产客户端 + 专用服）：`docs/LIVECHECK.md`、
   `docs/LIVECHECK-REPORT.md`、`docs/LIVECHECK-ALL-VERSIONS.md`；
-- scope + 进服落盘 L4：`scripts/test-scope-l4.sh`（Windows / Git Bash，说明见
-  `docs/AGENT-KNOWLEDGE/RECIPE-AND-TESTING.md`）。
+- scope + 进服落盘 L4：`scripts/test-scope-l4.sh`（Windows / Git Bash / macOS / Linux 通用，
+  需 `JOIN_ATTEMPTS=5` 与 dev 服 RCON 配置；命令见 `docs/TESTING-PIPELINE.md`「本机完整测试流程」，
+  夹具与阶段说明见 `docs/AGENT-KNOWLEDGE/RECIPE-AND-TESTING.md`）。
+- macOS / Linux 联机同步 L4：`scripts/livecheck/print_run.gradle` + `dev_platform.py` +
+  `bridge_universal/build.py` + `run_version_sync.py`（universal LiveBridge + 本机 dev 客户端/专用服，
+  14 个联机同步场景全绿；命令见 `docs/TESTING-PIPELINE.md`「本机完整测试流程」）。
 
 ## 7. 调试失败的测试
 

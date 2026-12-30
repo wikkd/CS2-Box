@@ -1,5 +1,8 @@
 package com.reclizer.csgobox.v26_2.item;
 
+import java.util.Locale;
+import com.reclizer.csgobox.rarity.RarityProtocol;
+import com.reclizer.csgobox.rarity.RarityMapRegistry;
 import com.reclizer.csgobox.box.BoxGrades;
 import com.reclizer.csgobox.box.BoxOdds;
 import com.reclizer.csgobox.v26_2.CsgoBox;
@@ -109,6 +112,79 @@ public class ItemCsgoBox extends Item {
                             .persistent(Codec.STRING)
                             .networkSynchronized(ByteBufCodecs.STRING_UTF8)
                             .build());
+
+    /**
+     * v2.2 rarity protocol (docs/DESIGN-rarity-mapping.md): semantic rarity
+     * key written alongside the grade on every opened item
+     * (consumer/industrial/mil_spec/restricted/classified). External mods
+     * read this instead of re-deriving rarity from item ids.
+     */
+    public static final Supplier<DataComponentType<String>> RARITY =
+            BOX_DATA_COMPONENTS.register("rarity", () ->
+                    DataComponentType.<String>builder()
+                            .persistent(Codec.STRING)
+                            .networkSynchronized(ByteBufCodecs.STRING_UTF8)
+                            .build());
+
+    /** Semantic rarity key carried by the stack, or null for unstamped items. */
+    public static String getSemanticRarity(ItemStack stack) {
+        String stored = RarityProtocol.normalizeSemantic(stack.get(RARITY.get()));
+        if (stored != null) {
+            return stored;
+        }
+        Integer grade = stack.get(GRADE.get());
+        return grade == null ? null : RarityProtocol.semanticForGrade(grade);
+    }
+
+    /**
+     * Idempotent old-save migration: stamps the semantic rarity component on
+     * items that only carry a legacy GRADE, deriving it from the grade.
+     */
+    public static String ensureRarity(ItemStack stack) {
+        String stored = RarityProtocol.normalizeSemantic(stack.get(RARITY.get()));
+        if (stored != null) {
+            return stored;
+        }
+        Integer grade = stack.get(GRADE.get());
+        if (grade == null) {
+            return null;
+        }
+        String semantic = RarityProtocol.semanticForGrade(grade);
+        stack.set(RARITY.get(), semantic);
+        applyVanillaRarity(stack, grade);
+        return semantic;
+    }
+
+    /**
+     * Canonical grade stamping exit: writes the legacy grade, the semantic
+     * rarity component and the optional data-driven vanilla target rarity.
+     */
+    public static void setGrade(ItemStack stack, int grade) {
+        stack.set(GRADE.get(), grade);
+        String semantic = RarityProtocol.semanticForGrade(grade);
+        stack.set(RARITY.get(), semantic);
+        applyVanillaRarity(stack, grade);
+    }
+
+    /** Explicit semantic rarity override (protocol API; does not touch grade). */
+    public static void setRarity(ItemStack stack, String semantic) {
+        String normalized = RarityProtocol.normalizeSemantic(semantic);
+        if (normalized != null) {
+            stack.set(RARITY.get(), normalized);
+        }
+    }
+
+    private static void applyVanillaRarity(ItemStack stack, int grade) {
+        String mapped = RarityMapRegistry.resolveForGrade(RarityProtocol.VANILLA_TARGET, grade);
+        if (mapped == null) {
+            return;
+        }
+        try {
+            stack.set(DataComponents.RARITY, Rarity.valueOf(mapped.trim().toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException ignored) {
+            // Unknown vanilla rarity name: the semantic component still applies.
+        }
+    }
 
     public static void registerDataComponents(IEventBus bus) {
         BOX_DATA_COMPONENTS.register(bus);

@@ -4,7 +4,9 @@ import com.reclizer.csgobox.v1_21_1.item.ItemCsgoBox;
 import com.reclizer.csgobox.v1_21_1.box.BoxDefinition;
 import com.reclizer.csgobox.v1_21_1.sounds.ModSounds;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -55,5 +57,22 @@ public final class BoxScreenOpener {
             }
             mc.execute(() -> mc.setScreen(new TerminalBootScreen(stack.copy())));
         }
+    }
+
+    /** Opens the bargaining screen for an arms-dealer villager (no terminal item involved). */
+    public static void openVillagerTerminal(Villager villager) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        if (mc.player != null) {
+            float vol = 1.0F;
+            if (vol > 0) {
+                mc.player.playSound(ModSounds.TERMINAL_OPEN_UI.get(), vol * 10F, 1F);
+            }
+        }
+        int entityId = villager.getId();
+        Component name = villager.getDisplayName();
+        mc.execute(() -> mc.setScreen(new TerminalScreen(entityId, name)));
     }
 }

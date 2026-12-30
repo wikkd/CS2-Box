@@ -101,6 +101,7 @@ public class ArmoryRecyclerBlockEntity extends BaseContainerBlockEntity implemen
             resetProgress();
             return;
         }
+        ItemCsgoBox.ensureRarity(in);
         Integer grade = ItemCsgoBox.getGrade(in);
         int yield = grade != null && grade >= 1 && grade <= com.reclizer.csgobox.box.BoxGrades.MAX_GRADES
                 ? yieldForStack(in, level.getRandom()::nextInt) : 0;

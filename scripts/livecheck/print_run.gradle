@@ -1,0 +1,57 @@
+// Export runClient / runServer JavaExec launch configs for dev_platform.py.
+// Usage:
+//   ./gradlew :<module>:printLivecheckRun -Pactive_versions=<v> -PrunTarget=:<module> \
+//     -I scripts/livecheck/print_run.gradle --console=plain --max-workers=2 \
+//     > build/livecheck/runconf-<module>.txt
+//   python3 scripts/livecheck/dev_platform.py --platform <module> \
+//     --import-runconf build/livecheck/runconf-<module>.txt
+def target = providers.gradleProperty('runTarget').orNull
+if (target != null) {
+    allprojects { p ->
+        if (p.path == target) {
+            p.afterEvaluate {
+                p.tasks.register('printLivecheckRun') {
+                    group = 'livecheck'
+                    description = 'Print runClient/runServer config JSON for LiveCheck direct launch'
+                    doLast {
+                        def out = [:]
+                        ['runClient', 'runServer'].each { tname ->
+                            def t = p.tasks.findByName(tname)
+                            if (t instanceof JavaExec) {
+                                def exe = null
+                                try {
+                                    def launcher = t.javaLauncher.orNull
+                                    if (launcher != null) exe = launcher.executablePath.asFile.path
+                                } catch (Exception ignored) {}
+                                if (exe == null) {
+                                    try { exe = t.executable } catch (Exception ignored) {}
+                                }
+                                def cp = null
+                                try { cp = t.classpath.asPath } catch (Exception ignored) {}
+                                out[t.name] = [
+                                    mainClass: t.mainClass.orNull,
+                                    executable: exe,
+                                    workingDir: t.workingDir ? t.workingDir.absolutePath : null,
+                                    args: t.args ? new ArrayList<String>(t.args) : [],
+                                    jvmArgs: t.jvmArgs ? new ArrayList<String>(t.jvmArgs) : [],
+                                    systemProperties: t.systemProperties ? new HashMap<String, Object>(t.systemProperties) : [:],
+                                    // Export only mod-discovery env entries (e.g. MOD_CLASSES),
+                                    // never the full inherited environment (may contain secrets).
+                                    env: (t.environment ?: [:]).findAll { k, v ->
+                                        String ks = String.valueOf(k)
+                                        ks == 'MOD_CLASSES' || ks.equalsIgnoreCase('fml.modFolders') ||
+                                        ks.toUpperCase(java.util.Locale.ROOT).contains('MOD_CLASSES')
+                                    },
+                                    classpath: cp,
+                                ]
+                            }
+                        }
+                        println 'LC_RUN_JSON_BEGIN'
+                        println groovy.json.JsonOutput.toJson(out)
+                        println 'LC_RUN_JSON_END'
+                    }
+                }
+            }
+        }
+    }
+}

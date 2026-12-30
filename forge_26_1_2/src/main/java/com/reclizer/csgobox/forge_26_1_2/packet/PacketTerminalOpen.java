@@ -20,7 +20,12 @@ import net.minecraftforge.event.network.CustomPayloadEvent;
  * after a completed buy / five rejects) so the screen resumes exactly where
  * the player left off.
  */
-public record PacketTerminalOpen(ItemStack terminalStack, long requestId) implements CustomPacketPayload {
+public record PacketTerminalOpen(ItemStack terminalStack, long requestId, int villagerEntityId) implements CustomPacketPayload {
+
+    /** Item-mode open (terminal stack on the hotbar, no villager). */
+    public PacketTerminalOpen(ItemStack terminalStack, long requestId) {
+        this(terminalStack, requestId, 0);
+    }
 
     public static final Type<PacketTerminalOpen> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(CsgoBox.MODID, "terminal_open"));
@@ -33,10 +38,11 @@ public record PacketTerminalOpen(ItemStack terminalStack, long requestId) implem
     private static void write(RegistryFriendlyByteBuf buf, PacketTerminalOpen packet) {
         ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, packet.terminalStack);
         buf.writeLong(packet.requestId);
+        buf.writeVarInt(packet.villagerEntityId);
     }
 
     private static PacketTerminalOpen read(RegistryFriendlyByteBuf buf) {
-        return new PacketTerminalOpen(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), buf.readLong());
+        return new PacketTerminalOpen(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf), buf.readLong(), buf.readVarInt());
     }
 
     @Override
@@ -47,6 +53,18 @@ public record PacketTerminalOpen(ItemStack terminalStack, long requestId) implem
     public static void handleServer(final PacketTerminalOpen message, final CustomPayloadEvent.Context context) {
         context.enqueueWork(() -> {
             if (!(context.getSender() instanceof ServerPlayer sp)) {
+                return;
+            }
+            if (message.villagerEntityId > 0) {
+                // Villager-initiated negotiation: no item on the hotbar, the
+                // server validates the entity and resolves its terminal box.
+                TerminalSession session = TerminalSessionManager.getOrCreateVillager(sp, message.villagerEntityId);
+                if (session != null) {
+                    TerminalSessionManager.bindOpen(sp.getStringUUID(), session.uid());
+                    Networking.INSTANCE.reply(PacketTerminalState.fromSession(session, message.requestId()), context);
+                } else {
+                    Networking.INSTANCE.reply(PacketTerminalState.unreachable(null, null, message.requestId()), context);
+                }
                 return;
             }
             ItemStack held = sp.getMainHandItem();

@@ -14,6 +14,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 
 import com.reclizer.csgobox.box.PriceTable;
 import com.reclizer.csgobox.box.ServerIdentity;
+import com.reclizer.csgobox.rarity.RarityMap;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -564,7 +565,9 @@ public final class CsboxCommandCore {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.json")) {
             for (Path p : stream) {
                 String name = p.getFileName().toString();
-                if (name.startsWith("_")) continue;
+                // Underscore-prefixed files are mod metadata; rarity_map.json is
+                // the RarityProtocol config, not a box definition.
+                if (name.startsWith("_") || RarityMap.FILE_NAME.equals(name)) continue;
                 ValidationReport r = h.validateFile(p);
                 if (r.ok()) {
                     ok++;

@@ -3,6 +3,11 @@
 > 按「玩家 → 配置 → 开发 → 测试 → 兼容 → 设计」分层。agent 协作守则与构建命令在仓库根
 > `AGENTS.md`；版本历史在根 `CHANGELOG.md`；已废弃文档见 [archive/](archive/README.md)
 > （归档规则同页）。文档默认纯文本排版，不用 emoji。
+>
+> 测试分层口径以 [TESTING-PIPELINE.md](TESTING-PIPELINE.md) 为准：L1–L3 为本机一键
+> `scripts/local-test-pipeline.sh`；L4 为运行时 E2E（`scripts/test-scope-l4.sh` +
+> `scripts/livecheck/`，Windows / macOS 通用，需单独启动真实客户端与专用服）；
+> L5 始终指发布渠道 soak，不指代 LiveCheck 套件。
 
 ## 玩家文档
 
@@ -47,10 +52,10 @@
 
 | 文档 | 内容 |
 |---|---|
-| [TESTING.md](TESTING.md) | 测试总览 |
-| [TESTING-PIPELINE.md](TESTING-PIPELINE.md) | 测试分层（L1–L5）与 GameTest 编写须知 |
+| [TESTING.md](TESTING.md) | 测试总览与实操入口 |
+| [TESTING-PIPELINE.md](TESTING-PIPELINE.md) | 测试分层（L1–L5）、本机一键流程（L1–L3）与 L4 双平台命令、GameTest 编写须知 |
 | [RUNTIME-UI-TESTING.md](RUNTIME-UI-TESTING.md) | 运行时 UI 回归清单 |
-| [LIVECHECK.md](LIVECHECK.md) | 真实客户端 `D:\minceraft` + 专用服务端 LiveCheck（随机联动模组排列、收包/同步） |
+| [LIVECHECK.md](LIVECHECK.md) | 真实客户端 + 专用服务端 LiveCheck（Windows 生产式排列矩阵 / macOS dev 移植套件）与 LiveBridge |
 | [LIVECHECK-REPORT.md](LIVECHECK-REPORT.md) | LiveCheck 首轮结果（2026-12-23，83 PASS / 0 FAIL / 1 WARN） |
 | [LIVECHECK-ALL-VERSIONS.md](LIVECHECK-ALL-VERSIONS.md) | 九平台 LiveCheck 全版本回归记录 |
 | [TEST-REPORT-2.1.1.md](TEST-REPORT-2.1.1.md) | 2.1.1 发布前测试报告历史快照（2026-12-23，571 用例） |
@@ -68,12 +73,12 @@
 | [SHADER-COMPAT.md](SHADER-COMPAT.md) | Shader 模组兼容（Iris/Oculus 降级） |
 | [MODERN-UI-COMPAT.md](MODERN-UI-COMPAT.md) | Modern UI 软兼容 |
 
-## 设计 RFC（待评审）
+## 设计与协议（落地状态见各文档头部）
 
 | 文档 | 内容 |
 |---|---|
-| [DESIGN-rarity-mapping.md](DESIGN-rarity-mapping.md) | 稀有度映射协议 RFC（草案） |
-| [DESIGN-terminal-protocol.md](DESIGN-terminal-protocol.md) | 终端机谈判通用化设计（草案） |
+| [DESIGN-rarity-mapping.md](DESIGN-rarity-mapping.md) | 跨模组稀有度映射协议（已落地：协议 + 映射表 + 九平台接线；Apotheosis 桥留作后续） |
+| [DESIGN-terminal-protocol.md](DESIGN-terminal-protocol.md) | 终端机谈判 → 通用 NPC 交互协议（阶段 1 已落地：村民军火商谈判化；阶段 2/3 为后续方向） |
 
 ## 内部规格
 

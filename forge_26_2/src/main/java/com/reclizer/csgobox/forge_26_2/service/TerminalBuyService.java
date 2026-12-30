@@ -55,24 +55,37 @@ public final class TerminalBuyService {
         if (sp.isRemoved() || !sp.isAlive()) {
             return invalid;
         }
-        // The player must still be holding the terminal that generated the offer.
+        // The purchase must belong to the session whose screen is open.
+        // Item mode still requires the held terminal and its uid; villager
+        // mode skips the hotbar check and takes the box from the session.
+        String openUid = TerminalSessionManager.openUidOf(sp.getStringUUID());
+        if (openUid == null) {
+            return invalid;
+        }
+        boolean villagerMode = TerminalSessionManager.isVillagerUid(openUid);
         ItemStack held = sp.getMainHandItem();
-        if (!(held.getItem() instanceof ItemTerminal)) {
-            return invalid;
-        }
-        Identifier heldBox = ItemCsgoBox.getBoxId(held);
-        Identifier sentBox = ItemCsgoBox.getBoxId(message.terminalStack());
-        if (heldBox == null || !heldBox.equals(sentBox)) {
-            return invalid;
-        }
-        // The purchase must belong to the terminal whose screen is open — a
-        // hotbar switch mid-screen would otherwise buy from (and destroy) a
-        // different terminal the player is not looking at.
-        if (!TerminalSessionManager.isOpenBinding(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held))) {
-            return invalid;
+        Identifier heldBox;
+        if (villagerMode) {
+            TerminalSession villagerSession = TerminalSessionManager.getByUid(sp, openUid);
+            if (villagerSession == null) {
+                return invalid;
+            }
+            heldBox = villagerSession.boxId();
+        } else {
+            if (!(held.getItem() instanceof ItemTerminal)) {
+                return invalid;
+            }
+            heldBox = ItemCsgoBox.getBoxId(held);
+            Identifier sentBox = ItemCsgoBox.getBoxId(message.terminalStack());
+            if (heldBox == null || !heldBox.equals(sentBox)) {
+                return invalid;
+            }
+            if (!openUid.equals(ItemCsgoBox.getTerminalUid(held))) {
+                return invalid;
+            }
         }
         // The offer must come from the locked session's current round.
-        TerminalSession session = TerminalSessionManager.getByUid(sp, ItemCsgoBox.getTerminalUid(held));
+        TerminalSession session = TerminalSessionManager.getByUid(sp, openUid);
         if (session == null || session.isFinished() || session.model().round() != message.offerRound()) {
             return invalid;
         }
@@ -182,7 +195,7 @@ public final class TerminalBuyService {
             }
         }
         if (boughtTierId != null) {
-            com.reclizer.csgobox.terminal.TierStockManager.consume(ItemCsgoBox.getBoxId(held).toString(), boughtTierId);
+            com.reclizer.csgobox.terminal.TierStockManager.consume(heldBox.toString(), boughtTierId);
         }
 
         if (!creative) {
@@ -194,7 +207,7 @@ public final class TerminalBuyService {
         toGive.setCount(1);
         // The wear comes from the server-sampled offer, never the client echo.
         OpenService.applyWearDamage(toGive, roundData.offer().wearVal());
-        toGive.set(ItemCsgoBox.GRADE.get(), grade);
+        ItemCsgoBox.setGrade(toGive, grade);
         // v2.1.1 RP-01: bought items carry their source box (trade-up provenance).
         toGive.set(ItemCsgoBox.BOX_ID.get(), heldBox);
         boolean added = sp.getInventory().add(toGive);
@@ -208,9 +221,11 @@ public final class TerminalBuyService {
         }
         // A purchase consumes the terminal machine: the item and its uid are
         // destroyed, and the session lock is released immediately.
-        TerminalSessionManager.removeByUid(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held));
-        TerminalSessionManager.clearOpenIf(sp.getStringUUID(), ItemCsgoBox.getTerminalUid(held));
-        held.setCount(0);
+        TerminalSessionManager.removeByUid(sp.getStringUUID(), openUid);
+        TerminalSessionManager.clearOpenIf(sp.getStringUUID(), openUid);
+        if (!villagerMode) {
+            held.setCount(0);
+        }
         TerminalBuyEvent.BUS.fire(new TerminalBuyEvent(sp, grade, price, roundData.offer().wearVal(), toGive.copy(), message.offerRound()));
         return new PacketTerminalBuyResult(message.requestId(),
                 PacketTerminalBuyResult.RESULT_SUCCESS, toGive, grade);

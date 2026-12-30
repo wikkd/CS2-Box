@@ -19,6 +19,7 @@
 #   scripts/local-test-pipeline.sh                         # L1 + L2 + L3 全量
 #   scripts/local-test-pipeline.sh --release               # 发布口径组装（SRG/remapJar）
 #   scripts/local-test-pipeline.sh --rerun --continue      # 强制重跑且失败不中断
+#   scripts/local-test-pipeline.sh --from-failed           # 仅重跑最近一次失败的层/平台
 #
 # 选项:
 #   --layer <l1|l2|l3|l1,l2,l3|all>   默认 all
@@ -28,6 +29,8 @@
 #   --rerun                           Gradle 加 --rerun-tasks（拒绝 UP-TO-DATE 假绿）
 #   --release                         L2 组装任务改用发布产物（renameJar / build）
 #   --continue                        某阶段失败后继续后续阶段（最终仍返回非零）
+#   --net-retries <n>                 仅网络/DNS 类 Gradle 失败的重试次数（默认 2）
+#   --from-failed[=<目录>]            读取最近一次（或指定）summary.txt，仅重跑失败层/平台
 #   --force-load                      忽略负载阈值（仍执行并发探测）
 #   -h|--help                         显示本说明
 #
@@ -58,31 +61,79 @@ PLATFORMS=(
 )
 
 LAYERS="l1 l2 l3"
+EXPLICIT_LAYER=0
+EXPLICIT_MODULE=0
 MODULE_FILTER=""
+FROM_FAILED=0
+RESUME_DIR=""
 DRY_RUN=0
 SKIP_ENV=0
 RERUN=0
 RELEASE_MODE=0
 CONTINUE_ON_FAIL=0
 FORCE_LOAD=0
+NET_RETRIES=2
 LOGDIR=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --layer=*)       LAYERS="${1#*=}"; shift ;;
-    --layer)         shift; [ $# -gt 0 ] || { echo "ERROR: --layer requires a value" >&2; exit 2; }; LAYERS="$1"; shift ;;
-    --module=*)      MODULE_FILTER="${1#*=}"; shift ;;
-    --module)        shift; [ $# -gt 0 ] || { echo "ERROR: --module requires a value" >&2; exit 2; }; MODULE_FILTER="$1"; shift ;;
+    --layer=*)       LAYERS="${1#*=}"; EXPLICIT_LAYER=1; shift ;;
+    --layer)         shift; [ $# -gt 0 ] || { echo "ERROR: --layer requires a value" >&2; exit 2; }; LAYERS="$1"; EXPLICIT_LAYER=1; shift ;;
+    --module=*)      MODULE_FILTER="${1#*=}"; EXPLICIT_MODULE=1; shift ;;
+    --module)        shift; [ $# -gt 0 ] || { echo "ERROR: --module requires a value" >&2; exit 2; }; MODULE_FILTER="$1"; EXPLICIT_MODULE=1; shift ;;
     --dry-run)       DRY_RUN=1; shift ;;
     --skip-env)      SKIP_ENV=1; shift ;;
     --rerun)         RERUN=1; shift ;;
     --release)       RELEASE_MODE=1; shift ;;
     --continue)      CONTINUE_ON_FAIL=1; shift ;;
+    --net-retries=*) NET_RETRIES="${1#*=}"; shift ;;
+    --net-retries)   shift; [ $# -gt 0 ] || { echo "ERROR: --net-retries requires a value" >&2; exit 2; }; NET_RETRIES="$1"; shift ;;
+    --from-failed)   FROM_FAILED=1; shift ;;
+    --from-failed=*) FROM_FAILED=1; RESUME_DIR="${1#*=}"; shift ;;
     --force-load)    FORCE_LOAD=1; shift ;;
-    -h|--help)       sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)       sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "ERROR: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+if [ "$FROM_FAILED" -eq 1 ]; then
+  if [ "$EXPLICIT_LAYER" -eq 1 ] || [ "$EXPLICIT_MODULE" -eq 1 ]; then
+    echo "ERROR: --from-failed 不能与 --layer / --module 同时使用" >&2
+    exit 2
+  fi
+  if [ -z "$RESUME_DIR" ]; then
+    RESUME_DIR="$(ls -dt local-tmp/test-pipeline-*/summary.txt 2>/dev/null | head -n 1)"
+    RESUME_DIR="${RESUME_DIR%/summary.txt}"
+  fi
+  [ -n "$RESUME_DIR" ] && [ -f "$RESUME_DIR/summary.txt" ] || {
+    echo "ERROR: 找不到可续跑的 summary.txt（目录: ${RESUME_DIR:-无}）" >&2
+    exit 2
+  }
+  fl_layers=""; fl_modules=""
+  while IFS= read -r line; do
+    case "$line" in
+      "FAIL  L1 "*) fl_layers="$fl_layers l1" ;;
+      "FAIL  L2 "*)
+        fl_layers="$fl_layers l2"
+        f_m="$(echo "$line" | awk '{print $3}')"
+        case "$f_m" in jar-contents|hot-class) ;; *) fl_modules="$fl_modules $f_m" ;; esac
+        ;;
+      "FAIL  L3 "*)
+        fl_layers="$fl_layers l3"
+        f_m="$(echo "$line" | awk '{print $3}')"
+        [ "$f_m" = "GameTest" ] && f_m="$(echo "$line" | awk '{print $4}')"
+        case "$f_m" in no|blocked) ;; *) fl_modules="$fl_modules $f_m" ;; esac
+        ;;
+    esac
+  done < "$RESUME_DIR/summary.txt"
+  LAYERS="$(echo "$fl_layers" | tr ' ' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ')"
+  MODULE_FILTER="$(echo "$fl_modules" | tr ' ' '\n' | awk 'NF && !seen[$0]++' | paste -sd, -)"
+  if [ -z "$LAYERS" ]; then
+    echo "上次运行（${RESUME_DIR}）无失败项，无需续跑。"
+    exit 0
+  fi
+  echo "续跑来源: $RESUME_DIR/summary.txt -> layers=$LAYERS module=${MODULE_FILTER:-all}"
+fi
 
 LAYERS="$(echo "$LAYERS" | tr ',' ' ')"
 if [ "$LAYERS" = "all" ]; then LAYERS="l1 l2 l3"; fi
@@ -150,8 +201,26 @@ run_step() {
   esac
   echo "  \$ $*"
   if [ -n "$logfile" ]; then
-    "$@" > "$logfile" 2>&1
-    local rc=$?
+    local attempt=0 rc=1
+    while [ "$attempt" -le "$NET_RETRIES" ]; do
+      "$@" > "$logfile" 2>&1
+      rc=$?
+      [ "$rc" -eq 0 ] && break
+      # 仅对瞬时网络/DNS 下载错误重试；编译/测试/断言失败不重试，避免掩盖真问题。
+      # 并发信号优先，命中即终止（AGENTS.md）。
+      if [ "$attempt" -lt "$NET_RETRIES" ] && grep -qE 'UnresolvedAddressException|UnknownHostException|ConnectException|Failed to download|piston-meta\.mojang\.com|downloadLauncherManifest' "$logfile"; then
+        attempt=$((attempt + 1))
+        echo "  网络类失败，第 $attempt/$NET_RETRIES 次重试前复查并发信号..." >&2
+        probe_concurrency || {
+          echo "中途命中并发信号，终止本轮测试流程" >&2
+          record "FAIL" "$name" "并发协作探测命中（中途中止）"
+          finish
+        }
+        echo "  \$ $* (retry $attempt)"
+        continue
+      fi
+      break
+    done
     if [ "$rc" -eq 0 ]; then
       tail -n 6 "$logfile"
       record "PASS" "$name"
@@ -193,8 +262,9 @@ probe_concurrency() {
     hits+=("daemon 日志活跃: $(echo "$daemons" | tr '\n' '; ')")
   fi
   # 信号 3: 工作区源码近 60 秒内成批 mtime 变化（>=3 个文件）
+  # 排除 local-tmp/：该目录是日志/基线 worktree 等临时区，检出动作不代表他人在改产品源码。
   local src_count
-  src_count="$(find "$ROOT" -path '*/src/*' -type f -mmin -1 2>/dev/null | wc -l | tr -d ' ')"
+  src_count="$(find "$ROOT" -path '*/src/*' -not -path "$ROOT/local-tmp/*" -type f -mmin -1 2>/dev/null | wc -l | tr -d ' ')"
   if [ "$src_count" -ge 3 ]; then hits+=("源码近 60 秒批量变更 ($src_count 个文件)"); fi
   # 信号 4: 同一文件两次读取不一致需人工确认（脚本无法可靠自动判定）
 
@@ -213,7 +283,7 @@ probe_load() {
   cores="$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)"
   threshold="$(awk -v c="$cores" 'BEGIN { printf "%.1f", c * 1.5 }')"
   if [ "$FORCE_LOAD" -eq 1 ]; then
-    echo "机器负载: load1=$load1 / cores=$cores（--force-load 已忽略阈值）"
+    echo "机器负载: load1=$load1 / cores=${cores}（--force-load 已忽略阈值）"
     return 0
   fi
   if awk -v l="$load1" -v t="$threshold" 'BEGIN { exit !(l > t) }'; then

@@ -7,9 +7,12 @@
 ┌─ L1 静态/单测 ──── 每次 push ─── CI 自动，分钟级
 ├─ L2 平台编译 ──── 每次 push ─── CI 自动
 ├─ L3 GameTest ──── 每次 push ─── CI 自动，真实服务端内跑
-├─ L4 运行时回归 ── 发布前 ──── 人工清单（docs/RELEASE.md）
+├─ L4 运行时 E2E ── 发布前 ──── scope + LiveCheck 自动化（Windows/macOS）+ 人工清单
 └─ L5 渠道 soak ─── 每次发布 ─── beta 渠道 + 社区
 ```
+
+> 口径提醒：L5 专指发布渠道 soak；`scripts/livecheck/` 虽在 Windows 维护机历史上被称为
+> 「L5 Livecheck」，在本分层体系中归 **L4 运行时 E2E**，与 `scripts/test-scope-l4.sh` 同层。
 
 ## 本机完整测试流程（Local Pipeline）
 
@@ -23,6 +26,9 @@ scripts/local-test-pipeline.sh                         # L1 + L2 + L3 全量
 scripts/local-test-pipeline.sh --module forge_1_20_1   # 单平台 L2 + L3 快速回归
 scripts/local-test-pipeline.sh --release               # 发布口径组装（SRG renameJar / remapJar / build）
 scripts/local-test-pipeline.sh --rerun --continue      # 强制 --rerun-tasks，失败不中断
+scripts/local-test-pipeline.sh --net-retries 3         # 仅网络/DNS 类失败的重试次数（默认 2）
+scripts/local-test-pipeline.sh --from-failed           # 仅重跑最近一次失败的层/平台（收敛后快速收口）
+scripts/local-test-pipeline.sh --from-failed=local-tmp/test-pipeline-YYYYMMDD-HHMMSS  # 指定某次汇总
 ```
 
 **前置条件**：JDK 17 / 21 / 25 三个 toolchain（本机经 `~/.gradle/gradle.properties` 的
@@ -38,13 +44,44 @@ scripts/local-test-pipeline.sh --rerun --continue      # 强制 --rerun-tasks，
 `compileJava` / `test` / `checkDistSafety`（Fabric 无此任务）/ 组装任务，随后跑
 `check-jar-contents.py --module <m> --strict --require-all`；L2 末尾跑一次
 `check-hot-class-refs.py --bytecode-only`。L3 跳过三个上游受限平台（见下表），跳过项在汇总里显式记为 SKIP。
+本机经 TUN 加速器访问 Mojang/Forge 元数据偶发 `UnresolvedAddressException`；脚本对**仅网络类**
+Gradle 失败做有限重试（默认 2 次，每次重试前复查并发信号），编译/测试/断言失败一律不重试。
 
 **日志与汇总**：`local-tmp/test-pipeline-<时间戳>/<stage>-<module>.log` 与 `summary.txt`
 （`local-tmp/` 已 gitignore）。退出码 `0` 全绿、`1` 有阶段失败、`2` 前置不满足。
+`--from-failed` 从最近一次（或指定的）`summary.txt` 解析 `FAIL` 行，自动推导需要重跑的层与平台，
+与 `--layer` / `--module` 互斥；上次全绿时直接结束不启动 Gradle。
 
-**L4 / L5 范围的本地可得性**：`scripts/test-scope-l4.sh`（RCON + dev 客户端）、
-`scripts/livecheck/`（HMCL 生产客户端 + 专用服）按 Windows 维护机路径编写，macOS 上
-不纳入一键入口；需按 `docs/RELEASE.md` §3 人工清单或在该 Windows 环境单独执行。
+**L4 运行时回归的本地可得性（macOS / Windows 通用）**：`scripts/test-scope-l4.sh` 与
+`scripts/livecheck/` 已移植 macOS，不纳入 `local-test-pipeline.sh` 一键入口（它们会启动
+真实客户端与专用服，占用图形界面与 25565/25566、25576/25577、41521/41522 端口），需单独执行；
+L5 为发布渠道 soak，无本地命令。
+
+```bash
+# L4：scope + 配置同步落盘（基准平台 forge_1_20_1；run/server.properties 需
+# enable-rcon=true、rcon.password=csboxdev、rcon.port=25576）
+JOIN_ATTEMPTS=5 bash scripts/test-scope-l4.sh
+
+# L5：universal LiveBridge + dev 客户端/专用服全量 14 场景（先导出 runconf，
+# 务必保留 MOD_CLASSES 环境变量；见 scripts/livecheck/print_run.gradle）
+./gradlew :v1_21_1:printLivecheckRun -Pactive_versions=1.21.1 -PrunTarget=:v1_21_1 \
+  -I scripts/livecheck/print_run.gradle --console=plain --max-workers=2 --no-build-cache \
+  > build/livecheck/runconf-v1_21_1.txt
+python3 scripts/livecheck/dev_platform.py --platform v1_21_1 \
+  --import-runconf build/livecheck/runconf-v1_21_1.txt
+python3 scripts/livecheck/bridge_universal/build.py --module v1_21_1
+python3 scripts/livecheck/run_version_sync.py --platform v1_21_1 \
+  --out build/livecheck/sync-mac-v1_21_1
+```
+
+macOS 注意：① `print_run.gradle` 必须导出 `MOD_CLASSES`，否则 NeoForge `UserdevLocator`
+把 `build/resources/main` 当作独立 mod 根扫描，找不到 `@Mod` 类，导致 `CsgoBox` 不注册、
+`csbox=no` 启动超时；② 首次启动 `forge_1_20_1` 客户端会逐批下载约千个 Minecraft 资产，
+建议 `JOIN_TIMEOUT=600` 或在资产缓存完成后再跑；③ S15 视觉截图走 universal
+LiveBridge 的 `screenshot` 动作（原版 `Screenshot.grab`，覆盖 4/5/3 参签名），
+macOS 上同样产出真实帧缓冲 PNG，窗口级兜底在 Windows 走 GDI、macOS 走
+`screencapture`；④ 还原/夹具安装通过移动到 `build/livecheck/dev-backups/` 与
+`forge_1_20_1/build/l4-backups/` 替代批量删除，避免触发 safe-delete 保护。
 
 ## L1 — 静态检查与单元测试（`build.yml` → `common-test` job）
 
@@ -240,31 +277,36 @@ AGENTS.md，单次 Gradle 调用只能构建一个 MC 版本）。
     1.18.2 的 `MutableComponent` 也无 equals（彩色名是 § 码字面量，文本+style 颜色
     逐项比即可）。断言请用各套件里的 `definitionsEqual` 显式比较器。
 
-## L4 — 运行时回归（发布前人工）
+## L4 — 运行时 E2E（发布前自动化 + 人工清单）
 
-清单与口径见 `docs/RELEASE.md` 质量门。与自动化互补的两项重点：
+清单与口径见 `docs/RELEASE.md` 质量门。本层由自动化与人工抽查互补构成：
 
-- **生产 jar boot 冒烟**：`renameJar`（1.18.2 / 1.20.1 为 SRG 重映射产物
-  `-srg.jar`）后装进正式 NeoForge/Forge 服务端 boot——历史上 2.0.0-beta
-  `CriteriaTriggers.register` 事故即「dev 全绿、生产 remap 炸」，dev 链路
-  永远测不到这一层。
-- **双客户端连接同步**：专用服 + 2 客户端连入，检查
-  `Failed to synchronize registry data from server`（2.0.1 联机事故形态）。
-  无法自动化的原因：客户端 GL 表面抓取不在现有自动化工具射程内
-  （dev runClient 自动点连接同样受阻）；保留为人工清单项。
+- **scope + 配置同步落盘自动化**：`scripts/test-scope-l4.sh`（`forge_1_20_1` 基准，
+  Windows / Git Bash / macOS / Linux 通用），RCON 断言 + 真实客户端四腿进服；
+  命令见上文「本机完整测试流程」。
 - **LiveCheck（真实客户端 + 专用服务端，2026-12-23 新增）**：`scripts/livecheck/`
-  直接驱动 `D:\minceraft` 的 HMCL 生产式客户端与独立 NeoForge 21.1.268 服务端：
-  按 seed 随机排列/组合适配联动模组做真实 GUI 启动冒烟（含无 TACZ 等缺模组场景），
-  并覆盖真实客户端登录收包、配置/检视文字/报价上限同步、`/csbox reload` 在线更新、
-  开箱/终端/武器箱/回收机/批量等 E2E；`docs/LIVECHECK.md`、`scripts/livecheck/README.md`。
-  这是对上述人工清单的自动化补充，不替代真实双客户端/GL 人工抽查。
-- **LiveCheck 性能与视觉探针（2026-12-23 新增）**：sync 场景附带
+  分两套入口，覆盖同一联机 E2E 链路（登录收包、配置/检视文字/报价上限同步、
+  `/csbox reload` 在线更新、开箱/终端/村民/武器箱/回收机/批量等）：
+  - **Windows 维护机生产式套件**：直接驱动 `D:\minceraft` 的 HMCL 生产式客户端与
+    独立 NeoForge 21.1.268 服务端，按 seed 随机排列/组合适配联动模组做真实 GUI
+    启动冒烟（含无 TACZ 等缺模组场景）；`docs/LIVECHECK.md`、`scripts/livecheck/README.md`。
+  - **macOS / Linux 通用移植套件（2026-12-30 落地）**：universal LiveBridge +
+    `dev_platform.py` 直连本机 `runClient`/`runServer`（导出 runconf 时**必须保留
+    `MOD_CLASSES`**），`run_version_sync.py` 跑 14 个联机同步场景；命令见上文
+    「本机完整测试流程」与 `scripts/livecheck/print_run.gradle`。
+- **LiveCheck 性能与视觉探针（2026-12-23 新增，2026-12-30 跨平台）**：sync 场景附带
   `S13 perf`（服务端 MSPT < 50ms / TPS ≥ 18、客户端 FPS、桥接读取延迟中位数
   < 250ms、武器箱开屏 < 5s——阈值刻意宽松，只抓数量级回归）与
-  `S15 视觉截图`（bridge `screenshot` 动作 → 原版 `Screenshot.grab` 抓真实帧缓冲；
-  纯黑/白帧记 SKIP，GDI 兜底帧明确不采信；`scripts/livecheck/baselines/<name>.png`
-  存在时做像素差分，基线由维护者目视认可后入库）；武器箱存取另跑短 soak
-  （默认 3 轮 + 5 次开关屏）。
+  `S15 视觉截图`（首选 bridge `screenshot` 动作 → 原版 `Screenshot.grab` 抓真实帧缓冲，
+  覆盖 1.18.2/1.20.1/1.21.1 的 4 参、26.x 的 5 参 `downscaleFactor` 与 3 参兜底；
+  窗口级兜底 Windows 走 GDI、macOS 走 `screencapture`，纯黑/白帧记 SKIP；
+  `scripts/livecheck/baselines/<name>.png` 存在时做像素差分，基线由维护者目视认可后入库）；
+  武器箱存取另跑短 soak（默认 3 轮 + 5 次开关屏）。
+- **仍需人工抽查**：生产 jar boot 冒烟（`renameJar`，1.18.2 / 1.20.1 为 SRG 重映射产物
+  `-srg.jar`，装进正式 NeoForge/Forge 服务端 boot——历史上 2.0.0-beta
+  `CriteriaTriggers.register` 事故即「dev 全绿、生产 remap 炸」，dev 链路永远测不到
+  这一层）；双客户端连接同步的 GUI 肉眼确认（`Failed to synchronize registry data
+  from server`，2.0.1 联机事故形态）；完整清单见 `docs/RELEASE.md` §3。
 
 ## L5 — 发布渠道 soak
 

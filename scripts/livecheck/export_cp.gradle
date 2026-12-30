@@ -1,0 +1,25 @@
+// Export a platform module's runtime classpath for bridge_universal/build.py.
+// Usage:
+//   ./gradlew :<module>:printLivecheckCp -Pactive_versions=<v> -Pcp_module=<module> \
+//     -I scripts/livecheck/export_cp.gradle --console=plain --max-workers=2
+//   ... > build/livecheck/cp-<module>.txt
+def target = providers.gradleProperty('cp_module').orNull
+if (target != null) {
+    allprojects { p ->
+        if (p.path == ":${target}") {
+            p.afterEvaluate {
+                if (p.plugins.hasPlugin('java') && p.extensions.findByName('sourceSets') != null) {
+                    p.tasks.register('printLivecheckCp') {
+                        group = 'livecheck'
+                        description = 'Print sourceSets.main.runtimeClasspath for LiveBridge javac'
+                        doLast {
+                            println 'LC_CP_BEGIN'
+                            println p.sourceSets.main.runtimeClasspath.asPath
+                            println 'LC_CP_END'
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

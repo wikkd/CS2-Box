@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-scope-l4.sh — 存档/服务器生效范围 + 进服落盘 的 L4 运行时自动化（v2.1.1 scope 批次）。
 #
-# 真实 dev 专用服 + dev 客户端实弹（forge_1_20_1 基准平台，Windows / Git Bash）：
+# 真实 dev 专用服 + dev 客户端实弹（forge_1_20_1 基准平台，Windows / Git Bash / macOS）：
 # 服务器走 RCON 断言，客户端走 --quickPlay 自动进服/进存档，按重试策略规避
 # dev 直连偶发握手冻结（服务器发出全部 FML 协商包但客户端 netty 不读取、
 # 30 秒登录超时——与功能代码无关，同参数重试即通）。
@@ -44,11 +44,46 @@ LOGDIR="$MODULE/build/l4/$(date +%H%M%S)"
 RCON_PORT=25576
 SERVER_PORT=25565
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-240}"
-JOIN_ATTEMPTS="${JOIN_ATTEMPTS:-3}"
+JOIN_ATTEMPTS="${JOIN_ATTEMPTS:-5}"
 JOIN_TIMEOUT="${JOIN_TIMEOUT:-300}"
 KEEP=0
 SKIP_COMPILE=0
 GRADLE=(./gradlew --console=plain -Pactive_versions="$ACTIVE" --max-workers=2)
+PYTHON="${PYTHON:-python3}"
+command -v "$PYTHON" >/dev/null 2>&1 || PYTHON="python"
+
+# 跨平台小工具（Windows Git Bash / macOS）
+sed_inplace() {
+  if [ "$(uname -s)" = "Darwin" ]; then sed -i '' "$@"; else sed -i "$@"; fi
+}
+port_listening() {
+  local port="$1"
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1
+  else
+    netstat -ano 2>/dev/null | grep -qE ":$port .*LISTENING"
+  fi
+}
+mc_java_pids() {
+  local include_nogui="${1:-0}"
+  if [ "$(uname -s)" = "Darwin" ] || [ "$(uname -s)" = "Linux" ]; then
+    ps -Ao pid=,command= | awk -v inc="$include_nogui" '
+      /java/ && /fml\.mcpVersion/ && (inc == 1 || !/--nogui/) {print $1}'
+  else
+    powershell -NoProfile -Command \
+      "(Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -match 'fml.mcpVersion' -and ($([int]$include_nogui) -eq 1 -or \$_.CommandLine -notmatch '--nogui') } | ForEach-Object { \$_.ProcessId })"
+  fi
+}
+
+# Move a directory aside instead of bulk-deleting it (safe-delete guard on macOS,
+# plus keeps the last test artifacts for post-mortem).
+move_aside() {
+  local target="$1"
+  [ -e "$target" ] || return 0
+  local trash="$MODULE/build/l4-backups/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$trash"
+  mv "$target" "$trash/$(basename "$target")-$$"
+}
 
 for arg in "$@"; do
   case "$arg" in
@@ -77,16 +112,16 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL  $1"; }
 check_contains()    { local n="$1" hay="$2" needle="$3"; [[ "$hay" == *"$needle"* ]] && ok "$n" || bad "$n (missing: $needle)"; }
 check_not_contains() { local n="$1" hay="$2" needle="$3"; [[ "$hay" != *"$needle"* ]] && ok "$n" || bad "$n (unexpected: $needle)"; }
 
-rcon() { python -I scripts/l4/rcon.py 127.0.0.1 "$RCON_PORT" csboxdev "$1" 2>&1; }
+rcon() { "$PYTHON" -I scripts/l4/rcon.py 127.0.0.1 "$RCON_PORT" csboxdev "$1" 2>&1; }
 
 log() { echo "[L4] $*"; }
 
 client_log() { echo "$CL_DIR/logs/latest.log"; }
 
 kill_client() {
-  powershell -NoProfile -Command \
-    "Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -match 'fml.mcpVersion' -and \$_.CommandLine -notmatch '--nogui' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" \
-    >/dev/null 2>&1
+  local pids
+  pids="$(mc_java_pids 0 | tr '\n' ' ')"
+  for p in $pids; do kill -9 "$p" 2>/dev/null || true; done
   sleep 6
 }
 
@@ -106,24 +141,23 @@ restore_env() {
   # wait for every MC JVM (client + server) to exit so rm -rf cannot race
   local t=0 alive
   while [ "$t" -lt 60 ]; do
-    alive=$(powershell -NoProfile -Command \
-      "(Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -match 'fml.mcpVersion' } | Measure-Object).Count" \
-      2>/dev/null | tr -d '\r\n[:space:]')
+    alive="$(mc_java_pids 1 | wc -l | tr -d '[:space:]')"
     [ "$alive" = "0" ] && break
     sleep 5; t=$((t+5))
   done
   local p="$RUN_DIR/server.properties"
-  [ -f "$p" ] && sed -i "s/^online-mode=.*/online-mode=true/; s/^level-name=.*/level-name=world/" "$p"
-  [ -d "$RUN_DIR/config/csbox.l4-orig" ] && rm -rf "$RUN_DIR/config/csbox" && mv "$RUN_DIR/config/csbox.l4-orig" "$RUN_DIR/config/csbox"
-  [ -d "$RUN_DIR/mods.l4-orig" ] && rm -rf "$RUN_DIR/mods" && mv "$RUN_DIR/mods.l4-orig" "$RUN_DIR/mods"
-  rm -rf "$CL_DIR" "$RUN_DIR/$WORLD_NAME"
+  [ -f "$p" ] && sed_inplace "s/^online-mode=.*/online-mode=true/; s/^level-name=.*/level-name=world/" "$p"
+  [ -d "$RUN_DIR/config/csbox.l4-orig" ] && { move_aside "$RUN_DIR/config/csbox"; mv "$RUN_DIR/config/csbox.l4-orig" "$RUN_DIR/config/csbox"; }
+  [ -d "$RUN_DIR/mods.l4-orig" ] && { move_aside "$RUN_DIR/mods"; mv "$RUN_DIR/mods.l4-orig" "$RUN_DIR/mods"; }
+  move_aside "$CL_DIR"
+  move_aside "$RUN_DIR/$WORLD_NAME"
   log "restore: done (mods/csbox/server.properties back, test dirs removed)"
 }
 trap restore_env EXIT
 
 # ---------------------------------------------------------------- P0
 log "P0 preflight"
-[[ "$(uname -s)" == *CYGWIN* || "$(uname -s)" == *MINGW* ]] || { echo "ERROR: Windows / Git Bash only (uses powershell for process control)" >&2; exit 2; }
+case "$(uname -s)" in CYGWIN*|MINGW*|Darwin|Linux) ;; *) echo "ERROR: unsupported OS for process control: $(uname -s)" >&2; exit 2 ;; esac
 [ -d "$RUN_DIR" ] || { echo "ERROR: dev run dir $RUN_DIR 不存在（先跑过 runClient/runServer 生成 dev 环境）" >&2; exit 2; }
 grep -q "eula=true" "$RUN_DIR/eula.txt" 2>/dev/null || { echo "ERROR: $RUN_DIR/eula.txt 未接受 eula" >&2; exit 2; }
 PROP="$RUN_DIR/server.properties"
@@ -131,7 +165,7 @@ PROP="$RUN_DIR/server.properties"
 grep -q "^enable-rcon=true" "$PROP" || { echo "ERROR: $PROP 未开启 enable-rcon=true（L4 需要 RCON 断言）" >&2; exit 2; }
 grep -q "^rcon.password=" "$PROP" || { echo "ERROR: $PROP 缺 rcon.password" >&2; exit 2; }
 grep -q "^rcon.port=" "$PROP" || { echo "ERROR: $PROP 缺 rcon.port" >&2; exit 2; }
-if netstat -ano 2>/dev/null | grep -qE ":$SERVER_PORT .*LISTENING|:$RCON_PORT .*LISTENING"; then
+if port_listening "$SERVER_PORT" || port_listening "$RCON_PORT"; then
   echo "ERROR: 端口 $SERVER_PORT / $RCON_PORT 已被占用（上次服务器未退干净？）" >&2
   exit 2
 fi
@@ -167,7 +201,7 @@ mv "$RUN_DIR/config/csbox" "$RUN_DIR/config/csbox.l4-orig"
 mkdir -p "$RUN_DIR/config/csbox" "$CL_DIR/config/csbox"
 cp "$FIX"/server/*.json "$RUN_DIR/config/csbox/"
 cp "$FIX"/client/*.json "$CL_DIR/config/csbox/"
-sed -i "s/^online-mode=.*/online-mode=false/; s/^level-name=.*/level-name=$WORLD_NAME/" "$PROP"
+sed_inplace "s/^online-mode=.*/online-mode=false/; s/^level-name=.*/level-name=$WORLD_NAME/" "$PROP"
 STAGED=1
 ok "P2 stage"
 
@@ -266,7 +300,7 @@ kill_client
 
 # ---------------------------------------------------------------- P6
 log "P6 refresh：服务器改夹具 + /csbox reload"
-sed -i 's/"name": "Scoped Box"/"name": "Scoped Box v2"/' "$RUN_DIR/config/csbox/scoped_box.json"
+sed_inplace 's/"name": "Scoped Box"/"name": "Scoped Box v2"/' "$RUN_DIR/config/csbox/scoped_box.json"
 rcon "csbox reload" >/dev/null
 sleep 2
 drop_baseline=$(server_drops)
@@ -283,7 +317,7 @@ log "P7 singleplayer 惰性"
 rcon stop >/dev/null
 SERVER_UP=0
 t=0
-while netstat -ano 2>/dev/null | grep -qE ":$SERVER_PORT .*LISTENING"; do
+while port_listening "$SERVER_PORT"; do
   [ "$t" -ge 60 ] && break
   sleep 3; t=$((t+3))
 done
@@ -319,7 +353,7 @@ check_not_contains "P7 单人无 csbox-sync（不发落盘包）" "$(cat "$CLIEN
 # ---------------------------------------------------------------- summary
 echo
 echo "================================ L4-SUMMARY ================================"
-echo "  PASS $PASS / FAIL $FAIL   （日志: $LOGDIR）"
+echo "  PASS $PASS / FAIL $FAIL   （日志: ${LOGDIR}）"
 if [ "$FAIL" -eq 0 ]; then
   echo "  scope + config-sync L4: ALL GREEN"
 fi

@@ -1,5 +1,9 @@
 package com.reclizer.csgobox.forge_1_20_1.event;
 
+import com.reclizer.csgobox.forge_1_20_1.gui.BoxScreenOpener;
+import com.reclizer.csgobox.forge_1_20_1.villager.ModVillagers;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.npc.Villager;
 import com.reclizer.csgobox.mcshared.util.WorldClock;
 import java.security.SecureRandom;
 import com.reclizer.csgobox.logic.OpenBlockGuard;
@@ -249,5 +253,26 @@ public final class ModEvents {
             com.reclizer.csgobox.forge_1_20_1.terminal.TerminalSessionManager.tickSessions(
                     server, WorldClock.now(server.overworld()));
         }
+    }
+
+    /**
+     * Right-clicking the arms dealer opens the terminal-style negotiation
+     * screen instead of the vanilla trade UI; sneak-right-click falls through
+     * to the vanilla trade list so the static trades stay reachable.
+     */
+    @SubscribeEvent
+    public static void villagerInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteractSpecific event) {
+        Player player = event.getEntity();
+        if (player == null || player.isShiftKeyDown()) {
+            return;
+        }
+        if (!(event.getTarget() instanceof Villager villager) || !ModVillagers.isArmsDealer(villager)) {
+            return;
+        }
+        if (player.level().isClientSide()) {
+            BoxScreenOpener.openVillagerTerminal(villager);
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
     }
 }

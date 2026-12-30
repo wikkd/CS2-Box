@@ -18,21 +18,29 @@ public class PacketTerminalOpen {
 
     private final ItemStack terminalStack;
     private final long requestId;
+    private final int villagerEntityId;
 
     public PacketTerminalOpen(ItemStack terminalStack, long requestId) {
+        this(terminalStack, requestId, 0);
+    }
+
+    public PacketTerminalOpen(ItemStack terminalStack, long requestId, int villagerEntityId) {
         this.terminalStack = terminalStack == null ? ItemStack.EMPTY : terminalStack.copy();
         this.requestId = requestId;
+        this.villagerEntityId = villagerEntityId;
     }
 
     public PacketTerminalOpen(FriendlyByteBuf buf) {
         CompoundTag tag = buf.readNbt();
         this.terminalStack = tag == null ? ItemStack.EMPTY : ItemStack.of(tag);
         this.requestId = buf.readLong();
+        this.villagerEntityId = buf.readVarInt();
     }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeNbt(terminalStack.save(new CompoundTag()));
         buf.writeLong(requestId);
+        buf.writeVarInt(villagerEntityId);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -42,10 +50,23 @@ public class PacketTerminalOpen {
 
     public ItemStack getTerminalStack() { return terminalStack; }
     public long getRequestId() { return requestId; }
+    public int getVillagerEntityId() { return villagerEntityId; }
 
     public static void handleServer(final PacketTerminalOpen message, final NetworkEvent.Context context) {
         ServerPlayer sp = context.getSender();
         if (sp == null) {
+            return;
+        }
+        if (message.villagerEntityId > 0) {
+            // Villager-initiated negotiation: no item on the hotbar, the
+            // server validates the entity and resolves its terminal box.
+            TerminalSession session = TerminalSessionManager.getOrCreateVillager(sp, message.villagerEntityId);
+            if (session != null) {
+                TerminalSessionManager.bindOpen(sp.getStringUUID(), session.uid());
+                Networking.sendToPlayer(PacketTerminalState.fromSession(session, message.requestId), sp);
+            } else {
+                Networking.sendToPlayer(PacketTerminalState.unreachable(null, null, message.requestId), sp);
+            }
             return;
         }
         ItemStack held = sp.getMainHandItem();

@@ -13,9 +13,11 @@ import com.reclizer.csgobox.villager.VillagerPricingConfig;
 import com.reclizer.csgobox.villager.VillagerTradePool;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.item.Item;
@@ -63,6 +65,22 @@ import java.util.function.Predicate;
 public final class ModVillagers {
 
     private ModVillagers() {
+    }
+
+    /** True when the villager is our arms-dealer profession. */
+    public static boolean isArmsDealer(Villager villager) {
+        return villager != null && villager.getVillagerData().getProfession() == ARMS_DEALER.get();
+    }
+
+    /** The terminal box this villager offers for negotiation, or null when none is sellable. */
+    public static ResourceLocation terminalBoxFor(Villager villager) {
+        if (!isArmsDealer(villager)) {
+            return null;
+        }
+        VillagerBoxSell.Offer offer = VillagerBoxSell.resolve(
+                villager.getUUID().getLeastSignificantBits(), true,
+                config(), PriceTableRegistry.get());
+        return offer == null ? null : offer.boxId();
     }
 
     private static final Path CONFIG_DIR = FMLPaths.CONFIGDIR.get().resolve("csbox");

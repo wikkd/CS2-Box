@@ -1,8 +1,14 @@
 # LiveCheck：真实客户端 + 专用服务端运行时测试
 
-> 实现位于 [scripts/livecheck/](<C:/Users/FrostStarInquire/Desktop/CS2-Box/scripts/livecheck/README.md>)。
+> 实现位于 [scripts/livecheck/](../scripts/livecheck/README.md)。
 > 与 `scripts/fullcheck/`（dev runClient + TestHelper MCP）不同，LiveCheck 直接驱动
-> `D:\minceraft` 的 HMCL 生产式实例和独立 NeoForge 21.1.268 服务端，不依赖 Gradle run 配置。
+> 真实客户端与独立专用服务端，覆盖 GameTest（L3）触及不到的客户端 GUI 与联机同步路径。
+> 本体系归 **L4 运行时 E2E**（L5 专指发布渠道 soak），有两套入口：
+>
+> | 入口 | 平台 | 客户端 / 服务端 | 说明 |
+> |---|---|---|---|
+> | 生产式套件（`run_livecheck.py` + `bridge/`） | Windows 维护机 | `D:\minceraft` HMCL 生产式实例 + 独立 NeoForge 21.1.268 服务端 | 按 seed 随机排列联动模组做 boot 冒烟 + sync，不依赖 Gradle run 配置；本文主体 |
+> | 通用移植套件（`run_version_sync.py` + `bridge_universal/`） | macOS / Linux / Windows | 本机 `runClient` / `runServer` 直连（runconf 需保留 `MOD_CLASSES`）+ universal LiveBridge | 14 个联机同步场景，含视觉截图与性能探针；见本文末节与 `docs/TESTING-PIPELINE.md`「本机完整测试流程」 |
 
 ## 为什么需要这一层
 
@@ -33,7 +39,9 @@ python scripts/livecheck/run_livecheck.py --mode all --trials 4 --seed 20261222 
 - `POST /action`：`command`、`click`、`mouse_down/up`、`key`、`use_item`、`use_block`、
   `select_slot`、`open_bulk`、`stop` 等，全部在客户端线程执行。
 
-详见 [bridge/README.md](<C:/Users/FrostStarInquire/Desktop/CS2-Box/scripts/livecheck/bridge/README.md>)。
+详见 [bridge/README.md](../scripts/livecheck/bridge/README.md)；
+macOS / Linux 通用套件改用 [bridge_universal/README.md](../scripts/livecheck/bridge_universal/README.md)
+（反射式，无硬编码 MC 签名，兼容 1.18.2 ~ 26.2）。
 
 ## 随机排列（seed 可复现）
 
@@ -71,11 +79,13 @@ python scripts/livecheck/run_livecheck.py --mode all --trials 4 --seed 20261222 
   → 原版 `Screenshot.grab`），存进 run 目录 `shots/`；纯黑/白帧记 SKIP；
   `scripts/livecheck/baselines/<name>.png` 存在时做像素差分（基线由维护者
   目视认可后入库）。GDI `PrintWindow` 对该 GL 客户端只返回白帧，已由实测排除；
+  macOS 上 `screencapture` 窗口兜底同样可用，且 `S15` 两张 1708×960 真实帧缓冲 PNG
+  已实跑通过；
 - `/csbox help|info|validate|info error|scope` 服务端命令面。
 
 ## 结果与限制
 
-- 详见 [scripts/livecheck/README.md](<C:/Users/FrostStarInquire/Desktop/CS2-Box/scripts/livecheck/README.md>) 与最近一次 `report.md`。
+- 详见 [scripts/livecheck/README.md](../scripts/livecheck/README.md) 与最近一次 `report.md`。
 - 客户端使用生产式 HMCL 实例；日志来自 stdout 重定向（`client-stdout.log`），不依赖 `latest.log`。
 - 测试结束自动还原真实客户端 `mods/` 与 `config/csbox/`，并恢复服务端原模组备份。
 - 若中途强杀，重跑会重新备份/恢复；原始备份在 `build/livecheck/backup/`。
@@ -87,7 +97,7 @@ python scripts/livecheck/run_livecheck.py --mode all --trials 4 --seed 20261222 
 `run_all_versions.py`（各平台 dev 客户端 boot + 四类 GUI 冒烟）与 `run_version_sync.py`
 （NeoForge 26.x 专用服 + 真实客户端全场景 sync），观察模组为 `bridge_universal/`。
 实测结果、各平台启动方式（direct runconf / Gradle fallback）、Forge 菜单导航与已知环境阻塞见
-[LIVECHECK-ALL-VERSIONS.md](<C:/Users/FrostStarInquire/Desktop/CS2-Box/docs/LIVECHECK-ALL-VERSIONS.md>)。
+[LIVECHECK-ALL-VERSIONS.md](LIVECHECK-ALL-VERSIONS.md)。
 
 ```powershell
 python scripts\livecheck\bridge_universal\build.py
@@ -101,4 +111,27 @@ python scripts\livecheck\run_version_sync.py --platform v26_1_2 --out build\live
 `build/livecheck/dev-backups/<platform>/` 恢复），要么显式 `--world "<已有存档名>"`。
 2026-12-23 实测：多数平台只有 `New World` / `新的世界` 等手存档，直接跑九平台矩阵会
 全部停在「client exited before login」——这是环境前置缺失，不是模组问题。
+
+## macOS / Linux 通用入口（2026-12-30 落地）
+
+不依赖 HMCL、`D:\minceraft` 与 Win32 API，直接用 Gradle 导出的本机 runconf 启动
+`v1_21_1` dev 客户端/专用服，配合 universal LiveBridge 跑全量 14 个联机同步场景。
+`MOD_CLASSES` 是必需项：缺失会让 NeoForge `UserdevLocator` 把 `build/resources/main`
+当独立 mod 根扫描，找不到 `@Mod` 类，服务端启动报 `csbox=no`。
+
+```bash
+./gradlew :v1_21_1:printLivecheckRun -Pactive_versions=1.21.1 -PrunTarget=:v1_21_1 \
+  -I scripts/livecheck/print_run.gradle --console=plain --max-workers=2 --no-build-cache \
+  > build/livecheck/runconf-v1_21_1.txt
+python3 scripts/livecheck/dev_platform.py --platform v1_21_1 \
+  --import-runconf build/livecheck/runconf-v1_21_1.txt
+python3 scripts/livecheck/bridge_universal/build.py --module v1_21_1
+python3 scripts/livecheck/run_version_sync.py --platform v1_21_1 \
+  --out build/livecheck/sync-mac-v1_21_1
+```
+
+macOS 注意：首次启动 `AccessibilityOnboardingScreen` 由 `dev_platform.py` 写入
+`onboardAccessibility:false` 跳过；还原/夹具清理改用移动到 `build/livecheck/dev-backups/`
+替代批量删除以避开 safe-delete 保护；窗口焦点走 `osascript`（`win_focus.py`）。
+完整命令与实跑结果见 `docs/TESTING-PIPELINE.md`「本机完整测试流程」。
 

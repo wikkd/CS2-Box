@@ -6,7 +6,7 @@ Gson jar from cp-v1_21_1, plus the fake net.minecraft.* / csgobox classes under
 selftest/src. Writes build/livecheck/bridge_universal/selftest.json.
 """
 from __future__ import annotations
-import argparse, json, shutil, subprocess, sys
+import argparse, json, os, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -49,16 +49,16 @@ def main():
     argfile = st_dir / '_javac.args'
     lines = ['-d', bridge_build.quote_arg(classes), '-encoding', 'UTF-8', '--release', '17', '-proc:none',
              '-Xlint:all,-processing,-serial,-classfile,-options,-path',
-             '-cp', bridge_build.quote_arg(str(core_classes) + ';' + gson)]
+             '-cp', bridge_build.quote_arg(os.pathsep.join([str(core_classes), gson]))]
     lines += [bridge_build.quote_arg(s) for s in srcs]
     bridge_build.write_argfile(argfile, lines)
-    rc, out = run([str(args.jdk17 / 'bin' / 'javac.exe'), '-J-Duser.language=en', f'@{argfile}'])
+    rc, out = run([str(bridge_build._tool(args.jdk17, 'javac')), '-J-Duser.language=en', f'@{argfile}'])
     if rc != 0:
         print('[selftest] javac failed:')
         print(out[-8000:])
         return 1
-    cp_run = ';'.join([str(classes), str(core_classes), gson])
-    rc, out = run([str(args.jdk17 / 'bin' / 'java.exe'), '-cp', cp_run,
+    cp_run = os.pathsep.join([str(classes), str(core_classes), gson])
+    rc, out = run([str(bridge_build._tool(args.jdk17, 'java')), '-cp', cp_run,
                    'com.csbox.livebridge.universal.core.BridgeSelfTest', str(work)], timeout=240)
     print(out.rstrip())
     report = work / 'selftest.json'

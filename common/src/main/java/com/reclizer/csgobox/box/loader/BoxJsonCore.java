@@ -21,6 +21,10 @@ import com.reclizer.csgobox.box.TradeUpRegistry;
 import com.reclizer.csgobox.box.text.TextBlocksCore;
 import com.reclizer.csgobox.box.text.TextBlocksRegistry;
 import com.reclizer.csgobox.logic.PityPolicy;
+import com.reclizer.csgobox.rarity.RarityConfig;
+import com.reclizer.csgobox.rarity.RarityMap;
+import com.reclizer.csgobox.rarity.RarityMapParser;
+import com.reclizer.csgobox.rarity.RarityMapRegistry;
 import com.reclizer.csgobox.terminal.TierStockManager;
 import org.slf4j.Logger;
 
@@ -343,6 +347,11 @@ public final class BoxJsonCore<T, D> {
         // v2.2: optional examine-text namespace (config/csbox/text/*.json).
         loadTextBlocks(boxesDir);
 
+        // v2.2 rarity protocol: semantic→target rarity map (data-driven;
+        // missing file writes the empty default, corrupt file keeps the
+        // previously published map and surfaces an error diagnostic).
+        loadRarityMap(boxesDir);
+
         List<Path> scannedFiles = new ArrayList<>();
         int[] loaded = {0};
         int[] skipped = {0};
@@ -430,6 +439,9 @@ public final class BoxJsonCore<T, D> {
 
         // v2.2: examine-text namespace re-read on every reload too.
         loadTextBlocks(boxesDir);
+
+        // v2.2 rarity map re-read on every reload too (kept on parse error).
+        loadRarityMap(boxesDir);
 
         Set<String> previousIds = new HashSet<>(ops.currentBoxIds());
         Set<String> seenIds = new HashSet<>();
@@ -618,10 +630,34 @@ public final class BoxJsonCore<T, D> {
     private static void forEachBoxJson(Path boxesDir, Consumer<Path> action) throws IOException {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(boxesDir, "*.json")) {
             for (Path file : stream) {
-                if (file.getFileName().toString().startsWith("_")) {
+                String name = file.getFileName().toString();
+                if (name.startsWith("_") || RarityMap.FILE_NAME.equals(name)) {
                     continue;
                 }
                 action.accept(file);
+            }
+        }
+    }
+
+    /** Loads and publishes the rarity map; parse errors keep the previous map. */
+    private void loadRarityMap(Path boxesDir) {
+        RarityConfig.LoadResult result = RarityConfig.load(boxesDir);
+        Path file = boxesDir.resolve(RarityMap.FILE_NAME);
+        for (RarityMapParser.Diagnostic diagnostic : result.diagnostics()) {
+            if (diagnostic.warning()) {
+                logger.info("Rarity map warning in {}: {}", RarityMap.FILE_NAME, diagnostic.reason());
+                recordLoadWarning(file, RarityMap.FILE_NAME, "RarityMap: " + diagnostic.reason());
+            } else {
+                logger.warn("Rarity map issue in {}: {}", RarityMap.FILE_NAME, diagnostic.reason());
+                recordLoadError(file, RarityMap.FILE_NAME, "RarityMap: " + diagnostic.reason());
+            }
+        }
+        RarityMapRegistry.setDiagnostics(result.diagnostics());
+        if (result.map() != null) {
+            RarityMapRegistry.set(result.map());
+            if (!result.map().isEmpty()) {
+                logger.info("Loaded rarity map: {} target(s) from {}",
+                        result.map().targets().size(), RarityMap.FILE_NAME);
             }
         }
     }

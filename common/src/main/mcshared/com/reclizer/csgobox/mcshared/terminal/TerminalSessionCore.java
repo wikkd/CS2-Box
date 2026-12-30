@@ -41,7 +41,25 @@ import net.minecraft.world.item.Items;
  */
 public final class TerminalSessionCore {
 
+    /**
+     * Uid prefix for negotiations opened through an NPC (arms-dealer
+     * villager) instead of a terminal item. Item uids are random stamps on
+     * the stack; villager uids encode the entity UUID so the same villager
+     * resumes the same session and can never collide with an item uid.
+     */
+    public static final String VILLAGER_UID_PREFIX = "villager:";
+
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+    /** Stable villager negotiation uid for an entity UUID. */
+    public static String villagerUid(java.util.UUID villagerId) {
+        return VILLAGER_UID_PREFIX + villagerId;
+    }
+
+    /** True when the uid belongs to a villager-initiated (non-item) session. */
+    public static boolean isVillagerUid(String uid) {
+        return uid != null && uid.startsWith(VILLAGER_UID_PREFIX);
+    }
 
     private final String playerUuid;
     private final String uid;

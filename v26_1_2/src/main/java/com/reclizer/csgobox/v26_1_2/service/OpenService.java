@@ -332,7 +332,7 @@ public final class OpenService {
         strip.items().set(winningIndex, giveItem.copy());
 
         ItemStack toGive = giveItem.copy();
-        toGive.set(ItemCsgoBox.GRADE.get(), finalGrade);
+        ItemCsgoBox.setGrade(toGive, finalGrade);
         // v2.1.1 RP-01: rewards carry their source box (trade-up provenance;
         // same-box pooling keys off this stamp).
         toGive.set(ItemCsgoBox.BOX_ID.get(), boxId);
@@ -931,7 +931,7 @@ public final class OpenService {
                 continue;
             }
             ItemStack toGive = r.resultItem().copy();
-            toGive.set(ItemCsgoBox.GRADE.get(), r.resultGrade());
+            ItemCsgoBox.setGrade(toGive, r.resultGrade());
             // v2.1.1 RP-01: rewards carry their source box (trade-up provenance).
             toGive.set(ItemCsgoBox.BOX_ID.get(), snapshot.boxId());
             // v2.1.1 RP-05: per-roll notification for each bulk item.

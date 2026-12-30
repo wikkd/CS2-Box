@@ -6,8 +6,8 @@
 在真实客户端 `D:\minceraft` + 独立 NeoForge 21.1.268 服务端上：
 
 - **83 PASS / 0 FAIL / 1 WARN / 0 SKIP**，耗时 244.2s。
-- 完整报告：[build/livecheck/runs/final-20261223b/report.md](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/runs/final-20261223b/report.md>)、
-  [report.json](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/runs/final-20261223b/report.json>)。
+- 完整报告：`build/livecheck/runs/final-20261223b/report.md`、
+  `build/livecheck/runs/final-20261223b/report.json`。
 - 被测 jar：`build/livecheck/csgobox-1.21.1-2.1.1-livecheck.jar`
   （sha256 `063bdc6f…cd14`，由 23:03:50 编译产物 + resources 打包；含 TACZ preview 类加载修复）。
 
@@ -58,5 +58,5 @@
 `--jar build/livecheck/mods/csgobox-1.21.1-2.1.0.jar --mode boot --trials 1` 在 baseline（无 TACZ）复现：
 `java.lang.NoClassDefFoundError: com/tacz/guns/client/model/bedrock/BedrockModel`，
 崩溃报告 `D:\minceraft\.minecraft\versions\1.21.1-NeoForge\crash-reports\crash-2026-12-23_00.30.54-client.txt`；
-报告：[build/livecheck/runs/regression-old-2.1.0c/report.md](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/runs/regression-old-2.1.0c/report.md>)。
+报告：`build/livecheck/runs/regression-old-2.1.0c/report.md`。
 当前 2.1.1 编译产物在同一 baseline 下通过，说明该套件能抓住此前的生产式客户端缺 TACZ 崩溃。

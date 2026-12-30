@@ -368,6 +368,32 @@ def _remove_path(path: Path) -> None:
         path.unlink()
 
 
+def _move_aside(path: Path, backup_root: Path) -> None:
+    """Move a directory out of the way instead of bulk-deleting it on restore.
+
+    Safer than rmtree (no irreversible deletion), and avoids bulk-delete guards
+    when config/csbox holds many files. Previous staged copies stay under
+    build/livecheck/dev-backups/<platform>/stale/ for manual inspection.
+    """
+    path = Path(path)
+    if not (path.exists() or path.is_symlink()):
+        return
+    if not (path.is_dir() and not path.is_symlink()):
+        path.unlink()
+        return
+    if not _is_safe_to_remove(path):
+        raise DevPlatformError(f'refusing to move unsafe path: {path}')
+    stale = Path(backup_root) / 'stale' / time.strftime('%Y%m%d-%H%M%S')
+    tag = hashlib.md5(str(path.resolve()).encode('utf-8')).hexdigest()[:6]
+    target = stale / f'{path.name}-{tag}'
+    i = 1
+    while target.exists():
+        target = stale / f'{path.name}-{tag}-{i}'
+        i += 1
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(path), str(target))
+
+
 def _copy_item(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
@@ -435,7 +461,39 @@ def _jdk_dir(preferred: str, major: int) -> Path:
         matches = sorted(p for p in base.glob(f'ms-{major}*') if p.is_dir())
     except OSError:
         matches = []
-    return matches[-1] if matches else cand
+    if matches:
+        return matches[-1]
+    # macOS: Gradle toolchains / system JDKs (Home layout differs from Windows).
+    if sys.platform == 'darwin':
+        env_key = f'CSBOX_JDK{major}'
+        if os.environ.get(env_key):
+            p = Path(os.environ[env_key]).expanduser()
+            if (p / 'bin' / 'java').is_file():
+                return p
+        patterns = [
+            str(Path.home() / '.gradle' / 'jdks' / f'*{major}*' / 'Contents' / 'Home'),
+            str(Path.home() / '.gradle' / 'jdks' / f'*{major}*' / 'Home'),
+            '/Library/Java/JavaVirtualMachines/*/Contents/Home',
+        ]
+        candidates: list[Path] = []
+        for pat in patterns:
+            try:
+                candidates.extend(Path('/').glob(pat.lstrip('/')) if pat.startswith('/') else Path().glob(pat))
+            except OSError:
+                pass
+        for p in candidates:
+            javac = p / 'bin' / 'javac'
+            if not javac.is_file():
+                continue
+            try:
+                r = subprocess.run([str(javac), '-version'], capture_output=True, text=True, timeout=15)
+                out = (r.stdout or '') + (r.stderr or '')
+                ver = re.search(r'(?:javac|version)\s+"?(\d+)', out)
+            except Exception:
+                ver = None
+            if ver and int(ver.group(1)) == major:
+                return p
+    return cand
 
 
 def _platform_meta(key: str, *, module: str, active: str, mc_version: str, loader: str,
@@ -842,7 +900,7 @@ def probe_build_safe(*, ignore_own: bool = False,
     total_java = 0
     for p in procs:
         low_name = (p.get('name') or '').lower()
-        if low_name not in ('java.exe', 'javaw.exe'):
+        if low_name not in ('java.exe', 'javaw.exe', 'java'):
             continue
         total_java += 1
         if int(p['pid']) in own_pids:
@@ -1185,7 +1243,7 @@ def _coerce_paths(value: Any, root: Path) -> list[Path]:
 
 def _install_full_fixtures(fx: Path, cfg: Path) -> None:
     if cfg.exists():
-        _remove_tree(cfg)
+        _move_aside(cfg, BACKUP_ROOT)
     cfg.mkdir(parents=True, exist_ok=True)
     for p in sorted(fx.glob('*.json')):
         if p.is_file():
@@ -1198,7 +1256,7 @@ def _install_full_fixtures(fx: Path, cfg: Path) -> None:
 def _install_sync_decoys(fx: Path, cfg: Path) -> None:
     """Install run_livecheck's sync-client decoys: client-only + stale + price decoy."""
     if cfg.exists():
-        _remove_tree(cfg)
+        _move_aside(cfg, BACKUP_ROOT)
     cfg.mkdir(parents=True, exist_ok=True)
     client_only = fx / 'client-only'
     if client_only.is_dir():
@@ -1624,7 +1682,7 @@ class DevPlatform:
         return self._resolve_backend(role)
 
     def _gradlew_prefix(self) -> list[str]:
-        return ['cmd', '/c', 'gradlew.bat'] if os.name == 'nt' else ['./gradlew']
+        return ['cmd', '/c', 'gradlew.bat'] if os.name == 'nt' else [str(self.root / 'gradlew')]
 
     def _gradle_flags(self) -> list[str]:
         return [f'-Pactive_versions={self.active}', '--max-workers=2', '--no-daemon', '--console=plain']
@@ -1761,6 +1819,31 @@ class DevPlatform:
         env['CSBOX_LIVEBRIDGE_PORT'] = str(self.bridge_port)
         return env
 
+    def _disable_accessibility_onboarding(self) -> None:
+        """Skip MC's first-launch AccessibilityOnboardingScreen (blocks --quickPlay).
+
+        Fresh dev run dirs (common on macOS / first boot) show the narrator
+        onboarding modal before any quickPlay argument is processed. options.txt
+        is included in backup()/restore(), so this is fully reversible.
+        """
+        runtime_dir = self._client_runtime_dir or self.client_dir
+        opts = runtime_dir / 'options.txt'
+        try:
+            text = opts.read_text(encoding='utf-8', errors='replace') if opts.is_file() else ''
+        except OSError:
+            return
+        if re.search(r'^onboardAccessibility:false\s*$', text, flags=re.MULTILINE):
+            return
+        if re.search(r'^onboardAccessibility:', text, flags=re.MULTILINE):
+            new_text = re.sub(r'^onboardAccessibility:.*$', 'onboardAccessibility:false', text, flags=re.MULTILINE)
+        else:
+            new_text = text.rstrip('\n') + '\nonboardAccessibility:false\n'
+        try:
+            opts.write_text(new_text, encoding='utf-8')
+            self._launch_notes.append('disabled onboardAccessibility in options.txt')
+        except OSError:
+            pass
+
     # ----------------------------------------------------------- backup/restore
     def _load_manifest(self) -> Optional[dict[str, Any]]:
         p = self.backup_dir / 'manifest.json'
@@ -1831,7 +1914,7 @@ class DevPlatform:
                     'items': {},
                     'worlds': [],
                 }
-                for item in ('mods', 'config/csbox', 'server.properties', 'eula.txt'):
+                for item in ('mods', 'config/csbox', 'server.properties', 'eula.txt', 'options.txt'):
                     src = target / item
                     existed = src.exists() or src.is_symlink()
                     info['items'][item] = {'existed': existed}
@@ -1847,7 +1930,7 @@ class DevPlatform:
                 manifest['roles'][role] = info
             _write_json(tmp / 'manifest.json', manifest)
             if self.backup_dir.exists():
-                _remove_tree(self.backup_dir)
+                _move_aside(self.backup_dir, BACKUP_ROOT)
             installed = False
             last_exc: Optional[BaseException] = None
             for attempt in range(6):
@@ -1904,10 +1987,10 @@ class DevPlatform:
                 continue
             target.mkdir(parents=True, exist_ok=True)
             role_dir = self.backup_dir / role
-            for item in ('mods', 'config/csbox', 'server.properties', 'eula.txt'):
+            for item in ('mods', 'config/csbox', 'server.properties', 'eula.txt', 'options.txt'):
                 item_info = (info.get('items') or {}).get(item) or {}
                 dst = target / item
-                _remove_path(dst)
+                _move_aside(dst, self.backup_dir)
                 if item_info.get('existed'):
                     src = role_dir / item
                     if not (src.exists() or src.is_symlink()):
@@ -1919,7 +2002,7 @@ class DevPlatform:
                     if not rel:
                         continue
                     dst = target / rel
-                    _remove_path(dst)
+                    _move_aside(dst, self.backup_dir)
                     if w.get('existed'):
                         src = role_dir / 'worlds' / rel
                         if src.exists():
@@ -2677,6 +2760,7 @@ class DevPlatform:
         if not self.meta.get('supports_client', True):
             raise NotSupportedError(f'{self.platform}: runClient is unsupported')
         self._ensure_backup()
+        self._disable_accessibility_onboarding()
         args_str, tokens = self._normalize_client_args(quick_play_args, quick_play, server_addr, world, username)
         mode, addr, world_id = self._quick_play_info(tokens)
         runtime_dir = self._resolve_client_runtime_dir(game_dir)

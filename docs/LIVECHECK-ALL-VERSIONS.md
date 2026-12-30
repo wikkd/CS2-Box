@@ -14,15 +14,15 @@
 
 | 平台 | 结果 | 关键数据 | 报告 |
 |---|---|---|---|
-| `v26_1_2` | **8/8 PASS** | direct，15s 进世界，8 原 mod + bridge | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-test-v26/report.md>) |
-| `v26_2` | **8/8 PASS** | direct，25s 进世界 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-test-v26_2/report.md>) |
-| `forge_1_20_1` | **8/8 PASS** | Gradle fallback，64s；README 的 quickPlay 不生效 → 菜单导航 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-forge_1_20_1/report.md>) |
-| `forge_26_1_2` | **环境阻塞** | 全量：`rechiseled` datapack 崩溃、`movingelevators` NPE；排除后 23s 进世界，但 Forge 64.1.0 服务端 `Can not retrieve LootModifierManager until resources have loaded once` 崩溃；baseline 在原世界同样触发 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-forge_26_1_2-excl3/report.md>) |
-| `forge_26_2` | **环境阻塞**（1 PASS / 7 FAIL） | 25s 进世界，约 9s 后 Forge 65.1.1 同上 `LootModifierManager` 崩溃（FireBlock tick）；再试用 `v26_1_2` 稳定世界副本 + baseline（无联动模组）仍 24s 进世界后崩溃（Chicken `dropFromGiftLootTable`）→ 与模组/世界无关，Forge dev 必现 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-forge_26_2/report.md>) / [alt baseline](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-forge_26_2-alt/report.md>) |
-| `fabric_26_1_2` | **8/8 PASS** | direct，38s 进世界 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-fabric2612/report.md>) |
-| `fabric_1_21_1` | **8/8 PASS** | Gradle fallback，85s | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-fabric_1_21_1/report.md>) |
+| `v26_1_2` | **8/8 PASS** | direct，15s 进世界，8 原 mod + bridge | `build/livecheck/all-versions-test-v26/report.md` |
+| `v26_2` | **8/8 PASS** | direct，25s 进世界 | `build/livecheck/all-versions-test-v26_2/report.md` |
+| `forge_1_20_1` | **8/8 PASS** | Gradle fallback，64s；README 的 quickPlay 不生效 → 菜单导航 | `build/livecheck/all-versions-forge_1_20_1/report.md` |
+| `forge_26_1_2` | **环境阻塞** | 全量：`rechiseled` datapack 崩溃、`movingelevators` NPE；排除后 23s 进世界，但 Forge 64.1.0 服务端 `Can not retrieve LootModifierManager until resources have loaded once` 崩溃；baseline 在原世界同样触发 | `build/livecheck/all-versions-forge_26_1_2-excl3/report.md` |
+| `forge_26_2` | **环境阻塞**（1 PASS / 7 FAIL） | 25s 进世界，约 9s 后 Forge 65.1.1 同上 `LootModifierManager` 崩溃（FireBlock tick）；再试用 `v26_1_2` 稳定世界副本 + baseline（无联动模组）仍 24s 进世界后崩溃（Chicken `dropFromGiftLootTable`）→ 与模组/世界无关，Forge dev 必现 | `build/livecheck/all-versions-forge_26_2/report.md` / `build/livecheck/all-versions-forge_26_2-alt/report.md` |
+| `fabric_26_1_2` | **8/8 PASS** | direct，38s 进世界 | `build/livecheck/all-versions-fabric2612/report.md` |
+| `fabric_1_21_1` | **8/8 PASS** | Gradle fallback，85s | `build/livecheck/all-versions-fabric_1_21_1/report.md` |
 | `v1_21_1` | **dev run 阻塞；生产客户端已覆盖** | dev `runClient` 是 NeoForge 21.1.248，而 `daffasarsenal` 要求 ≥21.1.256、`curios` 要求 ≥21.1.265 → ModLoadingCrashException；不绕过 | 1.21.1 生产客户端见 B 节 |
-| `forge_1_18_2` | **12/12 PASS**（专用服模式） | Gradle fallback；服务端 49s 就绪；无 quickPlay，专用服 25568 + 预写 `servers.dat` 后走 Multiplayer → Safety → Join Server；客户端 348s 连入并完成四屏 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-forge_1_18_2_server/report.md>) |
+| `forge_1_18_2` | **12/12 PASS**（专用服模式） | Gradle fallback；服务端 49s 就绪；无 quickPlay，专用服 25568 + 预写 `servers.dat` 后走 Multiplayer → Safety → Join Server；客户端 348s 连入并完成四屏 | `build/livecheck/all-versions-forge_1_18_2_server/report.md` |
 
 **2026-12-23 复跑（2.1.1 发布前，含武器箱四屏）**：`run_all_versions.py` 的
 `--skip-1.21.1` argparse dest 拼写 bug 已修（此前脚本一启动就 `AttributeError`，
@@ -33,16 +33,16 @@
 `forge_26_2` 复现 Forge 65.1.1 `LootModifierManager` 上游崩溃；
 `forge_26_1_2` 卡 `DisconnectedScreen`；`v26_1_2` 本机 NeoForm patch 失败；
 `v1_21_1` 缺单人存档（quick-play 到不存在的 `livecheck_world` 直接退出）——
-均属环境/上游，非本模组。[report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/all-versions-20261223-165227/report.md>)
+均属环境/上游，非本模组。`build/livecheck/all-versions-20261223-165227/report.md`
 
 ## B. 专用服 + 真实客户端 sync
 
 | 平台 | 结果 | 覆盖 | 报告 |
 |---|---|---|---|
-| `v1_21_1` 生产客户端 | **83 PASS / 0 FAIL / 1 WARN** | boot 4 排列（baseline/user-tlm/random/all-integration）+ 16 sync 场景 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/runs/final-20261223b/report.md>) |
-| `v1_21_1` 最新 jar | **55 PASS / 0 FAIL / 1 WARN** | 仅 sync，jar `d1001fc5…`（源码同步后） | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/runs/20261223-115324/report.md>) |
-| `v26_1_2` | **57 PASS / 0 FAIL / 1 WARN** | 14 场景全量：join 同步、reload、text、open_plain/keyed/wear/pity/capped/terminal/storage/recycler/bulk/upgrade/server_commands | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/sync-v26_1_2-final3/report.md>) |
-| `v26_2` | **57 PASS / 0 FAIL / 1 WARN** | 同上 14 场景 | [report](<C:/Users/FrostStarInquire/Desktop/CS2-Box/build/livecheck/sync-v26_2/report.md>) |
+| `v1_21_1` 生产客户端 | **83 PASS / 0 FAIL / 1 WARN** | boot 4 排列（baseline/user-tlm/random/all-integration）+ 16 sync 场景 | `build/livecheck/runs/final-20261223b/report.md` |
+| `v1_21_1` 最新 jar | **55 PASS / 0 FAIL / 1 WARN** | 仅 sync，jar `d1001fc5…`（源码同步后） | `build/livecheck/runs/20261223-115324/report.md` |
+| `v26_1_2` | **57 PASS / 0 FAIL / 1 WARN** | 14 场景全量：join 同步、reload、text、open_plain/keyed/wear/pity/capped/terminal/storage/recycler/bulk/upgrade/server_commands | `build/livecheck/sync-v26_1_2-final3/report.md` |
+| `v26_2` | **57 PASS / 0 FAIL / 1 WARN** | 同上 14 场景 | `build/livecheck/sync-v26_2/report.md` |
 | 其余 6 平台 | 未跑 sync | shared run dir（Forge/fabric_1_21_1）需要隔离客户端目录才能放诱饵/落盘断言；`forge_26_1_2`/`forge_26_2` 被 Forge dev 崩溃阻塞；`v1_21_1` 用生产客户端跑过 | — |
 
 `v26_1_2` / `v26_2` sync 由 `run_version_sync.py` 驱动：专用服（direct）+ RCON + universal bridge 客户端（`--quickPlayMultiplayer`），服务端装 8 个原客户端联动包、客户端装 8 箱 30 价 fixture + 诱饵；`sync_scenarios.py` 与 1.21.1 完全复用。

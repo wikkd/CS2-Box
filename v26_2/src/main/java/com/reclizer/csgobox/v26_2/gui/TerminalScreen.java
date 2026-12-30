@@ -71,8 +71,6 @@ public class TerminalScreen extends Screen {
     private final TerminalOfferRegion offerRegion = new TerminalOfferRegion();
     private final TerminalBottomRow bottomRow = new TerminalBottomRow();
     private final TerminalConfirmDialog confirmDialog = new TerminalConfirmDialog();
-    private static final int INTRO_FADE_TICKS = 10;
-    private int introTicks;
     private long nowMs;
     private long buyRequestId;
     /** When the buy request was sent — the waiting dialog must not hang forever. */
@@ -80,6 +78,10 @@ public class TerminalScreen extends Screen {
     /** True once the server's locked session state has been applied. */
     private boolean stateReceived;
     private boolean closeSynced;
+    /** v2.0.2: black intro overlay fading out over the first ticks after
+     *  opening (mirrors v26_2's intro fade; screen-local tick counter). */
+    private static final int INTRO_FADE_TICKS = 10;
+    private int introTicks;
     /** Set when this screen is replaced by the "检视" sub-screen — re-show
      *  ({@link #init()}) re-arms the server OPEN_UID binding and singleton. */
     private boolean rearmOnShow;
@@ -99,15 +101,39 @@ public class TerminalScreen extends Screen {
     private final ItemStack terminalStack;
     /** Terminal item display name (config name or anvil rename). */
     private final Component terminalName;
+    /** Villager entity id for villager-initiated talks, 0 for item terminals. */
+    private final int villagerEntityId;
+    /** True when this screen negotiates with an arms-dealer villager (no item). */
+    private final boolean villagerMode;
 
     public TerminalScreen(ItemStack terminalStack) {
+        this(terminalStack, 0);
+    }
+
+    /** Villager-initiated negotiation: opens the same screen without a terminal item. */
+    public TerminalScreen(int villagerEntityId, Component villagerName) {
+        this(ItemStack.EMPTY, villagerEntityId, villagerName);
+    }
+
+    private TerminalScreen(ItemStack terminalStack, int villagerEntityId) {
+        this(terminalStack, villagerEntityId, terminalStack.getHoverName());
+    }
+
+    private TerminalScreen(ItemStack terminalStack, int villagerEntityId, Component terminalName) {
         super(Component.translatable("gui.csgobox.terminal.title"));
         OPEN_INSTANCE = this;
         this.terminalStack = terminalStack.copy();
-        this.terminalName = terminalStack.getHoverName();
+        this.terminalName = terminalName;
+        this.villagerEntityId = villagerEntityId;
+        this.villagerMode = villagerEntityId > 0;
+        sendOpen();
+    }
+
+    private void sendOpen() {
         ClientPacketListener conn = Minecraft.getInstance().getConnection();
         if (conn != null) {
-            conn.send(new ServerboundCustomPayloadPacket(new PacketTerminalOpen(this.terminalStack, requestId)));
+            conn.send(new ServerboundCustomPayloadPacket(new PacketTerminalOpen(
+                    terminalStack, requestId, villagerEntityId)));
         }
     }
 
@@ -131,9 +157,11 @@ public class TerminalScreen extends Screen {
         TerminalOfferItems.reset();
         // A stale reply from a previously opened terminal (or a server push)
         // must never leak into a different terminal's screen.
-        net.minecraft.resources.Identifier boxId = ItemCsgoBox.getBoxId(terminalStack);
-        if (boxId == null || !boxId.toString().equals(state.boxId())) {
-            return;
+        if (!villagerMode) {
+            net.minecraft.resources.Identifier boxId = ItemCsgoBox.getBoxId(terminalStack);
+            if (boxId == null || !boxId.toString().equals(state.boxId())) {
+                return;
+            }
         }
         this.stateReceived = true;
         this.terminalUid = state.terminalUid();
@@ -171,22 +199,13 @@ public class TerminalScreen extends Screen {
         return count;
     }
 
-    // ---- layout fractions (HTML prototype) ----
-    private int px(double f) {
-        return (int) Math.round(width * f);
-    }
-
-    private int py(double f) {
-        return (int) Math.round(height * f);
-    }
-
     @Override
     public void tick() {
         super.tick();
-        long worldNow = worldNowMs();
         if (this.introTicks < INTRO_FADE_TICKS) {
             this.introTicks++;
         }
+        long worldNow = worldNowMs();
         // The server never answered (held item changed mid-open, death, or an
         // unexpected server error): fail visibly instead of hanging forever.
         if (!stateReceived && worldNow - openSentAtMs > 5_000L) {
@@ -214,6 +233,15 @@ public class TerminalScreen extends Screen {
     private static long worldNowMs() {
         Minecraft mc = Minecraft.getInstance();
         return mc.level != null ? WorldClock.now(mc.level) : System.currentTimeMillis();
+    }
+
+    // ---- layout fractions (HTML prototype) ----
+    private int px(double f) {
+        return (int) Math.round(width * f);
+    }
+
+    private int py(double f) {
+        return (int) Math.round(height * f);
     }
 
     @Override
@@ -310,6 +338,8 @@ public class TerminalScreen extends Screen {
         int bx0 = px(0.370), by0 = py(0.875), bx1 = px(0.998), by1 = py(0.988);
         drawPanel(gg, bx0, by0, bx1, by1);
         bottomRow.render(tg, bx0, by0, bx1, by1, nowMs, model, player, terminalName);
+
+        // ---- trade-confirm dialog (modal overlay) ----
         confirmDialog.render(tg, width, height, player);
         renderIntroFade(gg);
     }
@@ -372,7 +402,6 @@ public class TerminalScreen extends Screen {
         return super.mouseClicked(event, doubleClick);
     }
 
-    /** Opens the 3D inspect screen for the right-clicked offer item. */
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         this.mouseX = (int) event.x();
@@ -524,10 +553,7 @@ public class TerminalScreen extends Screen {
             stateReceived = false;
             requestId = System.nanoTime();
             openSentAtMs = worldNowMs();
-            ClientPacketListener conn = Minecraft.getInstance().getConnection();
-            if (conn != null) {
-                conn.send(new ServerboundCustomPayloadPacket(new PacketTerminalOpen(terminalStack, requestId)));
-            }
+            sendOpen();
         }
     }
 

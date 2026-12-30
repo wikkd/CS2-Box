@@ -1,6 +1,6 @@
 # CS2-Box LiveCheck — 真实客户端 + 专用服务端运行时测试
 
-围绕真实 NeoForge 1.21.1 生产式客户端 `D:\minceraft` 的自动化测试：
+围绕真实 NeoForge 1.21.1 生产式客户端 `D:\minceraft` 的自动化测试（Windows 维护机入口）：
 
 - **boot 模式**：按种子随机排列/组合「适配联动模组」，用真实客户端启动单人测试世界，实际打开四类 GUI（`CsboxScreen` / `TerminalBootScreen` / `ArmoryRecyclerScreen` / `WeaponCrateScreen`），捕获可选依赖缺失导致的类加载崩溃。
 - **sync 模式**：启动独立 NeoForge 1.21.1 专用服务端，真实客户端通过 `--quickPlayMultiplayer` 连入；验证登录同步、`/csbox reload` 热更新、检视文字同步、价格/报价上限同步、配置落盘，以及开箱/批量/终端/存储/回收机等真实网络包与功能链路。
@@ -48,6 +48,9 @@ python scripts/livecheck/run_livecheck.py --mode sync --sync-minimal-mods
 | `livecheck_util.py` | 状态/坐标/物品栏/屏幕等待辅助 |
 | `fixtures/` | `lc_*` 测试箱、价格表、检视文字、客户端独有诱饵 |
 | `report.py` | Markdown/JSON 报告 |
+| `bridge_universal/` | 反射式 universal LiveBridge（跨平台、无硬编码 MC 签名，覆盖 1.18.2 ~ 26.2） |
+| `dev_platform.py` | 九平台 dev run 控制：JDK 定位、runconf 导出/导入、备份还原、client/server 编排 |
+| `print_run.gradle` / `export_cp.gradle` | 导出 Gradle `runClient`/`runServer`（含必需 `MOD_CLASSES` 环境变量）与 runtime classpath |
 
 ## LiveBridge HTTP API（端口 41521）
 
@@ -103,4 +106,10 @@ python scripts\livecheck\bridge_universal\build.py
 python scripts\livecheck\run_all_versions.py --platform v26_1_2 --out build\livecheck\all-versions-v26_1_2
 python scripts\livecheck\run_version_sync.py --platform v26_1_2 --out build\livecheck\sync-v26_1_2
 ```
+
+**macOS / Linux 通用入口（2026-12-30 落地）**：不依赖 HMCL 与 Win32 API，导出带
+`MOD_CLASSES` 的 runconf 后直连本机 dev 客户端/专用服跑 `v1_21_1` 全量 14 场景；
+`MOD_CLASSES` 缺失会导致 NeoForge 扫不到 `@Mod` 类（`csbox=no` 启动超时）。
+完整命令与平台注意事项见 `docs/TESTING-PIPELINE.md`「本机完整测试流程」与
+`docs/LIVECHECK.md`「macOS / Linux 通用入口」。
 

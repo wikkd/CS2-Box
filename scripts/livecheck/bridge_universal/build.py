@@ -103,13 +103,51 @@ def parse_args():
     return p.parse_args()
 
 
+def _tool(jdk: Path, name: str) -> Path:
+    """Resolve a JDK tool (javac/javap/java) on Windows or POSIX."""
+    exe = 'exe' if os.name == 'nt' else ''
+    cand = jdk / 'bin' / (name + ('.' + exe if exe else ''))
+    if cand.is_file():
+        return cand
+    return jdk / 'bin' / name
+
+
+def _mac_jdk(major: str) -> Path | None:
+    if sys.platform != 'darwin':
+        return None
+    patterns = [
+        str(Path.home() / '.gradle' / 'jdks' / f'*{major}*' / 'Contents' / 'Home'),
+        str(Path.home() / '.gradle' / 'jdks' / f'*{major}*' / 'Home'),
+        '/Library/Java/JavaVirtualMachines/*/Contents/Home',
+    ]
+    for pat in patterns:
+        root = Path('/') if pat.startswith('/') else Path('.')
+        try:
+            for p in root.glob(pat.lstrip('/')):
+                if not _tool(p, 'javac').is_file():
+                    continue
+                try:
+                    r = subprocess.run([str(_tool(p, 'javac')), '-version'],
+                                       capture_output=True, text=True, timeout=15)
+                    m = re.search(r'javac\s+(\d+)', (r.stdout or '') + (r.stderr or ''))
+                except Exception:
+                    m = None
+                if m and m.group(1) == major:
+                    return p
+        except OSError:
+            pass
+    return None
+
+
 def resolve_jdks(args):
     out = {}
     env = {'17': 'CSBOX_JDK17', '21': 'CSBOX_JDK21', '25': 'CSBOX_JDK25'}
     argmap = {'17': args.jdk17, '21': args.jdk21, '25': args.jdk25}
     for v in ('17', '21', '25'):
-        cand = argmap[v] or (Path(os.environ[env[v]]) if os.environ.get(env[v]) else None) or Path(DEFAULT_JDKS[v])
-        if not (cand / 'bin' / 'javac.exe').exists():
+        cand = argmap[v] or (Path(os.environ[env[v]]) if os.environ.get(env[v]) else None)
+        if cand is None:
+            cand = _mac_jdk(v) or Path(DEFAULT_JDKS[v])
+        if not _tool(cand, 'javac').is_file():
             raise SystemExit(f'JDK {v} javac not found under {cand} (use --jdk{v} or {env[v]})')
         out[v] = cand
     return out
@@ -133,7 +171,8 @@ def parse_cp(module: str):
             break
     if j is None:
         raise SystemExit(f'{p}: no classpath line after LC_CP_BEGIN')
-    entries = [e.strip() for e in lines[j].split(';') if e.strip()]
+    sep = ';' if ';' in lines[j] else os.pathsep
+    entries = [e.strip() for e in lines[j].split(sep) if e.strip()]
     if not entries:
         raise SystemExit(f'{p}: empty classpath literal')
     return entries
@@ -178,14 +217,14 @@ def javap_text(jdk: Path, cp: str, cls: str, cache: dict):
     key = (str(jdk), cls)
     if key in cache:
         return cache[key]
-    javap = jdk / 'bin' / 'javap.exe'
+    javap = _tool(jdk, 'javap')
     rc, out = run_text([str(javap), '-p', '-J-Duser.language=en', '-cp', cp, cls], timeout=180)
     cache[key] = (rc, out)
     return rc, out
 
 
 def javap_api_checks(mod: dict, jdk: Path, cp_entries: list[str], cache: dict):
-    cp = ';'.join(cp_entries)
+    cp = os.pathsep.join(cp_entries)
     results = []
     problems = []
 
@@ -354,7 +393,7 @@ def build_core(args, jdks, cp_v1_21_1):
     lines += [quote_arg(s) for s in sources]
     argfile.parent.mkdir(parents=True, exist_ok=True)
     write_argfile(argfile, lines)
-    rc, out = compile_java(jdks['17'] / 'bin' / 'javac.exe', argfile)
+    rc, out = compile_java(_tool(jdks['17'], 'javac'), argfile)
     (BUILD_ROOT / '_core' / 'javac.log').write_text(out, encoding='utf-8', errors='replace')
     if rc != 0:
         print(out)
@@ -400,11 +439,11 @@ def main():
             raise SystemExit(f'no bootstrap sources under {boot_src}')
         bootstrap = 'com.csbox.livebridge.universal.bootstrap.' + name + '.BridgeBootstrap'
         jdk = jdks[str(mod['release'])]
-        javac = jdk / 'bin' / 'javac.exe'
+        javac = _tool(jdk, 'javac')
         cp = [str(classes)] + cp_cache[name]
         argfile = out_dir / '_javac.args'
         lines = ['-d', quote_arg(classes), '-encoding', 'UTF-8', '--release', str(mod['release']), '-proc:none',
-                 '-Xlint:all,-processing,-serial,-classfile,-options,-path', '-cp', quote_arg(';'.join(cp))]
+                 '-Xlint:all,-processing,-serial,-classfile,-options,-path', '-cp', quote_arg(os.pathsep.join(cp))]
         lines += [quote_arg(s) for s in boot_files]
         write_argfile(argfile, lines)
         rc, out = compile_java(javac, argfile)
@@ -467,7 +506,7 @@ def main():
 
         # javap evidence on the bootstrap class
         boot_javap = ''
-        rcj, boot_javap = run_text([str(jdk / 'bin' / 'javap.exe'), '-p', '-cp', str(jar), bootstrap], timeout=90)
+        rcj, boot_javap = run_text([str(_tool(jdk, 'javap')), '-p', '-cp', str(jar), bootstrap], timeout=90)
         report = {
             'module': name,
             'loader': mod['loader'],

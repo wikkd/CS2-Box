@@ -2,6 +2,7 @@ package com.reclizer.csgobox.fabric_26_1_2.villager;
 
 import com.google.common.base.Suppliers;
 import com.google.common.collect.ImmutableSet;
+import com.reclizer.csgobox.box.PriceTableRegistry;
 import com.mojang.serialization.MapCodec;
 import com.reclizer.csgobox.fabric_26_1_2.CsgoBox;
 import com.reclizer.csgobox.fabric_26_1_2.block.ModBlocks;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.trading.TradeSet;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
@@ -63,6 +65,22 @@ import java.util.function.Supplier;
 public final class ModVillagers {
 
     private ModVillagers() {
+    }
+
+    /** True when the villager is our arms-dealer profession. */
+    public static boolean isArmsDealer(Villager villager) {
+        return villager != null && villager.getVillagerData().profession().value() == ARMS_DEALER.get();
+    }
+
+    /** The terminal box this villager offers for negotiation, or null when none is sellable. */
+    public static Identifier terminalBoxFor(Villager villager) {
+        if (!isArmsDealer(villager)) {
+            return null;
+        }
+        VillagerBoxSell.Offer offer = VillagerBoxSell.resolve(
+                villager.getUUID().getLeastSignificantBits(), true,
+                ArmsDealerPriceProvider.config(), PriceTableRegistry.get());
+        return offer == null ? null : offer.boxId();
     }
 
     private static Identifier id(String path) {
