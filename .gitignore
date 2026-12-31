@@ -205,6 +205,11 @@ run-data/
 # Session scratch (build metrics, bootstrap-test jar backups, stub experiments)
 /local-tmp/
 
+# Maintainer's personal workspace files (never commit)
+/项目全生命周期任务管理表.xlsx
+/项目全生命周期任务管理表.ref/
+/搭建项目完整测试流程环境.miora
+
 # Runtime config backups
 *.bak
 
