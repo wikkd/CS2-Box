@@ -89,6 +89,18 @@ public final class PriceTable {
     private static final Pattern VARIANT_FIELD_RE = Pattern.compile(
             "\\b(?:GunId|AmmoId|AttachmentId|VariantId)\\b\\s*[:=]\\s*\"?([A-Za-z0-9_.:+-]+)\"?");
 
+    /**
+     * Cheap substring pre-filter for {@link #VARIANT_FIELD_RE}: any
+     * word-boundary match of one of the four field names implies a plain
+     * substring occurrence, so a miss here guarantees the regex finds
+     * nothing. Long SNBT {@code tag} strings (whole gun payloads) skip the
+     * O(len) regex scan entirely during box loading.
+     */
+    private static boolean mayContainVariantField(String tag) {
+        return tag.indexOf("GunId") >= 0 || tag.indexOf("AmmoId") >= 0
+                || tag.indexOf("AttachmentId") >= 0 || tag.indexOf("VariantId") >= 0;
+    }
+
     private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
 
     /** Empty table: every item has no price (terminals offer nothing,
@@ -389,11 +401,14 @@ public final class PriceTable {
         if (entry.has("tag")) {
             JsonElement tag = entry.get("tag");
             if (tag.isJsonPrimitive() && tag.getAsJsonPrimitive().isString()) {
-                Matcher m = VARIANT_FIELD_RE.matcher(tag.getAsString());
-                if (m.find()) {
-                    String variant = m.group(1).trim();
-                    if (!variant.isEmpty()) {
-                        return Optional.of(variant);
+                String tagStr = tag.getAsString();
+                if (mayContainVariantField(tagStr)) {
+                    Matcher m = VARIANT_FIELD_RE.matcher(tagStr);
+                    if (m.find()) {
+                        String variant = m.group(1).trim();
+                        if (!variant.isEmpty()) {
+                            return Optional.of(variant);
+                        }
                     }
                 }
             } else if (tag.isJsonObject()) {

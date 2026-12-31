@@ -100,4 +100,27 @@ final class BoxConstraintTrackerTest {
         BoxConstraintTracker.sweep(now + 1000); // not stale, cap not exceeded, no-op
         assertEquals(1, BoxConstraintTracker.openCount("older-batch", "box-a"));
     }
+
+    @Test
+    @DisplayName("partial sweep window drops stale entries (small map: budget covers all)")
+    void sweepWindowDropsStale() {
+        BoxConstraintTracker.reset();
+        long now = System.currentTimeMillis();
+        BoxConstraintTracker.recordOpen("p1", "box", 1L);
+        BoxConstraintTracker.sweepWindow(now + 8L * 24 * 60 * 60 * 1000);
+        assertEquals(0, BoxConstraintTracker.openCount("p1", "box"));
+        assertTrue(BoxConstraintTracker.cooldownElapsed("p1", "box", 5, 1L));
+    }
+
+    @Test
+    @DisplayName("partial sweep window keeps fresh entries and preserves caps")
+    void sweepWindowKeepsFresh() {
+        BoxConstraintTracker.reset();
+        BoxConstraintTracker.recordOpen("p1", "box", 500L);
+        BoxConstraintTracker.recordOpen("p2", "box", 600L);
+        BoxConstraintTracker.sweepWindow(System.currentTimeMillis() + 1_000);
+        assertEquals(1, BoxConstraintTracker.openCount("p1", "box"));
+        assertEquals(1, BoxConstraintTracker.openCount("p2", "box"));
+        assertFalse(BoxConstraintTracker.cooldownElapsed("p1", "box", 5, 500L));
+    }
 }
