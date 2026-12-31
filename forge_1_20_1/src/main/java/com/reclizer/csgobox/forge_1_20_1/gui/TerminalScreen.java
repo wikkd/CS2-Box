@@ -5,12 +5,14 @@ import com.reclizer.csgobox.mcshared.gui.terminal.TerminalActionBar;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalBottomRow;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalChatRegion;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalConfirmDialog;
+import com.reclizer.csgobox.mcshared.gui.terminal.TerminalGlitchOverlay;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalGfx;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferRegion;
 
 import com.reclizer.csgobox.mcshared.util.WorldClock;
 import com.reclizer.csgobox.box.PriceTableRegistry;
 import com.reclizer.csgobox.terminal.NegotiationModel;
+import com.reclizer.csgobox.terminal.TerminalGlitchPattern;
 import com.reclizer.csgobox.terminal.TerminalPalette;
 import com.reclizer.csgobox.forge_1_20_1.CsgoBox;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferItems;
@@ -74,6 +76,12 @@ public class TerminalScreen extends Screen {
     private long buySentAtMs;
     /** True once the server's locked session state has been applied. */
     private boolean stateReceived;
+    /** End-of-negotiation CRT shatter overlay (deal accepted / five rejects). */
+    private int glitchTicks;
+    private boolean glitchActive;
+    private boolean glitchDeal;
+    /** Last observed negotiation status, for detecting terminal transitions. */
+    private NegotiationModel.Status observedStatus = NegotiationModel.Status.IDLE;
     private boolean closeSynced;
     /** Set when this screen is replaced by the "检视" sub-screen — re-show
      *  ({@link #init()}) re-arms the server OPEN_UID binding and singleton. */
@@ -152,6 +160,9 @@ public class TerminalScreen extends Screen {
             }
         }
         this.stateReceived = true;
+        // Detect the terminal CLOSED / FAILED transition from this baseline;
+        // a resumed already-finished session must not replay the shatter.
+        this.observedStatus = model.status();
         this.terminalUid = state.terminalUid();
         Map<Integer, NegotiationModel.Offer> offers = new HashMap<>();
         for (PacketTerminalState.RoundItem ri : state.rounds()) {
@@ -190,6 +201,12 @@ public class TerminalScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (glitchActive) {
+            if (++glitchTicks >= TerminalGlitchPattern.TOTAL_TICKS) {
+                onClose();
+            }
+            return;
+        }
         long worldNow = worldNowMs();
         // The server never answered (held item changed mid-open, death, or an
         // unexpected server error): fail visibly instead of hanging forever.
@@ -236,6 +253,7 @@ public class TerminalScreen extends Screen {
         super.render(gg, mouseX, mouseY, partialTicks);
         this.nowMs = worldNowMs();
         model.tick(nowMs);
+        checkTerminalEnd();
         Player player = Minecraft.getInstance().player;
         // A new offer card popped into the chat (round became PENDING) — play
         // the item-pop feedback. Baseline set when the session was restored.
@@ -326,6 +344,27 @@ public class TerminalScreen extends Screen {
 
         // ---- trade-confirm dialog (modal overlay) ----
         confirmDialog.render(tg, width, height, player);
+        if (glitchActive) {
+            TerminalGlitchOverlay.render(tg, width, height, glitchTicks,
+                    glitchDeal ? TerminalGlitchPattern.Variant.DEAL
+                            : TerminalGlitchPattern.Variant.FAILED);
+        }
+    }
+
+    /** Deal accepted (CLOSED) or all rounds rejected (FAILED) starts the shatter. */
+    private void checkTerminalEnd() {
+        NegotiationModel.Status status = model.status();
+        if (!stateReceived || status == observedStatus) {
+            return;
+        }
+        if (observedStatus != NegotiationModel.Status.IDLE
+                && (status == NegotiationModel.Status.CLOSED
+                    || status == NegotiationModel.Status.FAILED)) {
+            glitchActive = true;
+            glitchTicks = 0;
+            glitchDeal = status == NegotiationModel.Status.CLOSED;
+        }
+        observedStatus = status;
     }
 
     /** FormattedCharSequence wrapper for plain strings. */
@@ -347,6 +386,9 @@ public class TerminalScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (glitchActive) {
+            return true;
+        }
         this.mouseX = (int) mouseX;
         this.mouseY = (int) mouseY;
         long now = worldNowMs();
@@ -424,6 +466,9 @@ public class TerminalScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (glitchActive) {
+            return true;
+        }
         if (keyCode == 256) { // GLFW_KEY_ESCAPE
             if (actionBar.isOpen()) {
                 actionBar.close(); // the cap dropdown closes first, not the screen
