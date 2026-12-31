@@ -114,6 +114,13 @@ public final class TerminalPalette {
     public static final int OFFER_CARD = 0xFF222A30;
     public static final int OFFER_CARD_BORDER = 0xFF39444C;
     public static final int OFFER_WHITE_CARD = 0xFFFFFFFF;
+    /** Hairline blue trim on the currently active white offer card (CS2). */
+    public static final int OFFER_ACTIVE_BORDER = 0xFF4E8BC4;
+    /** Deep-blue showcase backdrop for the right offer region (CS2). */
+    public static final int OFFER_BG_TOP = 0xFF1E3246;
+    public static final int OFFER_BG_BOTTOM = 0xFF0D1620;
+    /** Soft blue halo tint over the radial showcase glow. */
+    public static final int OFFER_HALO_TINT = 0xFF6EA6D8;
     public static final int SYS_FAILED = 0xFFC96A5F;
     public static final int SYS_MUTED = 0xFF8F98A1;
 }

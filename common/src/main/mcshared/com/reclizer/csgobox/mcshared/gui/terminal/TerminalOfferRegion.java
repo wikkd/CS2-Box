@@ -55,10 +55,11 @@ public final class TerminalOfferRegion {
                        long nowMs, NegotiationModel model, Player player,
                        int mx, int my, boolean previewVisible) {
         this.itemDrag.tick();
-        // body gradient
-        gg.fillGradient(x0, y0, x1, y1, TerminalPalette.BODY_LIGHT_TOP,
-                TerminalPalette.BODY_LIGHT_BOTTOM);
-        TerminalChatRegion.drawDotGrid(gg, x0 + 6, y0 + 6, x1 - x0 - 12, y1 - y0 - 12);
+        // deep-blue radial showcase backdrop (CS2 reference): vertical base
+        // gradient plus a broad soft blue halo centred on the offered item.
+        // The dot grid stays on the chat side only.
+        gg.fillGradient(x0, y0, x1, y1, TerminalPalette.OFFER_BG_TOP,
+                TerminalPalette.OFFER_BG_BOTTOM);
 
         NegotiationModel.Offer offer = model.pending();
         this.currentOffer = offer;
@@ -66,6 +67,14 @@ public final class TerminalOfferRegion {
         int cx = (x0 + x1) / 2;
         // design .wm-circle sits at 47% of the body height
         int cy = y0 + Math.round((y1 - y0) * 0.47F);
+        int haloSize = Math.max(x1 - x0, y1 - y0) * 3 / 2;
+        gg.flush();
+        gg.scissor(x0, y0, x1 - x0, y1 - y0);
+        gg.blitTextured(TEX_CIRCLE_GLOW, cx - haloSize / 2, cy - haloSize / 2,
+                haloSize, haloSize, 0, 0, 128, 128, 128, 128,
+                TerminalPalette.OFFER_HALO_TINT);
+        gg.flush();
+        gg.scissorDisable();
 
         // ---- D: watermark circle + 3D item (centre) ----
         int wmSize = Math.min(x1 - x0 - 19, y1 - y0 - 28);
@@ -186,9 +195,9 @@ public final class TerminalOfferRegion {
         int arrowX = barX + Math.round((target - barX) * arrowT);
         drawArrow(gg, arrowX, barY - 2, barY, offer.wearVal(), nowMs, offerAtMs, barW);
 
-        // ---- G: wear value (compact square box, CS-style 8 decimals) ----
+        // ---- G: wear value (compact square box, CS-style 11 decimals) ----
         if (this.wearTextOffer != offer) {
-            this.wearText = String.format("%.8f", offer.wearVal());
+            this.wearText = String.format("%.11f", offer.wearVal());
             this.wearTextOffer = offer;
         }
         String wearVal = this.wearText;
@@ -220,14 +229,18 @@ public final class TerminalOfferRegion {
         for (int i = 0; i < WearBands.COUNT; i++) {
             int segW = Math.round((w - 2) * (WearBands.tierHi(i) - WearBands.tierLo(i)));
             gg.fill(seg, y + 1, seg + segW, y + h - 1, WearBands.tierColor(i));
-            if (i == tierIdx) {
-                // highlight the current tier's band so the wear reading pops
-                gg.fill(seg, y + 1, seg + segW, y + 2, 0xCCFFFFFF);
-            }
             if (i < WearBands.COUNT - 1) {
                 // 1px darker divider so the five coded bands stay distinguishable
                 gg.fill(seg + segW - 1, y + 1, seg + segW, y + h - 1,
                         0xCC000000);
+            }
+            if (i == tierIdx) {
+                // crisp white outline around the active wear band (CS2)
+                int segEnd = seg + segW;
+                gg.fill(seg, y + 1, segEnd, y + 2, 0xF0FFFFFF);
+                gg.fill(seg, y + h - 2, segEnd, y + h - 1, 0xF0FFFFFF);
+                gg.fill(seg, y + 1, seg + 1, y + h - 1, 0xF0FFFFFF);
+                gg.fill(segEnd - 1, y + 1, segEnd, y + h - 1, 0xF0FFFFFF);
             }
             seg += segW;
         }

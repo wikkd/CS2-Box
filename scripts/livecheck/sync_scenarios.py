@@ -300,6 +300,7 @@ def scenario_terminal(ctx):
     snap = st.get('screen_snapshot') or {}
     rep.check('S9 terminal 打开 TerminalBootScreen', simple_screen(st) == 'TerminalBootScreen',
               f'itemCount={snap.get("itemCount")} boxEmpty={snap.get("boxEmpty")}')
+    _capture_visual(ctx, 'terminal_boot')
     x, y = terminal_boot_open_xy(st)
     click(c, x, y, 0)
     st = wait_screen(c, 'TerminalScreen', timeout=15)
@@ -324,6 +325,11 @@ def scenario_terminal(ctx):
         pending = snap.get('pending')
         rep.check('S9 terminal 报价已生成', isinstance(pending, dict) and pending.get('round') is not None,
                   f'status={snap.get("status")} pending={pending}')
+        if isinstance(pending, dict):
+            # Let flip-in rows and the wear-arrow sweep settle before grabbing
+            # the real offer frame (white active card / deep-blue showcase).
+            time.sleep(1.2)
+            _capture_visual(ctx, 'terminal_offer')
     except Exception as e:
         st = c.state()
         rep.check('S9 terminal 收到 PacketTerminalState', False,

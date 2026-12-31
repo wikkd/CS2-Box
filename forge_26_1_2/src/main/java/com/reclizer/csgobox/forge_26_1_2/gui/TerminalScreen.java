@@ -106,27 +106,33 @@ public class TerminalScreen extends Screen {
     private final int villagerEntityId;
     /** True when this screen negotiates with an arms-dealer villager (no item). */
     private final boolean villagerMode;
+    /** Client display cap carried from the boot screen or changed in-session. */
+    private Integer preferredCap;
 
     public TerminalScreen(ItemStack terminalStack) {
-        this(terminalStack, 0);
+        this(terminalStack, 0, terminalStack.getHoverName(), null);
+    }
+
+    /** Boot-screen entry with a pre-selected quote cap (client display preference). */
+    public TerminalScreen(ItemStack terminalStack, int cap) {
+        this(terminalStack, 0, terminalStack.getHoverName(),
+                PriceTableRegistry.normalizeQuoteCap(cap));
     }
 
     /** Villager-initiated negotiation: opens the same screen without a terminal item. */
     public TerminalScreen(int villagerEntityId, Component villagerName) {
-        this(ItemStack.EMPTY, villagerEntityId, villagerName);
+        this(ItemStack.EMPTY, villagerEntityId, villagerName, null);
     }
 
-    private TerminalScreen(ItemStack terminalStack, int villagerEntityId) {
-        this(terminalStack, villagerEntityId, terminalStack.getHoverName());
-    }
-
-    private TerminalScreen(ItemStack terminalStack, int villagerEntityId, Component terminalName) {
+    private TerminalScreen(ItemStack terminalStack, int villagerEntityId,
+                           Component terminalName, Integer cap) {
         super(Component.translatable("gui.csgobox.terminal.title"));
         OPEN_INSTANCE = this;
         this.terminalStack = terminalStack.copy();
         this.terminalName = terminalName;
         this.villagerEntityId = villagerEntityId;
         this.villagerMode = villagerEntityId > 0;
+        this.preferredCap = cap;
         sendOpen();
     }
 
@@ -182,7 +188,10 @@ public class TerminalScreen extends Screen {
         // 30/64/200/400/800 set) is no longer selectable; normalize it to
         // "unlimited" so the on-close report passes the server-side tiers
         // check instead of pinning a stale value in the session forever.
-        model.setCap(PriceTableRegistry.normalizeQuoteCap(state.cap()));
+        // The quote cap is a client display preference; keep the boot-screen
+        // choice (or an in-session change) sticky across state packets.
+        model.setCap(preferredCap != null ? preferredCap
+                : PriceTableRegistry.normalizeQuoteCap(state.cap()));
         // Baseline for the offer-pop sound: cards already in the restored
         // history must not replay; only NEW cards (future rounds) pop.
         this.offerEntryCount = countOfferEntries(model);
@@ -288,6 +297,14 @@ public class TerminalScreen extends Screen {
             AnimRenderOps.fill(gg, tx0 + 18 + i * 3, iconY + 6 - (i + 1) * 2,
                     tx0 + 20 + i * 3, iconY + 6, TerminalPalette.BATTERY);
         }
+        // lock status icon (CS2 title-strip status cluster)
+        int lockX = tx0 + 30;
+        int lockY = iconY + 1;
+        AnimRenderOps.fill(gg, lockX + 1, lockY, lockX + 5, lockY + 1, 0xFFC7D0D9);
+        AnimRenderOps.fill(gg, lockX + 1, lockY + 1, lockX + 2, lockY + 3, 0xFFC7D0D9);
+        AnimRenderOps.fill(gg, lockX + 4, lockY + 1, lockX + 5, lockY + 3, 0xFFC7D0D9);
+        AnimRenderOps.fill(gg, lockX, lockY + 3, lockX + 6, lockY + 6, 0xFFC7D0D9);
+        AnimRenderOps.fill(gg, lockX + 2, lockY + 4, lockX + 3, lockY + 6, 0xFF14181C);
         // centre: title
         Component title = Component.translatable("gui.csgobox.terminal.title");
         int titleW = Math.round(font.width(title.getString()) * 0.55F)
@@ -410,10 +427,17 @@ public class TerminalScreen extends Screen {
             onClose();
             return true;
         }
+        int capBeforeClick = model.cap();
         if (actionBar.mouseDown(mouseX, mouseY, now, model, tg)) {
+            if (model.cap() != capBeforeClick) {
+                preferredCap = model.cap();
+            }
             return true;
         }
         if (offerRegion.mouseDown(mouseX, mouseY, this, tg)) {
+            return true;
+        }
+        if (chatRegion.mouseDown(mouseX, mouseY, this, tg)) {
             return true;
         }
         return super.mouseClicked(event, doubleClick);

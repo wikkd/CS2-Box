@@ -1,6 +1,8 @@
 package com.reclizer.csgobox.forge_26_1_2.gui;
 
 import com.reclizer.csgobox.box.BoxGrades;
+import com.reclizer.csgobox.box.QuoteCaps;
+import com.reclizer.csgobox.terminal.TerminalBootFooter;
 import com.reclizer.csgobox.utils.Easing;
 import com.reclizer.csgobox.utils.ItemDrag3D;
 import com.reclizer.csgobox.utils.GuiRegion;
@@ -49,6 +51,7 @@ public class TerminalBootScreen extends Screen {
     private final List<ItemStack> itemsList = new ArrayList<>();
     private final List<Integer> gradeList = new ArrayList<>();
     private int page;
+    private final TerminalBootFooter capPicker = new TerminalBootFooter();
     private int enterTicks = 0;
 
     private final ItemDrag3D itemDrag = new ItemDrag3D(-0.35F, 0.5F);
@@ -212,6 +215,7 @@ public class TerminalBootScreen extends Screen {
 
         drawOpenButton(gg, gx, gy);
         drawCloseButton(gg, gx, gy);
+        renderBootFooter(gg, gx, gy);
     }
 
     private void renderGrid(GuiGraphicsExtractor gg, Player player) {
@@ -354,6 +358,95 @@ public class TerminalBootScreen extends Screen {
                         actionButtonWidth(), buttonHeight(), ButtonPalette.CLOSE));
     }
 
+    /** Pre-open quote cap selector, inspect affordance and cap hint (CS2 boot row). */
+    private void renderBootFooter(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+        TerminalBootFooter.Layout f = TerminalBootFooter.layout(this.width, this.height);
+        int[] options = TerminalBootFooter.capOptions();
+        boolean capHover = mouseX >= f.capX() && mouseX <= f.capX() + f.capW()
+                && mouseY >= f.capY() && mouseY <= f.capY() + f.capH();
+        drawBootControl(gg, f.capX(), f.capY(), f.capW(), f.capH(), capHover);
+        String capLabel = I18n.get("gui.csgobox.terminal.boot.cap", capText(capPicker.cap()))
+                + (capPicker.isCapOpen() ? " \u25B4" : " \u25BE");
+        RenderFontTool.drawStringClamped(gg, this.font, capLabel,
+                f.capX() + 3, f.capY() + (f.capH() - this.font.lineHeight * 0.6F) / 2F,
+                0, 0, 0.6F, f.capW() - 6, 0xFFE6EAEE);
+
+        if (capPicker.isCapOpen()) {
+            int menuH = options.length * f.menuRowH();
+            AnimRenderOps.fill(gg, f.menuX(), f.menuY(), f.menuX() + f.menuW(), f.menuY() + menuH,
+                    0xFF1B2026);
+            AnimRenderOps.fill(gg, f.menuX(), f.menuY(), f.menuX() + f.menuW(), f.menuY() + 1,
+                    0xFF6C7680);
+            AnimRenderOps.fill(gg, f.menuX(), f.menuY() + menuH - 1, f.menuX() + f.menuW(),
+                    f.menuY() + menuH, 0xFF6C7680);
+            AnimRenderOps.fill(gg, f.menuX(), f.menuY(), f.menuX() + 1, f.menuY() + menuH,
+                    0xFF6C7680);
+            AnimRenderOps.fill(gg, f.menuX() + f.menuW() - 1, f.menuY(), f.menuX() + f.menuW(),
+                    f.menuY() + menuH, 0xFF6C7680);
+            for (int i = 0; i < options.length; i++) {
+                int rowY = f.menuY() + i * f.menuRowH();
+                boolean hover = mouseX >= f.menuX() && mouseX <= f.menuX() + f.menuW()
+                        && mouseY >= rowY && mouseY < rowY + f.menuRowH();
+                if (hover) {
+                    AnimRenderOps.fill(gg, f.menuX() + 1, rowY, f.menuX() + f.menuW() - 1,
+                            rowY + f.menuRowH(), 0xFF34404A);
+                }
+                RenderFontTool.drawStringClamped(gg, this.font, capText(options[i]),
+                        f.menuX() + 3, rowY + 1, 0, 0, 0.6F, f.menuW() - 6,
+                        options[i] == capPicker.cap() ? 0xFF7FE3A0 : 0xFFD3D3D3);
+            }
+        }
+
+        boolean insHover = mouseX >= f.inspectX() && mouseX <= f.inspectX() + f.inspectW()
+                && mouseY >= f.inspectY() && mouseY <= f.inspectY() + f.inspectH();
+        drawBootControl(gg, f.inspectX(), f.inspectY(), f.inspectW(), f.inspectH(), insHover);
+        RenderFontTool.drawStringClamped(gg, this.font,
+                I18n.get("gui.csgobox.terminal.boot.inspect"),
+                f.inspectX() + 3, f.inspectY() + (f.inspectH() - this.font.lineHeight * 0.6F) / 2F,
+                0, 0, 0.6F, f.inspectW() - 6, insHover ? 0xFFFFFFFF : 0xFFD3D3D3);
+
+        if (f.descMaxW() > 24) {
+            RenderFontTool.drawStringClamped(gg, this.font,
+                    I18n.get("gui.csgobox.terminal.boot.cap_tip"),
+                    f.descX(), f.descY(), 0, 0, 0.6F, f.descMaxW(), 0xFFAEB8C0);
+        }
+    }
+
+    private void drawBootControl(GuiGraphicsExtractor gg, int x, int y, int w, int h, boolean hover) {
+        AnimRenderOps.fill(gg, x, y, x + w, y + h, hover ? 0xFF3A4148 : 0xFF262C33);
+        int border = hover ? 0xFF8B96A0 : 0xFF6C7680;
+        AnimRenderOps.fill(gg, x, y, x + w, y + 1, border);
+        AnimRenderOps.fill(gg, x, y + h - 1, x + w, y + h, border);
+        AnimRenderOps.fill(gg, x, y, x + 1, y + h, border);
+        AnimRenderOps.fill(gg, x + w - 1, y, x + w, y + h, border);
+    }
+
+    private static String capText(int cap) {
+        return cap == QuoteCaps.UNLIMITED
+                ? I18n.get("csgobox.terminal.cap.unlimited") : String.valueOf(cap);
+    }
+
+    private int firstInspectableItem() {
+        for (int i = 0; i < itemsList.size(); i++) {
+            if (i < gradeList.size() && gradeList.get(i) <= 4 && !itemsList.get(i).isEmpty()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void openInspectItem(int idx) {
+        if (idx < 0 || idx >= itemsList.size() || this.minecraft == null) {
+            return;
+        }
+        ItemStack stack = itemsList.get(idx);
+        if (stack.isEmpty()) {
+            return;
+        }
+        int grade = idx < gradeList.size() ? gradeList.get(idx) : 1;
+        Minecraft.getInstance().setScreenAndShow(new CsLookItemScreen(stack, grade, this));
+    }
+
     private void drawOpenButton(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
         boolean hover = ButtonPalette.isInside(mouseX, mouseY, openButtonX(), buttonY(),
                 actionButtonWidth(), buttonHeight());
@@ -430,10 +523,13 @@ public class TerminalBootScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 0) {
+            if (handleBootFooterClick((int) event.x(), (int) event.y())) {
+                return true;
+            }
             if (ButtonPalette.isInside(event.x(), event.y(), openButtonX(), buttonY(),
                     actionButtonWidth(), buttonHeight())) {
                 playOpenButtonSound();
-                Minecraft.getInstance().setScreenAndShow(new TerminalScreen(this.terminalStack));
+                Minecraft.getInstance().setScreenAndShow(new TerminalScreen(this.terminalStack, capPicker.cap()));
                 return true;
             }
             if (ButtonPalette.isInside(event.x(), event.y(), closeButtonX(), buttonY(),
@@ -443,6 +539,31 @@ public class TerminalBootScreen extends Screen {
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    /** Cap dropdown, inspect button and item-grid click; returns true when consumed. */
+    private boolean handleBootFooterClick(int mx, int my) {
+        TerminalBootFooter.Layout f = TerminalBootFooter.layout(this.width, this.height);
+        if (capPicker.mouseDown(mx, my, f)) {
+            return true;
+        }
+        if (mx >= f.inspectX() && mx <= f.inspectX() + f.inspectW()
+                && my >= f.inspectY() && my <= f.inspectY() + f.inspectH()) {
+            int idx = TerminalBootFooter.gridItemAt(mx, my, this.width, this.height,
+                    this.page, itemsList.size());
+            if (idx < 0 || idx >= itemsList.size() || gradeList.get(idx) > 4) {
+                idx = firstInspectableItem();
+            }
+            openInspectItem(idx);
+            return true;
+        }
+        int idx = TerminalBootFooter.gridItemAt(mx, my, this.width, this.height,
+                this.page, itemsList.size());
+        if (idx >= 0 && idx < itemsList.size() && gradeList.get(idx) <= 4) {
+            openInspectItem(idx);
+            return true;
+        }
+        return false;
     }
 
     /** "开启" button feedback — respects the open sound volume knob. */
