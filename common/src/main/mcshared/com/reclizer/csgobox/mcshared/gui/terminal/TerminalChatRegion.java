@@ -1,5 +1,6 @@
 package com.reclizer.csgobox.mcshared.gui.terminal;
 
+import com.reclizer.csgobox.terminal.DotGridTiling;
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.mcshared.gui.terminal.TerminalOfferItems;
 import com.reclizer.csgobox.terminal.TerminalAnims;
@@ -90,6 +91,15 @@ public final class TerminalChatRegion {
      *  Font instance also invalidates on resource-pack reload (MC rebuilds it). */
     private static final int MAX_WRAP_CACHE = 256;
     private final Map<WrapKey, List<String>> wrapCache = new HashMap<>();
+
+    /** Cached bubble geometry: height and draw passes query each visible line
+     *  every frame, so wrap + font.width run only when the localized text,
+     *  row width or Font instance changes (resource-pack reload rebuilds Font). */
+    private static final int MAX_BUBBLE_CACHE = 128;
+    private final Map<BubbleKey, BubbleLayout> bubbleLayouts = new HashMap<>();
+
+    private record BubbleKey(Font font, String text, int availW, boolean typing) {
+    }
 
     private record WrapKey(Font font, String text, int maxPixelWidth, int maxLines,
                            boolean wordAware) {
@@ -316,8 +326,13 @@ public final class TerminalChatRegion {
     private BubbleLayout layoutBubble(NegotiationModel.LineEntry le, int availW,
                                       TerminalGfx gg, boolean typing) {
         Font font = Minecraft.getInstance().font;
-        int maxW = bubbleWidth(availW);
         String text = TerminalText.get(gg, le.textKey());
+        BubbleKey key = new BubbleKey(font, text, availW, typing);
+        BubbleLayout cached = bubbleLayouts.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        int maxW = bubbleWidth(availW);
         int budget = Math.max(8, Math.round((maxW - 2 * BUBBLE_PAD_X) / BUBBLE_SCALE));
         List<String> lines = wrapped(font, text, budget, BUBBLE_MAX_LINES, true);
         int widest = 0;
@@ -327,7 +342,12 @@ public final class TerminalChatRegion {
         int w = Math.min(maxW, Math.max(BUBBLE_MIN_W, widest + 2 * BUBBLE_PAD_X));
         int h = typing ? Math.max(AVATAR_SIZE, 3 * BUBBLE_LINE_H)
                 : Math.max(AVATAR_SIZE, lines.size() * BUBBLE_LINE_H + 2 * BUBBLE_PAD_Y);
-        return new BubbleLayout(lines, w, h);
+        BubbleLayout layout = new BubbleLayout(lines, w, h);
+        if (bubbleLayouts.size() >= MAX_BUBBLE_CACHE) {
+            bubbleLayouts.clear();
+        }
+        bubbleLayouts.put(key, layout);
+        return layout;
     }
 
     /** Wrap budget (unscaled glyph units) for a centred system message: the
@@ -616,15 +636,14 @@ public final class TerminalChatRegion {
                 0, 0, 6, 6, 6, 6, tint);
     }
 
-    /** Dot grid: one 24x24 tile blit per point (replaces drawDotGrid fills). */
+    /** Dot grid: one UV-windowed blit per chunk (one blit for the whole chat
+     *  panel) instead of one blit per 8px cell; the 24px dot phase stays locked
+     *  to global GUI coordinates. */
     public static void drawDotGrid(TerminalGfx gg, int x0, int y0, int w, int h) {
-        int period = 8;
-        int ox = x0 - (x0 % period + period) % period;
-        int oy = y0 - (y0 % period + period) % period;
-        for (int y = oy; y < y0 + h; y += period) {
-            for (int xx = ox; xx < x0 + w; xx += period) {
-                gg.blitTextured(TEX_DOT_TILE, xx, y, period, period, 512, 512);
-            }
+        for (DotGridTiling.Window win : DotGridTiling.windows(x0, y0, w, h)) {
+            gg.blitTextured(TEX_DOT_TILE, win.x(), win.y(), win.w(), win.h(),
+                    win.u0(), win.v0(), win.uw(), win.vh(),
+                    DotGridTiling.TEXTURE_SIZE, DotGridTiling.TEXTURE_SIZE, 0xFFFFFFFF);
         }
     }
 
