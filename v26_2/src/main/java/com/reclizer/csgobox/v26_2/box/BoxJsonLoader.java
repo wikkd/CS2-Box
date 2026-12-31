@@ -149,6 +149,7 @@ public final class BoxJsonLoader {
             builder.extraKey(key);
         }
         builder.wearRange(p.wearMin(), p.wearMax());
+        builder.cs2Wear(p.cs2Wear());
         if (p.bonusMode() != BoxJsonCore.BONUS_MODE_NONE) {
             // "bonus" present: chance + mapped mode (double is the default
             // mode string, box the alternative — the core already mapped it).

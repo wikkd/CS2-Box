@@ -2,6 +2,7 @@ package com.reclizer.csgobox.fabric_1_21_1.box;
 
 import com.reclizer.csgobox.terminal.NegotiationModel;
 import com.reclizer.csgobox.box.BoxGrades;
+import com.reclizer.csgobox.logic.Cs2WearModel;
 import com.reclizer.csgobox.logic.PityPolicy;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -49,6 +50,7 @@ public record BoxDefinition(
         List<String> extraKeys,
         float wearMin,
         float wearMax,
+        boolean cs2Wear,
         float bonusChance,
         int bonusMode,
         int announceLevel,
@@ -162,6 +164,8 @@ public record BoxDefinition(
         }
         buf.writeFloat(def.wearMin());
         buf.writeFloat(def.wearMax());
+        // v2.2.1: opt-in CS2 two-step wear roll.
+        buf.writeBoolean(def.cs2Wear());
         buf.writeFloat(def.bonusChance());
         buf.writeByte(def.bonusMode());
         buf.writeVarInt(def.announceLevel());
@@ -229,6 +233,7 @@ public record BoxDefinition(
         }
         float wearMin = buf.readFloat();
         float wearMax = buf.readFloat();
+        boolean cs2Wear = buf.readBoolean();
         float bonusChance = buf.readFloat();
         int bonusMode = buf.readUnsignedByte();
         int announceLevel = buf.readVarInt();
@@ -262,7 +267,7 @@ public record BoxDefinition(
         return new BoxDefinition(id, name, type, keyItem, dropRate, dropEntities, grades,
                 sound, entityDropRates, enabled, requires, icon, discount,
                 stock, maxPerPlayer, cooldownSeconds, permission,
-                hideOdds, allowBulk, extraKeys, wearMin, wearMax, bonusChance,
+                hideOdds, allowBulk, extraKeys, wearMin, wearMax, cs2Wear, bonusChance,
                 bonusMode, announceLevel, availableFromMs, availableUntilMs, openCost,
                 negotiationRounds, negotiationTimeoutMinutes, priceBias, upgrade,
                 pity, fishingRate, chestRate);
@@ -389,8 +394,14 @@ public record BoxDefinition(
         return null;
     }
 
-    /** Wear fraction for one open of a damageable item (v2.x "wear" range). */
+    /** Wear fraction for one open of a damageable item (v2.x "wear" range).
+     *  v2.2.1: boxes with {@code "wear_model": "cs2"} use the two-step CS2
+     *  model (band weights + gaps, squeezed into the caps); the default keeps
+     *  the single uniform draw. */
     public float sampleWear(java.util.Random rng) {
+        if (cs2Wear) {
+            return Cs2WearModel.roll(rng, wearMin, wearMax);
+        }
         float span = wearMax - wearMin;
         return span <= 0.0F ? wearMin : wearMin + rng.nextFloat() * span;
     }
@@ -471,6 +482,7 @@ public record BoxDefinition(
         private final List<String> extraKeys = new ArrayList<>();
         private float wearMin = 0.0F;
         private float wearMax = 1.0F;
+        private boolean cs2Wear = false;
         private float bonusChance = 0.0F;
         private int bonusMode = BONUS_NONE;
         private int announceLevel = 0;
@@ -608,6 +620,11 @@ public record BoxDefinition(
             this.wearMax = max;
             return this;
         }
+        /** v2.2.1: enables the CS2 two-step wear roll ({@code "wear_model": "cs2"}). */
+        public Builder cs2Wear(boolean cs2Wear) {
+            this.cs2Wear = cs2Wear;
+            return this;
+        }
         public Builder bonus(float chance, String mode) {
             this.bonusChance = chance;
             this.bonusMode = "box".equalsIgnoreCase(mode) ? BONUS_BOX : BONUS_DOUBLE;
@@ -667,7 +684,7 @@ public record BoxDefinition(
                     List.copyOf(dropEntities), List.copyOf(grades), sound,
                     Map.copyOf(entityDropRates), enabled, List.copyOf(requires), icon,
                     discount, stock, maxPerPlayer, cooldownSeconds,
-                    permission, hideOdds, allowBulk, extraKeys, wearMin, wearMax,
+                    permission, hideOdds, allowBulk, extraKeys, wearMin, wearMax, cs2Wear,
                     bonusChance, bonusMode, announceLevel, availableFromMs,
                     availableUntilMs, openCost, negotiationRounds,
                     negotiationTimeoutMinutes, priceBias, upgrade, pity, fishingRate, chestRate);

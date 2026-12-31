@@ -4,6 +4,10 @@
 
 > 2.1.1 发布后的加固与修复批次（`1a62adfc` / `17bba752`）；版本号仍为 `2.1.1`，未发版。
 
+### 新增（玩法）
+
+- **CS2 磨损模型 opt-in（九平台 + common）**：箱子 JSON 新增 box 级可选字段 **`"wear_model": "cs2"`**——启用 CSFloat 2020 实测的两步磨损模型：先按原始档位权重抽档（**FN 3% / MW 24% / FT 33% / WW 24% / BS 16%**，替代全区间均匀时 BS ~55% 的泛滥），再在档位原生区间内均匀取值并线性压缩进箱子 `wear` 区间；档位间保留 CS2 空隙（磨损永不落在 0.07–0.08 / 0.15–0.16 / 0.38–0.39 / 0.45–0.46）。实现于 common `Cs2WearModel`（float32 全程 + 越界钳制 + 退化区间不吃随机数，档位抽取复用无偏抽样）；九平台 `BoxDefinition` 增 `cs2Wear` 组件（builder + 网络读写 + `sampleWear` 分支）、`BoxJsonLoader` 接线。**缺省 / `"uniform"` / `"legacy"` 保持旧行为**，未知值警告回退；不开 cs2 的箱子 RNG 消耗序列逐位不变。schema 与 CONFIGURATION.md §3.7 同步；新增 `Cs2WearModelTest` 6 用例（全区间档位率 3/24/33/24/16±2%、空隙 10 万次零命中、钳制、退化、确定性、档位表）。
+
 ### 性能
 
 - **约束追踪与价格表微优化（common，零行为变化）**：`BoxConstraintTracker` 复合键从 `uuid + "|" + boxId` 字符串拼接改为 `record Key`（消除每次查询/记录的分配），清扫从每 2048 次写全量 O(n) 扫改为预算制部分扫描（每次 ≥1024 或 1/4 容量窗口，数个周期覆盖全图；硬上限驱逐语义与全量 `sweep` 测试钩子不变，新增 2 条单测）；`PriceTable.variantId` 的 SNBT 分支加四字段名 `indexOf` 预过滤，长 tag 字符串在箱子加载期直接跳过 O(len) 正则扫描（词边界正则的超集，无假阴性）。

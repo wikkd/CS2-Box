@@ -231,6 +231,16 @@
       },
       "description": "v2.x: [min, max] wear fraction for damageable items (default [0,1])."
     },
+    "wear_model": {
+      "type": "string",
+      "enum": [
+        "cs2",
+        "uniform",
+        "legacy"
+      ],
+      "default": "uniform",
+      "description": "v2.2.1: wear roll model. \"cs2\" = two-step CS2 model (raw band weights 3/24/33/24/16 with inter-band gaps, uniform inside the band, then squeezed into the 'wear' caps — matches CSFloat 2020 measured distributions); \"uniform\"/\"legacy\" (default) = single uniform draw over the 'wear' caps. Unknown values warn and fall back to uniform."
+    },
     "bonus": {
       "type": "object",
       "properties": {

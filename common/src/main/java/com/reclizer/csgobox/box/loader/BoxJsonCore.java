@@ -195,6 +195,8 @@ public final class BoxJsonCore<T, D> {
             List<String> extraKeys,
             float wearMin,
             float wearMax,
+            /** Opt-in CS2 two-step wear roll ({@code "wear_model": "cs2"}). */
+            boolean cs2Wear,
             float bonusChance,
             int bonusMode,
             int announceLevel,
@@ -956,6 +958,27 @@ public final class BoxJsonCore<T, D> {
                 wearMin = json.getAsJsonArray("wear").get(0).getAsFloat();
                 wearMax = json.getAsJsonArray("wear").get(1).getAsFloat();
             }
+            // v2.2.1: opt-in CS2 two-step wear roll ("cs2"); anything else
+            // (missing / "uniform" / "legacy") keeps the single uniform draw.
+            boolean cs2Wear = false;
+            if (json.has("wear_model")) {
+                JsonElement wearModel = json.get("wear_model");
+                if (wearModel.isJsonPrimitive() && wearModel.getAsJsonPrimitive().isString()) {
+                    String model = wearModel.getAsString().trim();
+                    if ("cs2".equalsIgnoreCase(model)) {
+                        cs2Wear = true;
+                    } else if (!model.isEmpty()
+                            && !"uniform".equalsIgnoreCase(model)
+                            && !"legacy".equalsIgnoreCase(model)) {
+                        recordLoadWarning(file, fileName,
+                                "Unknown wear_model '" + model
+                                        + "' — using the uniform roll (expected \"cs2\" or \"uniform\")");
+                    }
+                } else {
+                    recordLoadWarning(file, fileName,
+                            "wear_model must be a string (\"cs2\" or \"uniform\")");
+                }
+            }
             float bonusChance = 0.0F;
             int bonusMode = BONUS_MODE_NONE;
             if (json.has("bonus") && json.get("bonus").isJsonObject()) {
@@ -1054,7 +1077,7 @@ public final class BoxJsonCore<T, D> {
             return Optional.of(new ParsedBox<>(boxIdStr, parsedName.text(), parsedName.color(),
                     type, keyId, dropRate, dropEntityIds, entityDropRates, grades,
                     icon, discount, stock, maxPerPlayer, cooldownSeconds, permission,
-                    soundId, hideOdds, allowBulk, extraKeys, wearMin, wearMax,
+                    soundId, hideOdds, allowBulk, extraKeys, wearMin, wearMax, cs2Wear,
                     bonusChance, bonusMode, announceLevel, availableFromMs, availableUntilMs,
                     openCost, upgrade, negotiationRounds, negotiationTimeoutMinutes,
                     priceBias, pity, fishingRate, chestRate));

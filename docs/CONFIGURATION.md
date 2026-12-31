@@ -69,7 +69,7 @@
 | `permission` | 字符串 | 否 | v2.0.1：权限节点。默认放行；整合包通过 `CsgoBox.PERMISSION_GATE` 钩子接入权限后端（如 LuckPerms） |
 | `pity` | 对象 | 否 | v2.0.1：保底策略 `{"grade": "classified", "every": 20}`——连续 `every-1` 次未开出目标档（或更高）后，下一次强制从目标档及以上按权重抽取。内存态按「玩家×箱子」计数，重启清零；单开/批量均生效，只有实际发放才推进计数。`grade` 必须是档位 id 之一（legacy 五档 id 或自定义 `grades` 的 id，见 3.7）、`every ≥ 2`，否则静默不生效（校验器会提示）。开箱预览屏会显示「保底：还差 N 次」（v2.0.2 起）。**v2.0.4 新增 `"first_open": true`**：该玩家对本箱的**首次开箱**也强制目标档及以上（内存态，重启清零；单开与批量路径均已覆盖） |
 | `format_version` | 整数 | 否 | v2.0.2：配置格式版本标记，可选（缺省视为旧版）；新文件建议写 `2`。运行时校验类型（正整数） |
-| `grades` 等玩法字段 | 见 3.7 | 否 | **v2.0.4 一批可选玩法字段与自定义档位**：`sound` / `hide_odds` / `allow_bulk` / `keys` / `wear` / `bonus` / `announce_above` / `available_from` / `available_until` / `open_cost` / `negotiation` / `upgrade` / `grades`（自定义档位，整体替代 `random`+`grade1..5`）——全部不写 = 旧行为，详见 [3.7](#37-玩法字段与自定义档位v204) |
+| `grades` 等玩法字段 | 见 3.7 | 否 | **v2.0.4 一批可选玩法字段与自定义档位**：`sound` / `hide_odds` / `allow_bulk` / `keys` / `wear` / `wear_model`（v2.2.1 CS2 两步磨损模型） / `bonus` / `announce_above` / `available_from` / `available_until` / `open_cost` / `negotiation` / `upgrade` / `grades`（自定义档位，整体替代 `random`+`grade1..5`）——全部不写 = 旧行为，详见 [3.7](#37-玩法字段与自定义档位v204) |
 
 > **文件名校验（v2.0.1）**：文件名（不含 `.json`）即箱子 id，只允许小写字母、数字、
 > `_`、`.`、`/`、`-`。非法文件名（空格、大写、中文、`#` 等）直接拒绝加载并提示合法示例。
@@ -362,6 +362,7 @@
 | `allow_bulk` | 布尔 | `false` 禁用本箱批量开箱（Shift+右键） |
 | `keys` | 字符串数组 | **附加**可接受钥匙 id（与 `key` 并列 any-of，列表内任一匹配即可开；最多 8 个） |
 | `wear` | 数组[2] | `[min, max]` 磨损区间（0..1，默认 [0,1]）——掉落耐久物品按区间扣损 |
+| `wear_model` | 字符串 | **v2.2.1**：磨损掷取模型。`"cs2"` = 两步 CS2 模型（按 CSFloat 2020 实测的原始档位权重 3/24/33/24/16 抽档 + 档位空隙，档内均匀后线性压缩进 `wear` 区间——全区间箱子的档位概率与 CS2 一致，而非均匀模型的 7/8/23/7/55）；`"uniform"` / `"legacy"` / 不写（默认）= 单次均匀掷取（旧行为）。未知值警告并回退 uniform |
 | `bonus` | 对象 | `{ "chance": 0.1, "mode": "double" }`：单开按几率触发奖励——`double` = 奖品双倍发放，`box` = 额外发放一个同 id 箱子 |
 | `announce_above` | 字符串 | 档位 id 或 1-based 等级号；开出达到该档的物品时**全服播报** |
 | `available_from` / `available_until` | 字符串 | ISO-8601 时间窗（如 `"2026-12-24T00:00:00Z"`）；窗外拒绝开箱——活动箱 / 限时上架 |
