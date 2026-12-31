@@ -34,7 +34,6 @@ public record GradeGroup(String id, String displayName, int color, int weight,
         implements com.reclizer.csgobox.mcshared.terminal.TerminalGradeView,
             com.reclizer.csgobox.mcshared.command.CommandGradeView {
 
-    private static final int MAX_ITEMS = 256;
 
     /** Codec for one price entry: encoded/decoded as {@code [min, max]}
      *  (fixed prices are {@code [v, v]}). */

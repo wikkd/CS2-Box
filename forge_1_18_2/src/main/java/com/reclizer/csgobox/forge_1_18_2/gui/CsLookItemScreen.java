@@ -435,10 +435,6 @@ public class CsLookItemScreen extends Screen {
         return Math.max(144, Math.min(this.width * 28 / 100, containerHeight * 72 / 100));
     }
 
-    private int previewPixelX() {
-        return (this.width - previewTextureSize()) / 2;
-    }
-
     private int previewPixelY() {
         // Container = vertical band between the grade bar and the divider
         // above the button. Centre the crate within it so the result focus
@@ -1318,14 +1314,6 @@ public class CsLookItemScreen extends Screen {
         }
         return rows;
     }
-
-    /** True when the inspected item carries at least one enchantment; the
-     *  more button only opens the panel then (enchanted books count — their
-     *  stored enchantments come through the same getter). */
-    private boolean hasEnchantments() {
-        return !openItem.isEmpty() && !EnchantmentHelper.getEnchantments(openItem).isEmpty();
-    }
-
 
     private void renderLabels(PoseStack pose, int mouseX, int mouseY) {
         if (openItem.isEmpty()) return;

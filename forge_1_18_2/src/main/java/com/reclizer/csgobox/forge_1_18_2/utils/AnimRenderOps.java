@@ -85,7 +85,6 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
     /** Set once the first supports3D() call has logged the render environment. */
     private static boolean logged3DEnvironment;
     private static final PoseStack REUSABLE_POSE_STACK = new PoseStack();
-    private static final Quaternion SCRATCH_QUAT = new Quaternion(0, 0, 0, 1);
     private static final Object NO_CENTER = new Object();
     private static final float PREVIEW_FILL = 0.82F;
 
@@ -1958,11 +1957,6 @@ public final class AnimRenderOps extends net.minecraft.client.gui.GuiComponent {
     private static final Class<?> TACZ_ATTACHMENT_API = resolveTaczClass("com.tacz.guns.api.item.IAttachment");
     private static final Class<?> TACZ_ANIMATED_MODEL =
             resolveTaczClass("com.tacz.guns.client.model.BedrockAnimatedModel");
-    private static final Class<?> TACZ_CUBE_BOX =
-            resolveTaczClass("com.tacz.guns.client.model.bedrock.BedrockCubeBox");
-    private static final Class<?> TACZ_CUBE_PER_FACE =
-            resolveTaczClass("com.tacz.guns.client.model.bedrock.BedrockCubePerFace");
-
     private static Class<?> resolveTaczClass(String name) {
         try {
             return Class.forName(name);

@@ -26,6 +26,7 @@
 
 ### 开发侧
 
+- **死代码清零批（15 文件 −162 行）**：只读扫描（类引用图 + 入口点/mixin/GameTest 白名单 + 资源/lang 键拼接感知复核）确认类级与 lang 键级零死代码后，删除 24 处未使用私有成员：`CsLookItemScreen.hasEnchantments` ×9 平台、`previewPixelX` ×6、`BoxOpenExecutor.AIR_ID` ×2、`forge` 两线 `GradeGroup.MAX_ITEMS` ×2、`fabric_26_1_2` GameTest `STRUCTURE_ID`/`TIMEOUT_TICKS`、`forge_1_18_2` `AnimRenderOps` 三个 TACZ 草稿字段；锚点断言脚本逐成员删除（大括号差值断言 + 删后名称归零校验），preflight 11 道（漂移门禁 333 对零漂移）+ 九平台 `compileJava` 9/9 验证通过。
 - **本地完整测试管线**：新增 `scripts/local-test-pipeline.sh`（L1 静态门禁 + common 单测 → L2 九平台编译/产物门禁 → L3 六平台 GameTest；全程串行、`--max-workers=2`、启动前并发探测与机器负载门，支持 `--dry-run` / `--layer` / `--module` / `--release` / `--rerun`）。`scripts/preflight.sh` 保持 11 道静态门禁，`--with-gradle` 的 `GRADLE_USER_HOME` 不再硬编码 `E:/Gradle/.gradle`（仅 Windows 且目录存在时回退）。
 - **构建仓库作用域**：`settings.gradle` / `build.gradle` / `v1_21_1/build.gradle` 给 NeoForged 与 NeoGradle 的 `NeoForm Maven` 加 `content` 限定（仅 `net.neoforged*`，`v1_21_1` 另含 `cpw.mods` / `net.minecraftforge`），避免不可达仓库拖垮无关依赖解析；`fabric_1_21_1` 补 `libraries.minecraft.net` 以取得 macOS 版 lwjgl-freetype natives。
 - **测试与文档**：common 达 60 测试类 / 70 XML suite / 574 用例（`StorageRulesTest` 9、`StorageRulesPropertyTest` 3、`BoxJsonSchemaValidatorTest` 68）；`forge_1_20_1` GameTest 扩至 15 个，storage 用例新增 55 种跨页 / 按需快照 / SWAP 消耗与返还 / 第 56 种 / 非创造 CLONE 拒绝 / 单物品掉落携带 `Entries` 等断言；同步刷新架构、测试、平台矩阵与 Agent 知识库文档（含九平台 / 四平台 AnimRenderOps 漂移门禁 / Jade 5 文件 / CI 17 个必需 check 口径）。

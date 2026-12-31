@@ -57,13 +57,6 @@ import java.util.concurrent.CompletableFuture;
 public final class BoxOpenExecutor {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-
-    /**
-     * Parsed once at class load; the availability/consume paths run on every
-     * open request and used to re-parse this literal each time.
-     */
-    private static final ResourceLocation AIR_ID = ResourceLocation.parse("minecraft:air");
-
     /** Outcome of a successful open, in the shape both callers need. */
     public record Outcome(
             int grade,

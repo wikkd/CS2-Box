@@ -86,8 +86,6 @@ import java.util.function.Consumer;
  */
 public final class CsgoBoxGameTests {
 
-    private static final Identifier STRUCTURE_ID = id("empty5x5");
-    private static final int TIMEOUT_TICKS = 400;
 
     private static final Identifier PLAIN_ID = id("gametest_plain");
     private static final Identifier KEYED_ID = id("gametest_keyed");

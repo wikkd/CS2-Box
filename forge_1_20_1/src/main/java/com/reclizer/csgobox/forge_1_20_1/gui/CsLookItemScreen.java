@@ -1129,14 +1129,6 @@ public class CsLookItemScreen extends Screen {
         return rows;
     }
 
-    /** True when the inspected item carries at least one enchantment; the
-     *  more button only opens the panel then (enchanted books count — their
-     *  stored enchantments come through the same getter). */
-    private boolean hasEnchantments() {
-        return !openItem.isEmpty() && !EnchantmentHelper.getEnchantments(openItem).isEmpty();
-    }
-
-
     private void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         if (openItem.isEmpty()) return;
         // CS2-style browse chrome: header line, side arrows, neighbour peeks.
